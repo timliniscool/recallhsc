@@ -6,7 +6,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..');
-const src=fs.readFileSync(process.argv[2]||path.join(root,'index.html'),'utf8');
+const src=fs.readFileSync(process.argv[2]||path.join(root,'app','index.html'),'utf8');
 const lines=src.split('\n');
 const at=(re,from=0)=>{for(let i=from;i<lines.length;i++)if(re.test(lines[i]))return i;throw new Error('marker not found: '+re)};
 // algorithm sections in the original monolith

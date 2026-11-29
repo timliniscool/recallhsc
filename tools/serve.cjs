@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* Tiny static server for local development and the browser tests.
-   Serves the repo under /recallhsc/ (the GitHub Pages path) and also at / , so subdirectory hosting is exercised.
+   Serves app/ (the published site) under /recallhsc/ (the GitHub Pages path) and also at / , so subdirectory hosting is exercised.
    Usage: node tools/serve.cjs [port]   (default 5179) */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path');
-const root=path.join(__dirname,'..'),port=+process.argv[2]||+process.env.PORT||5179;
+const root=path.join(__dirname,'..','app'),port=+process.argv[2]||+process.env.PORT||5179;
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.cjs':'text/javascript; charset=utf-8','.json':'application/json',
   '.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml','.css':'text/css'};
 const BLOCK=/^\/(node_modules|tests|tools|supabase|\.git|\.github|package)/;

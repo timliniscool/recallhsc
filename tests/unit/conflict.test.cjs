@@ -1,7 +1,7 @@
 'use strict';
 /* Unit tests for js/sync/conflict.js (pure cloud-sync merge rules). Run: node --test tests/unit/conflict.test.cjs */
 const test=require('node:test'),assert=require('node:assert/strict');
-const S=require('../../js/sync/conflict.js');
+const S=require('../../app/js/sync/conflict.js');
 
 const deepFreeze=o=>{if(o&&typeof o==='object'){Object.freeze(o);Object.values(o).forEach(deepFreeze)}return o};
 const snap=v=>JSON.parse(JSON.stringify(v));

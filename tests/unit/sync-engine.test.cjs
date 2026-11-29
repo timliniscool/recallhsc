@@ -1,8 +1,8 @@
 /* Sync engine against an in-memory cloud: two devices on one account, offline edits, resets, deletes, conflicts. */
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-require('../../js/sync/conflict.js');
-const {createSyncEngine}=require('../../js/sync/sync.js');
+require('../../app/js/sync/conflict.js');
+const {createSyncEngine}=require('../../app/js/sync/sync.js');
 const C=globalThis.RecallSync;
 
 /* one account's cloud tables (RLS is checked separately against real Supabase by tools/rls-check.mjs) */

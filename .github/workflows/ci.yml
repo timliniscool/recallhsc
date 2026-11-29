@@ -31,7 +31,7 @@ jobs:
       - name: Static checks (service worker stamp, syntax)
         run: |
           npm run check:sw
-          for f in $(git ls-files 'js/*.js' 'js/**/*.js' sw.js); do node --check "$f"; done
+          for f in $(git ls-files 'app/js/*.js' 'app/js/**/*.js' app/sw.js); do node --check "$f"; done
       - name: Unit tests (algorithms, marking modes, worker manager, sync)
         run: npm run test:unit
       - name: Browser tests (installed Google Chrome on the runner)

@@ -4,7 +4,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {chromium}=require('@playwright/test');
-const out=path.join(__dirname,'..','icons');fs.mkdirSync(out,{recursive:true});
+const out=path.join(__dirname,'..','app','icons');fs.mkdirSync(out,{recursive:true});
 // the brand mark, scalable. rounded=true for normal icons; maskable icons are full-bleed with the mark in the safe zone
 const svg=(rounded,scale=1)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#0284c7"/></linearGradient></defs>

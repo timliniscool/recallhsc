@@ -12,9 +12,9 @@ The system has three layers, and this document keeps them separate:
 
 Main files:
 
-- [`js/handwriting/handwriting.js`](https://github.com/timliniscool/recallhsc/blob/beta/js/handwriting/handwriting.js): the page side (capture, lines, images, user interface).
-- [`js/handwriting/hw.worker.js`](https://github.com/timliniscool/recallhsc/blob/beta/js/handwriting/hw.worker.js): the model worker (inference, guidance, rescue).
-- [`models/recallhsc-trocr/`](https://github.com/timliniscool/recallhsc/tree/beta/models/recallhsc-trocr): the model files.
+- [`app/js/handwriting/handwriting.js`](https://github.com/timliniscool/recallhsc/blob/beta/app/js/handwriting/handwriting.js): the page side (capture, lines, images, user interface).
+- [`app/js/handwriting/hw.worker.js`](https://github.com/timliniscool/recallhsc/blob/beta/app/js/handwriting/hw.worker.js): the model worker (inference, guidance, rescue).
+- [`app/models/recallhsc-trocr/`](https://github.com/timliniscool/recallhsc/tree/beta/app/models/recallhsc-trocr): the model files.
 
 ## Contents
 
@@ -34,7 +34,7 @@ Main files:
 
 ### 1.1 Architecture
 
-The architecture is TrOCR: a vision Transformer encoder (DeiT, Touvron et al., 2021) feeding an autoregressive Transformer text decoder through cross-attention (Vaswani et al., 2017). The values below come from [`config.json`](https://github.com/timliniscool/recallhsc/blob/beta/models/recallhsc-trocr/config.json) and [`preprocessor_config.json`](https://github.com/timliniscool/recallhsc/blob/beta/models/recallhsc-trocr/preprocessor_config.json):
+The architecture is TrOCR: a vision Transformer encoder (DeiT, Touvron et al., 2021) feeding an autoregressive Transformer text decoder through cross-attention (Vaswani et al., 2017). The values below come from [`config.json`](https://github.com/timliniscool/recallhsc/blob/beta/app/models/recallhsc-trocr/config.json) and [`preprocessor_config.json`](https://github.com/timliniscool/recallhsc/blob/beta/app/models/recallhsc-trocr/preprocessor_config.json):
 
 | | Encoder (DeiT) | Decoder (TrOCR) |
 |---|---|---|

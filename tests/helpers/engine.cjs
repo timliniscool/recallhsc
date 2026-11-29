@@ -3,7 +3,7 @@
 const path=require('path');
 const root=path.join(__dirname,'..','..');
 for(const f of ['text','chunker','parser','marking','policies','recall'])
-  try{require(path.join(root,'js','engine',f+'.js'))}catch(e){if(!(f==='policies'&&e.code==='MODULE_NOT_FOUND'))throw e}
+  try{require(path.join(root,'app','js','engine',f+'.js'))}catch(e){if(!(f==='policies'&&e.code==='MODULE_NOT_FOUND'))throw e}
 const E=globalThis.RecallEngine;
 // same compaction the golden capture uses for task queues
 const h=t=>{let x=2166136261;for(let i=0;i<t.length;i++){x^=t.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return t.length+':'+x.toString(36)};

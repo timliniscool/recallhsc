@@ -112,7 +112,7 @@ redirect URLs instead.
 
 ## 6. Connect the app to the project
 
-The app reads its sync settings from `js/sync/config.js`. It has two fields:
+The app reads its sync settings from `app/js/sync/config.js`. It has two fields:
 
 ```js
 url: 'https://<project-ref>.supabase.co',   // Project URL
@@ -135,7 +135,7 @@ this site's own Supabase project:
 connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co
 ```
 
-If you ever move to a different project, change both this line and `js/sync/config.js`, then run
+If you ever move to a different project, change both this line and `app/js/sync/config.js`, then run
 `npm run stamp`.
 
 ## 7. Verify Row Level Security
@@ -204,7 +204,7 @@ automatically, because every table references `auth.users` with `on delete casca
 
 ## 10. How conflicts are resolved
 
-All merge rules are pure functions in [`js/sync/conflict.js`](../js/sync/conflict.js) (fully documented
+All merge rules are pure functions in [`app/js/sync/conflict.js`](../app/js/sync/conflict.js) (fully documented
 at the top of that file and covered by `tests/unit/conflict.test.cjs`). In short:
 
 **Essay revisions.** Each essay has a `rev`, a 64-bit FNV-1a hash of its type and text (line endings and

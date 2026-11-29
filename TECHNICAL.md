@@ -9,7 +9,7 @@ RecallHSC looks like a typing app. Underneath, it combines classical algorithms,
 | [docs/ALGORITHMS.md](docs/ALGORITHMS.md) | Essay parsing, dynamic-programming chunking, the recall engine, fuzzy marking and sequence alignment, statistics, tap-to-pick, complexity |
 | [docs/HANDWRITING_AI.md](docs/HANDWRITING_AI.md) | The beta handwriting reader: TrOCR, Pencil capture, guided decoding, probability-based rescue, on-device performance, training |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, persistence, service worker, cloud sync and conflict resolution, deployment, game rendering, known limitations |
-| [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) · [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) · [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) | Sync setup, accessibility notes, the v2 upgrade report |
+| [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) · [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | Sync setup, accessibility notes |
 
 ---
 
@@ -30,7 +30,7 @@ flowchart LR
     SW <--> GH["GitHub Pages<br/>main + /beta"]
 ```
 
-- **Pure engine and stateful UI are kept apart.** The parsing, chunking, task-generation and marking modules ([`js/engine/`](js/engine)) are DOM-free and run unchanged in the page, in a Web Worker and in Node tests. Golden tests pin them to the outputs of the original implementation.
+- **Pure engine and stateful UI are kept apart.** The parsing, chunking, task-generation and marking modules ([`app/js/engine/`](app/js/engine)) are DOM-free and run unchanged in the page, in a Web Worker and in Node tests. Golden tests pin them to the outputs of the original implementation.
 - **Off the main thread.** Marking of 250 words or more runs in a dedicated worker. If the worker times out, crashes or is unavailable, the work falls back to the main thread, and three layers of checks discard results that have gone stale.
 - **Offline.** A service worker precaches the app shell under a content hash (SHA-256 of every file). Each change becomes a clean new version, applied immediately just after opening or via an Update button that keeps a half-typed answer.
 
