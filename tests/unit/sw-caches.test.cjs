@@ -3,7 +3,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('fs'),path=require('path'),vm=require('vm');
-const SRC=fs.readFileSync(path.join(__dirname,'..','..','sw.js'),'utf8');
+const SRC=fs.readFileSync(path.join(__dirname,'..','..','app','sw.js'),'utf8');
 
 // run sw.js against a stub service-worker global; returns its handlers and the shell cache name it uses
 function boot(scope,existing){

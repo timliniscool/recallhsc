@@ -40,7 +40,7 @@ test('while the site is in use, a new version is offered (never forced); Update 
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   // simulate a deploy: the server starts serving a sw.js with a different asset hash (restored afterwards)
-  const fs=require('fs'),swPath=require('path').join(__dirname,'..','..','sw.js'),orig=fs.readFileSync(swPath,'utf8');
+  const fs=require('fs'),swPath=require('path').join(__dirname,'..','..','app','sw.js'),orig=fs.readFileSync(swPath,'utf8');
   fs.writeFileSync(swPath,orig.replace(/const ASSET_HASH='[^']*'/,"const ASSET_HASH='e2etestnew'"));
   try{
   await page.locator('#ta').fill('Leadership is rarely');
@@ -59,7 +59,7 @@ test('opening the site switches to a newer version by itself (no button needed)'
   await openApp(page);
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  const fs=require('fs'),swPath=require('path').join(__dirname,'..','..','sw.js'),orig=fs.readFileSync(swPath,'utf8');
+  const fs=require('fs'),swPath=require('path').join(__dirname,'..','..','app','sw.js'),orig=fs.readFileSync(swPath,'utf8');
   fs.writeFileSync(swPath,orig.replace(/const ASSET_HASH='[^']*'/,"const ASSET_HASH='e2etestauto'"));
   try{
     await page.reload(); // the student opens the site again after a deploy

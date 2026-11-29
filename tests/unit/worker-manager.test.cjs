@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {E}=require('../helpers/engine.cjs');
-const {createCompute,STALE}=require('../../js/workers/worker-manager.js');
+const {createCompute,STALE}=require('../../app/js/workers/worker-manager.js');
 /* A fake Worker that runs the real engine with controllable delay, ordering and failures. */
 function fakeWorker(cfg){
   cfg=cfg||{};

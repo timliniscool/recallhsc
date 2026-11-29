@@ -174,20 +174,25 @@ npm run stamp          # re-stamp the service worker after changing cached files
 <summary><b>Project layout</b></summary>
 
 ```
-index.html                 markup + styles (no inline scripts; strict CSP)
-privacy.html               privacy policy
-manifest.webmanifest       PWA manifest (scoped to ./ for the /recallhsc/ path)
-sw.js                      service worker (versioned app-shell cache; auto-updates on open)
-js/engine/                 pure algorithms shared by the page, the worker and the tests
-  text.js chunker.js parser.js marking.js policies.js recall.js
-js/workers/                compute.worker.js + worker-manager.js (latest-wins, fallback)
-js/app.js                  UI, state, storage, guide          js/boot.js        start-up
-js/pet.js  js/game.js      Don the falcon, game mode          js/a11y/dialogs.js
-js/pwa/pwa.js              install + update flow              js/analytics.js   cookie-free counts
-js/sync/                   config.js, conflict.js (merge rules), sync.js
-js/vendor/                 supabase-js (loaded only when signing in)
-supabase/migrations/       database schema + Row Level Security
+app/                       the website, published as-is to GitHub Pages
+  index.html               markup + styles (no inline scripts; strict CSP)
+  privacy.html             privacy policy
+  manifest.webmanifest     PWA manifest (scoped to ./ for the /recallhsc/ path)
+  sw.js                    service worker (versioned, per-site app-shell cache; auto-updates on open)
+  js/engine/               pure algorithms shared by the page, the worker and the tests
+  js/workers/              compute.worker.js + worker-manager.js (latest-wins, fallback)
+  js/app.js                UI, state, storage, settings, guide
+  js/sync/                 config.js, conflict.js (merge rules), sync.js (email-code sign-in)
+  js/pwa/ js/a11y/         install + update flow, accessible dialogs
+  js/pet.js js/game.js     Don the falcon, game mode
+  js/vendor/               supabase-js and Transformers.js / ONNX Runtime (beta)
+  js/handwriting/          Apple Pencil capture + the on-device reader (beta)
+  models/                  the fine-tuned handwriting model (beta)
+  icons/ img/              app icons, guide images
+docs/                      technical docs (see TECHNICAL.md)
+supabase/                  database schema, Row Level Security, sign-in email templates
 tests/                     unit (node:test), e2e + a11y (Playwright, axe-core), performance
+tools/                     dev server, service-worker stamp, toolkit vault, icons
 .github/workflows/         CI, and Pages (main at /recallhsc/, beta at /recallhsc/beta/)
 ```
 

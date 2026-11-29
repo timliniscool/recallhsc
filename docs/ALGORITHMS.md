@@ -2,7 +2,7 @@
 
 This is the detailed reference for the deterministic engine: parsing, chunking, task generation, marking, statistics and tap-to-pick. The overview is in [TECHNICAL.md](../TECHNICAL.md).
 
-Every constant, regular expression and weight below was read from the source, and the examples were produced by running the real engine in Node. The engine files are [`js/engine/text.js`](../js/engine/text.js), [`parser.js`](../js/engine/parser.js), [`chunker.js`](../js/engine/chunker.js), [`recall.js`](../js/engine/recall.js), [`marking.js`](../js/engine/marking.js) and [`policies.js`](../js/engine/policies.js). They are plain scripts that attach to `globalThis.RecallEngine`, so the same code runs in the page, in the Web Worker and in the Node test suite.
+Every constant, regular expression and weight below was read from the source, and the examples were produced by running the real engine in Node. The engine files are [`app/js/engine/text.js`](../app/js/engine/text.js), [`parser.js`](../app/js/engine/parser.js), [`chunker.js`](../app/js/engine/chunker.js), [`recall.js`](../app/js/engine/recall.js), [`marking.js`](../app/js/engine/marking.js) and [`policies.js`](../app/js/engine/policies.js). They are plain scripts that attach to `globalThis.RecallEngine`, so the same code runs in the page, in the Web Worker and in the Node test suite.
 
 > **Golden tests.** The engine was originally one large `index.html` and was refactored into modules. [`tests/unit/golden.test.cjs`](../tests/unit/golden.test.cjs) checks that the refactored code reproduces the original's outputs exactly (`splitSentences`, `normWord`, `items`, `chunkSentence` for maximum chunk lengths 2–7, `splitSentence`, `detectKind`, `parseEssay`, `buildQueue`). The expected outputs live in `tests/fixtures/golden.json`, which was captured from the monolith before the refactor. Behaviour described here is therefore pinned by tests.
 
@@ -24,7 +24,7 @@ Every constant, regular expression and weight below was read from the source, an
 
 ### 1.1 Normalisation
 
-**Markdown clean-up.** `mdClean` ([`text.js:16-21`](../js/engine/text.js)) runs these steps in this order:
+**Markdown clean-up.** `mdClean` ([`text.js:16-21`](../app/js/engine/text.js)) runs these steps in this order:
 
 | # | Pattern | Effect |
 |---|---|---|
@@ -41,7 +41,7 @@ Every constant, regular expression and weight below was read from the source, an
 
 Underscore emphasis (`_x_`) and links (`[t](u)`) are left as they are.
 
-**Comparison key.** `normWord` ([`text.js:5`](../js/engine/text.js)) is the key used for every word comparison in the app:
+**Comparison key.** `normWord` ([`text.js:5`](../app/js/engine/text.js)) is the key used for every word comparison in the app:
 
 ```js
 w.toLowerCase().replace(/[’'‘`]/g,'').replace(/[^a-z0-9]/g,'')
@@ -53,7 +53,7 @@ It lowercases the word, drops apostrophes, and then drops anything outside ASCII
 
 ### 1.2 Sentence boundary detection
 
-`splitSentences` ([`parser.js:6-25`](../js/engine/parser.js)) makes one left-to-right pass over the characters and tracks quotation state as it goes:
+`splitSentences` ([`parser.js:6-25`](../app/js/engine/parser.js)) makes one left-to-right pass over the characters and tracks quotation state as it goes:
 
 - `“` increments a depth counter, `”` decrements it (never below 0), and a straight `"` toggles a flag.
 - Only `.`, `?` and `!` can end a sentence.
@@ -84,7 +84,7 @@ Quotations matter because HSC essays are built around evidence, and Strict-quote
 
 - `quotedWords(s)` returns the word count of the longest quotation in a sentence, using `“…”`, `"…"`, or a `‘…’` span that starts a word and ends at a word boundary. Apostrophes are not mistaken for single quotes.
 - A **major quote** has at least 3 words. Shorter quotations count towards analysis instead.
-- `endsInsideQuote` ([`policies.js:101-105`](../js/engine/policies.js)) folds the quote state across sentences. `QSTART[g]` in [`app.js`](../js/app.js) records whether sentence *g* starts inside a quotation, so a multi-sentence quotation is still treated as quoted in its later sentences.
+- `endsInsideQuote` ([`policies.js:101-105`](../app/js/engine/policies.js)) folds the quote state across sentences. `QSTART[g]` in [`app.js`](../app/js/app.js) records whether sentence *g* starts inside a quotation, so a multi-sentence quotation is still treated as quoted in its later sentences.
 
 ### 1.4 Writing kind: analytical essay or creative
 
@@ -107,7 +107,7 @@ Quotations matter because HSC essays are built around evidence, and Strict-quote
 
 ### 1.5 Analytical essays: roles and IQTVE units
 
-`detectStructure` ([`parser.js:40-76`](../js/engine/parser.js)) labels the sentences of each paragraph. The roles are **ts** (topic sentence), **lead** (lead-in, shown as "Lead-in"), **quote**, **analysis** and **context** (shown as "Point"). It also groups sentences into *units*, so one quotation and the analysis that follows it are learnt together.
+`detectStructure` ([`parser.js:40-76`](../app/js/engine/parser.js)) labels the sentences of each paragraph. The roles are **ts** (topic sentence), **lead** (lead-in, shown as "Lead-in"), **quote**, **analysis** and **context** (shown as "Point"). It also groups sentences into *units*, so one quotation and the analysis that follows it are learnt together.
 
 Two regular expressions do most of the work:
 
@@ -125,7 +125,7 @@ A sentence counts as analysis if it matches either expression, or if it contains
    - after two or more analysis sentences, if a quote is coming up, a new lead-in opens;
    - otherwise, a unit of 5 or more sentences closes and a new context starts.
 
-**IQTVE recognition.** The flag `formulaic` ([`parser.js:217-226`](../js/engine/parser.js)) asks whether most evidence units follow the HSC Idea–Quote–Technique–(Vocab)–Effect pattern. A unit is a **hit** if:
+**IQTVE recognition.** The flag `formulaic` ([`parser.js:217-226`](../app/js/engine/parser.js)) asks whether most evidence units follow the HSC Idea–Quote–Technique–(Vocab)–Effect pattern. A unit is a **hit** if:
 
 - it has a lead-in idea and either a bare quote (9 or fewer words outside the quotation) or a named technique in the quote or the first 8 words after it; or
 - it has both a bare quote and a named technique.
@@ -151,7 +151,7 @@ Creative pieces have no topic sentences. `tagMoves` instead labels each sentence
 
 The piece is split into **beats** at lines, at turns, at a new anecdote after reflection, or after 5 sentences. Whole-piece checkpoints fall at a turn when at least 60 words have passed since the last checkpoint, or at the end of a section after 150 words or before a heading. A heading that reads "Reflection" or "Rationale" switches the rest of the piece back to analytical parsing. That handles the HSC Module C pattern of a creative piece followed by a reflection statement.
 
-**Recurring motifs** (`markMotifs`, [`parser.js:135-157`](../js/engine/parser.js), creative pieces only). The goal is to find a phrase the writer deliberately repeats, such as "nothing is ever really empty", and drill it at the point where it comes back. A candidate phrase:
+**Recurring motifs** (`markMotifs`, [`parser.js:135-157`](../app/js/engine/parser.js), creative pieces only). The goal is to find a phrase the writer deliberately repeats, such as "nothing is ever really empty", and drill it at the point where it comes back. A candidate phrase:
 
 - is an n-gram of 1–6 tokens;
 - does not start or end on a function word;
@@ -174,7 +174,7 @@ The cost is coverage: unusual styles can be misread, and the student can correct
 
 ## 2. Dynamic-programming chunking
 
-Each sentence is learnt a few words at a time. Cutting into fixed-length chunks breaks phrases in unnatural places ("of metaphor, Malouf reveals"). `chunkSentence(text, max)` ([`chunker.js`](../js/engine/chunker.js)) instead chooses the cut points that minimise a cost: each chunk pays a length cost, and each cut is rewarded or penalised by how natural a break it is.
+Each sentence is learnt a few words at a time. Cutting into fixed-length chunks breaks phrases in unnatural places ("of metaphor, Malouf reveals"). `chunkSentence(text, max)` ([`chunker.js`](../app/js/engine/chunker.js)) instead chooses the cut points that minimise a cost: each chunk pays a length cost, and each cut is rewarded or penalised by how natural a break it is.
 
 ### 2.1 Word lists
 
@@ -266,7 +266,7 @@ The DP cuts at the comma (+6), never ends a chunk on "the", "of", "a" or "that" 
 
 ### 2.5 Long sentences
 
-`splitSentence` ([`parser.js:229-242`](../js/engine/parser.js)) splits sentences of 20 or more words into two halves before chunking.
+`splitSentence` ([`parser.js:229-242`](../app/js/engine/parser.js)) splits sentences of 20 or more words into two halves before chunking.
 
 - A break is allowed after a word ending in `, ; :`, at a dash, or before an opening quotation.
 - A break is never allowed inside a quotation.
@@ -279,7 +279,7 @@ If no break qualifies, the sentence is chunked whole. Each half is chunked separ
 
 ## 3. The progressive recall engine
 
-`buildQueue(ctx, g)` ([`recall.js`](../js/engine/recall.js)) builds the list of tasks for sentence *g*. The student works through it in order. Each task asks for a span of text from memory (blank box, nothing shown), and the target spans get larger as the student goes:
+`buildQueue(ctx, g)` ([`recall.js`](../app/js/engine/recall.js)) builds the list of tasks for sentence *g*. The student works through it in order. Each task asks for a span of text from memory (blank box, nothing shown), and the target spans get larger as the student goes:
 
 ```mermaid
 flowchart TD
@@ -314,7 +314,7 @@ flowchart TD
 
 **Checkpoints** are defined by structure, not by a fixed interval. In analytical essays they fall at every topic sentence, every unit end and every paragraph end. In creative pieces they follow the word thresholds in §1.6.
 
-**Duplicate elimination** ([`recall.js:39-47`](../js/engine/recall.js)) removes tasks that would ask for the same text twice. A task is dropped if:
+**Duplicate elimination** ([`recall.js:39-47`](../app/js/engine/recall.js)) removes tasks that would ask for the same text twice. A task is dropped if:
 
 - it has the same text as the previous task (unless it is a `rep` paragraph);
 - it is an `essay` task whose text equals any `para`, `unit` or `sent` task;
@@ -371,7 +371,7 @@ Marking has to answer one question: *did the student recall this text?* It must 
 
 ### 4.1 Word comparison: Levenshtein with a length-dependent tolerance
 
-`lev(a,b)` ([`marking.js:6-11`](../js/engine/marking.js)) is the classic unit-cost edit distance (Levenshtein, 1966; Wagner & Fischer, 1974), kept as two rolling rows:
+`lev(a,b)` ([`marking.js:6-11`](../app/js/engine/marking.js)) is the classic unit-cost edit distance (Levenshtein, 1966; Wagner & Fischer, 1974), kept as two rolling rows:
 
 ```math
 D_{i,0}=i,\quad D_{0,j}=j,\quad
@@ -410,7 +410,7 @@ Backtracking from $(n,m)$ produces a list of operations:
 - **del**: a target word that was missed;
 - **ins**: an extra typed word.
 
-Ties prefer the diagonal step, then a deletion, then an insertion. The implementation (`alignCore`, [`policies.js:38-58`](../js/engine/policies.js)) uses flat typed arrays: a `Uint16Array` for costs and a `Uint8Array` for match bits. Each distinct word is mapped to an integer id. The `fuzzy` verdict for each (target, typed) word pair is cached in an `Int8Array` of size $V^2$ (or a `Map` when $V^2 > 8\times10^6$), so `fuzzy` runs at most once per distinct pair. A pair can only match if it lies within 220 words of the diagonal; this stops a repeated word far away from creating a misleading match.
+Ties prefer the diagonal step, then a deletion, then an insertion. The implementation (`alignCore`, [`policies.js:38-58`](../app/js/engine/policies.js)) uses flat typed arrays: a `Uint16Array` for costs and a `Uint8Array` for match bits. Each distinct word is mapped to an integer id. The `fuzzy` verdict for each (target, typed) word pair is cached in an `Int8Array` of size $V^2$ (or a `Map` when $V^2 > 8\times10^6$), so `fuzzy` runs at most once per distinct pair. A pair can only match if it lies within 220 words of the diagonal; this stops a repeated word far away from creating a misleading match.
 
 **Scoring.** Let *ok* be the number of matches. A *trailing* extra word is one typed after the end of the target ("typing ahead"). An *interior* extra word is any other extra word.
 
@@ -454,13 +454,13 @@ The mode is set in Settings and stays fixed for an attempt once it starts.
 | **Strict quotes** | `normWord` | exact inside quotations, `fuzzy` outside | interior ×0.5, trailing free | every quoted word must be right |
 | **Verbatim** | literal, after folding curly quotes, dashes, `…` and non-breaking spaces to their keyboard forms | identical | everything counts ×1 | capitals, punctuation and apostrophes all count |
 
-Strict-quotes mode finds quotation spans with `quoteMask` ([`policies.js:86-99`](../js/engine/policies.js)), using the essay text and the carried-over `QSTART` state. Apostrophes never toggle a quotation.
+Strict-quotes mode finds quotation spans with `quoteMask` ([`policies.js:86-99`](../app/js/engine/policies.js)), using the essay text and the carried-over `QSTART` state. Apostrophes never toggle a quotation.
 
 **The trade-off.** A strict marker frustrates students with false failures over typos that have nothing to do with memory. A lenient one lets real gaps pass. Standard mode sits in between: short words must be exact, long words tolerate 1–2 edits, and missing words always cost. Students who want exactness, such as for quotations they will reproduce word for word, can choose a stricter mode.
 
 ### 4.4 Worker marking and stale results
 
-Final marking and live accuracy run through [`worker-manager.js`](../js/workers/worker-manager.js), which manages a dedicated Web Worker ([`compute.worker.js`](../js/workers/compute.worker.js)).
+Final marking and live accuracy run through [`worker-manager.js`](../app/js/workers/worker-manager.js), which manages a dedicated Web Worker ([`compute.worker.js`](../app/js/workers/compute.worker.js)).
 
 **When a job runs inline.** Jobs smaller than 250 words run inline on the main thread, where the overhead of sending them to the worker would cost more than the work. A job also runs inline when the worker is unavailable.
 
@@ -486,7 +486,7 @@ The current numbers include tokenising both texts. The benchmark also checks tha
 
 ## 5. Statistics and the memory profile
 
-All statistics are computed locally from interaction events in [`app.js`](../js/app.js) and stored per essay. No generative AI is involved. The table separates what is **measured** from what is **estimated** or **heuristic**.
+All statistics are computed locally from interaction events in [`app.js`](../app/js/app.js) and stored per essay. No generative AI is involved. The table separates what is **measured** from what is **estimated** or **heuristic**.
 
 | Statistic | Definition | Kind |
 |---|---|---|
@@ -509,13 +509,13 @@ All statistics are computed locally from interaction events in [`app.js`](../js/
 | Finger travel, booklet pages | 0.019 m per key; 250 words per page | **heuristic constants** |
 | History | the last 60 attempts (accuracy, pass/fail) | measured |
 
-With cloud sync on, counters are summed across devices, maxima are taken across devices, and history stays per device ([`conflict.js`](../js/sync/conflict.js) `mergeStats`).
+With cloud sync on, counters are summed across devices, maxima are taken across devices, and history stays per device ([`conflict.js`](../app/js/sync/conflict.js) `mergeStats`).
 
 ---
 
 ## 6. Tap-to-pick distractors
 
-On phones (a coarse pointer and a short side under 600 px) the student can build an answer by tapping one of three words instead of typing. Random wrong options would be too easy to rule out, so `decoys()` ([`app.js`](../js/app.js)) chooses plausible ones **from the student's own essay**:
+On phones (a coarse pointer and a short side under 600 px) the student can build an answer by tapping one of three words instead of typing. Random wrong options would be too easy to rule out, so `decoys()` ([`app.js`](../app/js/app.js)) chooses plausible ones **from the student's own essay**:
 
 ```math
 score(w) = U(0,1.5) + \begin{cases}+3 & \text{same function/content class as the answer}\\ -4 & \text{otherwise}\end{cases}

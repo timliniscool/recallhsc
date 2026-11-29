@@ -3,7 +3,7 @@
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 // on the beta itself, handwriting is built in and shows its own invite instead
-const BUILT_IN=require('fs').existsSync(require('path').join(__dirname,'..','..','js','handwriting','handwriting.js'));
+const BUILT_IN=require('fs').existsSync(require('path').join(__dirname,'..','..','app','js','handwriting','handwriting.js'));
 const IPAD_UA='Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
 
 test('iPad: a popup at the bottom invites to the beta; Not now keeps it away',async({browser})=>{

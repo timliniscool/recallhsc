@@ -5,7 +5,7 @@
           node tools/stamp-sw.cjs --check  exit 1 if the stamp is stale or a file is missing (used in CI) */
 'use strict';
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
-const root=path.join(__dirname,'..'),swPath=path.join(root,'sw.js');
+const root=path.join(__dirname,'..','app'),swPath=path.join(root,'sw.js'); // the published site lives in app/
 let sw=fs.readFileSync(swPath,'utf8');
 const list=eval(sw.match(/const PRECACHE=(\[[\s\S]*?\]);/)[1]);
 const h=crypto.createHash('sha256');const missing=[];

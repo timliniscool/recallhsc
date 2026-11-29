@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /* The NSBHS toolkit (Exam tips, Adaptation guide, Mod C exemplars, writing booklet) is stored ENCRYPTED in the repo
-   (js/toolkit.vault.json), so it can't be read on GitHub or in the page source without the access password.
+   (app/js/toolkit.vault.json), so it can't be read on GitHub or in the page source without the access password.
    The plain content lives only in private/toolkit/ on the maintainer's computer (git-ignored).
 
-   node tools/toolkit-vault.cjs lock           encrypt private/toolkit/* into js/toolkit.vault.json
+   node tools/toolkit-vault.cjs lock           encrypt private/toolkit/* into app/js/toolkit.vault.json
                                                (asks for the password; or set TOOLKIT_PASSWORD)
    node tools/toolkit-vault.cjs lock --out f   write the vault somewhere else (used by the tests)
 
-   To change the toolkit: edit the files in private/toolkit/, then run lock again and commit js/toolkit.vault.json.
+   To change the toolkit: edit the files in private/toolkit/, then run lock again and commit app/js/toolkit.vault.json.
    To change the password: run lock with the new password. Students then enter the new one.
    Crypto: PBKDF2-SHA256 (600,000 rounds, random salt) -> AES-256-GCM (random IV), the same as js/toolkit.js uses. */
 'use strict';
@@ -39,5 +39,5 @@ async function lock(out){
 }
 
 const [cmd,...rest]=process.argv.slice(2);
-if(cmd==='lock'){const i=rest.indexOf('--out');lock(i>=0?path.resolve(rest[i+1]):path.join(ROOT,'js','toolkit.vault.json')).catch(e=>{console.error(e.message);process.exit(1)})}
+if(cmd==='lock'){const i=rest.indexOf('--out');lock(i>=0?path.resolve(rest[i+1]):path.join(ROOT,'app','js','toolkit.vault.json')).catch(e=>{console.error(e.message);process.exit(1)})}
 else{console.log('Usage: node tools/toolkit-vault.cjs lock [--out file]');process.exit(1)}

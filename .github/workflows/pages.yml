@@ -49,6 +49,8 @@ jobs:
           set -euo pipefail
           publish() { # $1 source checkout, $2 destination
             mkdir -p "$2"
+            # the published site lives in app/ (older checkouts kept it at the root, minus the dev files)
+            if [ -d "$1/app" ]; then rsync -a "$1/app/" "$2/"; return; fi
             rsync -a --exclude='.git' --exclude='.github' --exclude='node_modules' --exclude='tests' --exclude='tools' \
               --exclude='docs' --exclude='supabase' --exclude='package.json' --exclude='package-lock.json' \
               --exclude='playwright.config.js' --exclude='test-results' --exclude='playwright-report' "$1/" "$2/"

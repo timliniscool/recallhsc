@@ -61,7 +61,7 @@ flowchart TB
 
 ## 2. Modules and load order
 
-Every script is a classic `<script>` loaded in this order ([`index.html`](../index.html)):
+Every script is a classic `<script>` loaded in this order ([`app/index.html`](../app/index.html)):
 
 1. **Engine:** `text` → `chunker` → `parser` → `marking` → `policies`
 2. `worker-manager`, then `recall`
@@ -71,16 +71,16 @@ Every script is a classic `<script>` loaded in this order ([`index.html`](../ind
 
 | Module | Responsibility |
 |---|---|
-| [`js/engine/*`](../js/engine) | Pure, DOM-free algorithms ([ALGORITHMS.md](ALGORITHMS.md)). They attach to `globalThis.RecallEngine`, so the page, the worker and Node all load the same files. |
-| [`js/app.js`](../js/app.js) | State (`S`, `SET`, `LIB`, `ACTIVE`), the task flow (`loadTask`, `check`, `next`), rendering, statistics, settings, backups. |
-| [`js/boot.js`](../js/boot.js) | First paint and view switching. |
-| [`js/workers/*`](../js/workers) | Off-main-thread marking, with inline fallback and stale-result protection ([ALGORITHMS.md §4.4](ALGORITHMS.md#44-worker-marking-and-stale-results)). |
-| [`js/sync/*`](../js/sync) | Optional cloud sync. `conflict.js` is a pure merge library (no DOM, no clock, no randomness), and Node tests `require` it. |
-| [`js/pwa/pwa.js`](../js/pwa/pwa.js) | Service worker registration, install prompt, update flow. |
-| [`js/a11y/dialogs.js`](../js/a11y/dialogs.js) | Accessible modal dialogs (focus trap, Escape, focus return). |
-| [`js/game.js`](../js/game.js), [`js/pet.js`](../js/pet.js) | The canvas platformer and Don the falcon (§9). |
-| [`js/toolkit.js`](../js/toolkit.js) | Unlocks the encrypted NSBHS toolkit (§7). |
-| [`js/feedback.js`](../js/feedback.js), [`js/analytics.js`](../js/analytics.js) | Marking reports and anonymous counts. |
+| [`app/js/engine/*`](../app/js/engine) | Pure, DOM-free algorithms ([ALGORITHMS.md](ALGORITHMS.md)). They attach to `globalThis.RecallEngine`, so the page, the worker and Node all load the same files. |
+| [`app/js/app.js`](../app/js/app.js) | State (`S`, `SET`, `LIB`, `ACTIVE`), the task flow (`loadTask`, `check`, `next`), rendering, statistics, settings, backups. |
+| [`app/js/boot.js`](../app/js/boot.js) | First paint and view switching. |
+| [`app/js/workers/*`](../app/js/workers) | Off-main-thread marking, with inline fallback and stale-result protection ([ALGORITHMS.md §4.4](ALGORITHMS.md#44-worker-marking-and-stale-results)). |
+| [`app/js/sync/*`](../app/js/sync) | Optional cloud sync. `conflict.js` is a pure merge library (no DOM, no clock, no randomness), and Node tests `require` it. |
+| [`app/js/pwa/pwa.js`](../app/js/pwa/pwa.js) | Service worker registration, install prompt, update flow. |
+| [`app/js/a11y/dialogs.js`](../app/js/a11y/dialogs.js) | Accessible modal dialogs (focus trap, Escape, focus return). |
+| [`app/js/game.js`](../app/js/game.js), [`app/js/pet.js`](../app/js/pet.js) | The canvas platformer and Don the falcon (§9). |
+| [`app/js/toolkit.js`](../app/js/toolkit.js) | Unlocks the encrypted NSBHS toolkit (§7). |
+| [`app/js/feedback.js`](../app/js/feedback.js), [`app/js/analytics.js`](../app/js/analytics.js) | Marking reports and anonymous counts. |
 
 Modules communicate through shared globals and a few named singletons (`Game`, `Pet`, `RecallSync`, `HW`, `Toolkit`, `RecallFeedback`) rather than through an event bus. This is a deliberate choice: there is no bundler, so this is the simplest structure that works. The pure engine and merge code is kept separate from the stateful UI code, so the parts that most need testing can be tested in Node.
 
@@ -119,7 +119,7 @@ The current task reloads only if the student is not in the middle of an answer (
 
 ## 4. Offline: the service worker
 
-[`sw.js`](../sw.js) makes the app work offline after the first visit.
+[`app/sw.js`](../app/sw.js) makes the app work offline after the first visit.
 
 | Request | Strategy |
 |---|---|
@@ -132,7 +132,7 @@ The current task reloads only if the student is not in the middle of an answer (
 
 **Detecting new versions.** [`tools/stamp-sw.cjs`](../tools/stamp-sw.cjs) hashes every precached file with SHA-256 (line endings normalised) and writes the first 12 hex digits into `ASSET_HASH`. Any content change produces a new cache name, so the browser treats it as a new version. `--check` fails CI if the stamp is out of date.
 
-**Update flow** ([`pwa.js`](../js/pwa/pwa.js)):
+**Update flow** ([`pwa.js`](../app/js/pwa/pwa.js)):
 
 - If a new version is found within 8 seconds of opening the app, and nothing is being typed or written, it switches immediately.
 - Otherwise it shows an **Update** bar.
@@ -224,7 +224,7 @@ The merge library is covered by 35 unit tests ([`tests/unit/conflict.test.cjs`](
 
 - **Essays stay local** unless the student turns on sync. Parsing, marking and handwriting recognition all run on the device.
 - **Feedback and handwriting samples** go to an **insert-only** table: column-level `INSERT` grants and no `SELECT` policy, so no client can read anything back. They contain no name or email, but signed-in submissions are linked to the account (disclosed on the privacy page).
-- **Analytics** ([`analytics.js`](../js/analytics.js)) sends one GoatCounter page view per load, plus at most one of each named event per page load (for example `study`, `essay-recall`, `hw-check`). It uses no cookies. It is disabled on localhost, for automated browsers, under Do Not Track or Global Privacy Control, and when the student opts out in Settings.
+- **Analytics** ([`analytics.js`](../app/js/analytics.js)) sends one GoatCounter page view per load, plus at most one of each named event per page load (for example `study`, `essay-recall`, `hw-check`). It uses no cookies. It is disabled on localhost, for automated browsers, under Do Not Track or Global Privacy Control, and when the student opts out in Settings.
 - **NSBHS toolkit encryption.** The school toolkit is encrypted in the repository ([`tools/toolkit-vault.cjs`](../tools/toolkit-vault.cjs)):
   - **PBKDF2-SHA256** with **600,000** iterations and a random 16-byte salt;
   - then **AES-256-GCM** with a random 12-byte IV.
@@ -251,7 +251,7 @@ Tests, tools, docs and database files are excluded from the published site.
 
 ## 9. Gamification and rendering
 
-### Game mode ([`game.js`](../js/game.js))
+### Game mode ([`game.js`](../app/js/game.js))
 
 Game mode is a **retro canvas platformer driven entirely by recall**. It uses no keyboard or physics controls: the character climbs because the student passes tasks.
 
@@ -268,7 +268,7 @@ Game mode is a **retro canvas platformer driven entirely by recall**. It uses no
 
   Game state is part of the synced progress.
 
-### Don the falcon ([`pet.js`](../js/pet.js))
+### Don the falcon ([`pet.js`](../app/js/pet.js))
 
 A 32 × 24 pixel sprite on a canvas, updated every **110 ms**. Don has a small **state machine** of activities: idle, study, eat, scroll, fly, swim and sleep.
 
