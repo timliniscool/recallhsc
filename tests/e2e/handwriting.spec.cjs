@@ -376,3 +376,23 @@ test('handwriting says write, not type: recall titles switch with the mode',asyn
   await expect(page.locator('#prompt')).toContainText(/Type the /);
 });
 
+test('the blue markup pen never covers the writing sheet, and a markup stroke always fades',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>{const q=buildQueue(S.g),i=q.findIndex(t=>t.type!=='build');if(i>=0){S.ti=i;loadTask()}HW.setOn(true)});
+  await page.waitForTimeout(400);
+  // the markup layer stops above the paper, so ink started at the very top of the sheet is ink, not markup
+  const geo=await page.evaluate(()=>{const m=document.querySelector('.hwmarkup').getBoundingClientRect(),sh=document.getElementById('hwSheet').getBoundingClientRect();return{mb:m.bottom,st:sh.top}});
+  expect(geo.mb).toBeLessThanOrEqual(geo.st);
+  // a stroke whose pen-up never reaches the canvas (as can happen in Safari) still ends and fades away
+  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
+    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:31,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
+    ev('pointerdown',20);ev('pointermove',60);ev('pointermove',120)}); // no pointerup
+  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
+  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
+  // a pen-up delivered to another element ends the stroke too
+  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
+    const ev=(el,n,x)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:32,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
+    ev(mk,'pointerdown',20);ev(mk,'pointermove',90);ev(document.body,'pointerup',90)});
+  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:6000});
+});
+

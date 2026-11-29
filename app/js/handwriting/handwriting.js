@@ -117,7 +117,7 @@ cv.addEventListener('pointerdown',e=>{
   // after marking, the pen becomes a red marking pen: annotations only, never read or marked
   if(document.body.classList.contains('hwmarked')){cur={id:++sid,pts:[at(e)],red:true};strokes.push(cur);seg(cur);return}
   cur={id:++sid,pts:[at(e)]};strokes.push(cur);seg(cur);say('');clearReading();clearTimeout(preT);
-  if(marks.length){marks=[];mkx.clearRect(0,0,mk.width,mk.height)} // starting the answer clears the markup on the sentence
+  if(marks.length||mkCur){marks=[];mkCur=null;mkx.clearRect(0,0,mk.width,mk.height)} // starting the answer clears the markup on the sentence
 });
 cv.addEventListener('pointermove',e=>{
   if(!cur||e.pointerType!=='pen')return;e.preventDefault();
@@ -381,12 +381,16 @@ function mkPlace(){
   if(!on){mk.remove();return}
   if(promptEl.parentNode&&mk.parentNode!==promptEl.parentNode){promptEl.parentNode.style.position=promptEl.parentNode.style.position||'relative';promptEl.parentNode.insertBefore(mk,promptEl.nextSibling)}
   const r=promptEl.getBoundingClientRect(),pr=promptEl.parentNode.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
-  Object.assign(mk.style,{left:(r.left-pr.left-8)+'px',top:(r.top-pr.top-8)+'px',width:(r.width+16)+'px',height:(r.height+16)+'px'});
-  const w=Math.round((r.width+16)*d),h=Math.round((r.height+16)*d);if(mk.width!==w||mk.height!==h){mk.width=w;mk.height=h}
+  // never reach over the writing sheet: a stroke started at the top of the paper must be ink, not blue markup
+  const sr=sheet.getBoundingClientRect();let bottom=r.bottom+8;if(sr.height&&sr.top>r.top)bottom=Math.min(bottom,sr.top-2);
+  const H=Math.max(8,bottom-(r.top-8));
+  Object.assign(mk.style,{left:(r.left-pr.left-8)+'px',top:(r.top-pr.top-8)+'px',width:(r.width+16)+'px',height:H+'px'});
+  const w=Math.round((r.width+16)*d),h=Math.round(H*d);if(mk.width!==w||mk.height!==h){mk.width=w;mk.height=h}
 }
 function mkDraw(){
   const now=performance.now(),d=mk.width/Math.max(1,mk.getBoundingClientRect().width);
   mkx.clearRect(0,0,mk.width,mk.height);
+  if(mkCur&&now-(mkCur.last||mkCur.t)>800){mkCur.t=mkCur.last||now;mkCur=null} // pen-up never arrived: treat 0.8 s without movement as the end
   marks=marks.filter(m=>m===mkCur||now-m.t<MARK_HOLD+MARK_FADE);
   for(const m of marks){const age=m===mkCur?0:now-m.t,a=age<MARK_HOLD?1:1-(age-MARK_HOLD)/MARK_FADE;
     mkx.globalAlpha=Math.max(0,a)*.9;mkx.strokeStyle='#2563eb';mkx.lineWidth=2.6*d;mkx.lineCap=mkx.lineJoin='round';
@@ -398,11 +402,13 @@ const mkAt=e=>{const r=mk.getBoundingClientRect();return[e.clientX-r.left,e.clie
 mk.addEventListener('pointerdown',e=>{if(e.pointerType!=='pen')return;e.preventDefault();try{mk.setPointerCapture(e.pointerId)}catch(_){}
   mkCur={pts:[mkAt(e)],t:performance.now()};marks.push(mkCur);if(!mkAnim)mkAnim=requestAnimationFrame(mkDraw)});
 mk.addEventListener('pointermove',e=>{if(!mkCur||e.pointerType!=='pen')return;e.preventDefault();
-  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];for(const ev of evs)mkCur.pts.push(mkAt(ev))});
+  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];for(const ev of evs)mkCur.pts.push(mkAt(ev));mkCur.last=performance.now()});
 const mkEnd=e=>{if(mkCur&&e.pointerType==='pen'){mkCur.t=performance.now();mkCur=null}};
-mk.addEventListener('pointerup',mkEnd);mk.addEventListener('pointercancel',mkEnd);
+// the stroke ends on pen-up anywhere (Safari doesn't always deliver it to the canvas the stroke started on)
+for(const t of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(t,mkEnd,true);
 mk.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
 new MutationObserver(()=>{if(on)requestAnimationFrame(mkPlace)}).observe(promptEl,{childList:true,subtree:true,characterData:true});
+if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(mkPlace)});ro.observe(promptEl);ro.observe(sheet)} // layout changes move the sentence or the paper
 addEventListener('resize',()=>{if(on)requestAnimationFrame(mkPlace)});
 /* Hint while handwriting: read what's written so far in the background (finished lines are already prepared, so
    it's quick), then show the next word after where the student is really up to, exactly like typing mode. */
