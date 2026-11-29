@@ -34,7 +34,7 @@ const titleOf=t=>{const w=t.trim().split(/\s+/).slice(0,6).join(' ');return w.le
    null = follow the device), hc (high contrast), plainInput (standard text box instead of the styled one),
    fs (text size multiplier), keys (keyboard shortcuts on/off). Older saved settings simply lack them. */
 const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep','map'],focus:false,view:'mem',gsec:'common',
-  mode:'standard',reduce:null,hc:false,plainInput:false,fs:1,keys:true,v:2};
+  mode:'standard',reduce:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,v:2};
 const DEFSTATS=()=>({modes:{},att:0,pass:0,words:0,chars:0,time:0,accSum:0,keys:0,bs:0,wpmSum:0,wpmN:0,bestWpm:0,bestBurst:0,flawless:0,rhythmSum:0,rhythmN:0,hes:0,longestPause:0,
 missed:{},typos:{},fails:{},slipSum:0,slipN:0,recAtt:0,recPass:0,bldAtt:0,bldPass:0,hours:{},cps:0,hist:[],retries:0,tasks:0,firstLetter:0,firstLetterN:0,taskMs:{build:[0,0],para:[0,0],essay:[0,0]}});
 const DEFSTATE=()=>({startG:0,g:0,ti:0,learned:[],started:false,stats:DEFSTATS()});
@@ -77,7 +77,7 @@ o.hidden=(Array.isArray(o.hidden)?o.hidden:[]).filter(x=>typeof x==='string');
 o.delay=Math.min(4,Math.max(.5,o.delay));o.strict=Math.min(100,Math.max(60,o.strict));o.phrase=Math.min(7,Math.max(2,o.phrase|0));
 o.mode=RecallEngine.modeOf(o.mode);
 if(typeof o.reduce!=='boolean')o.reduce=null;
-for(const k of ['essay','hide','motion','focus','hc','plainInput','keys'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
+for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
 if(o.view!=='mem'&&o.view!=='guide')o.view='mem';
 if(typeof o.gsec!=='string'||!/^[A-Za-z]{1,20}$/.test(o.gsec))o.gsec='common';
@@ -548,7 +548,9 @@ const d=r.ops.find(o=>o.op==='del'&&o.t<j);if(d)missed=its[d.t];
 }
 const w=its[Math.min(n,its.length-1)];
 if(!w)return;
-const t=$('toast');t.textContent='Next word: '+w.orig+(missed?` · you skipped “${missed.orig}” earlier`:'');t.classList.add('show');
+// Settings > Hints > First letter only: give just the start of the word (keeping an opening quote or bracket)
+const first=x=>{const m=x.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])/u);return m?m[1]+m[2]+'…':x};
+const t=$('toast');t.textContent=SET.hintFirst?'Next word starts with '+first(w.orig)+(missed?` · you skipped a word starting with ${first(missed.orig)} earlier`:''):'Next word: '+w.orig+(missed?` · you skipped “${missed.orig}” earlier`:'');t.classList.add('show');
 clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
 focusTa();
 }
@@ -1146,7 +1148,20 @@ if(onb){save();loadEssay(id);renderSwitcher();setStart(0);toast('Saved. Off you 
 
 /* ---------- settings ---------- */
 /* ---------- settings window ---------- */
-function openSettings(){syncModeRadios();$('setModal').hidden=false;if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
+/* Settings tabs (ARIA tabs pattern): one section at a time; the last one used opens next time */
+const SETTAB='essayRecall2.setTab';
+function setTab(t,focus){
+const tabs=[...$('setTabs').querySelectorAll('[role=tab]')];if(!tabs.some(b=>b.dataset.tab===t))t='study';
+tabs.forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$(b.getAttribute('aria-controls')).hidden=!on;if(on&&focus)b.focus()});
+try{localStorage.setItem(SETTAB,t)}catch(_){}
+}
+$('setTabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)setTab(b.dataset.tab)});
+$('setTabs').addEventListener('keydown',e=>{
+const tabs=[...$('setTabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');
+const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
+setTab(tabs[(j+tabs.length)%tabs.length].dataset.tab,true);
+});
+function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
 function closeSettings(){$('setModal').hidden=true}
 $('setX').onclick=closeSettings;
 $('setModal').addEventListener('click',e=>{if(e.target.id==='setModal')closeSettings()});
@@ -1180,7 +1195,7 @@ el.oninput=()=>{SET[key]=+el.value;o.textContent=fmt(SET[key]);fill(el);saveSett
 if(rebuild)el.onchange=()=>{S.ti=0;if(phase!=='done')loadTask()}};
 R('sDelay','delay',v=>v+'s');R('sStrict','strict',v=>v+'%');R('sPhrase','phrase',v=>v+'w',true);
 const C=(id,key)=>{const el=$(id);el.checked=SET[key];el.onchange=()=>{SET[key]=el.checked;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()}};
-C('sEssay','essay');C('sHide','hide');C('sMotion','motion');
+C('sEssay','essay');C('sHide','hide');C('sMotion','motion');C('sHintFirst','hintFirst');
 const A=(id,key)=>{const el=$(id);el.checked=!!SET[key];el.onchange=()=>{SET[key]=el.checked;saveSettings();applyA11y();if(key==='plainInput'){renderTyped();focusTa()}}};
 A('sHc','hc');A('sPlain','plainInput');A('sKeys','keys');
 const fsEl=$('sFs');fsEl.value=SET.fs;$('oFs').textContent=Math.round(SET.fs*100)+'%';fill(fsEl);
@@ -1189,7 +1204,7 @@ const rv=()=>SET.reduce==null?'auto':SET.reduce?'on':'off';
 const rseg=()=>$('sReduce').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===rv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});rseg();
 $('sReduce').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.reduce=b.dataset.v==='auto'?null:b.dataset.v==='on';rseg();saveSettings();applyA11y()};
 syncModeRadios();applyA11y();
-{const k=$('sKeys').closest('label').querySelector('small');if(k)k.textContent=`(${CTRL}H, ${CTRL}P, ${CTRL}O, ${CTRL}Z, ${CTRL}/, 1–3, ${IS_APPLE?'⌥':'Alt+'}number)`}
+{const k=$('sKeys').closest('label').querySelector('small');if(k){const K=c=>IS_APPLE?CTRL+c:CTRL+'+'+c;k.textContent=`${K('H')} hint, ${K('P')} paragraph, ${K('O')} essay, ${K('Z')} back, ${K('/')} help, 1–3 pick, ${IS_APPLE?'⌥':'Alt+'}number`}}
 $('sChoice').checked=choiceOn();$('sChoice').onchange=e=>setChoice(e.target.checked);
 $('btnReset').onclick=async()=>{if(await askConfirm('This essay’s progress and stats will start again from zero. Your essay text stays.',{title:'Reset progress?',ok:'Reset',danger:true})){const ep=(S.epoch|0)+1;S=DEFSTATE();S.resetAt=Date.now();S.epoch=ep;save();closeSettings();loadTask();openModal();announce('Progress reset for this essay.')}};
 }

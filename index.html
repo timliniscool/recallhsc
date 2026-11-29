@@ -892,12 +892,29 @@ body.gamify .typebox.ok #typed{color:#166534}
 body.gamify .diff .ins{color:#64748b}
 /* ---------- accessibility + settings window ---------- */
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.setsheet{max-width:600px}
-.sgroup{padding:14px 0 6px;border-top:1px solid var(--line2);margin-top:10px}
-.sgroup:first-of-type{border-top:0;margin-top:4px}
-.sgroup h3{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.sgroup h3 small{text-transform:none;letter-spacing:0;font-weight:500}
-.sgroup .set small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+/* Settings: tabs + cards */
+.setsheet{max-width:620px;min-height:min(600px,86vh)} /* steady height while switching tabs */
+.sethead{flex-wrap:wrap;padding-bottom:0}
+.stabs{flex-basis:100%;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:10px -4px 0;padding:0 4px 10px;border-bottom:1px solid var(--line2)}
+.stabs::-webkit-scrollbar{display:none}
+.stab{border:0;background:transparent;padding:7px 13px;border-radius:99px;font:600 13px/1.2 var(--sans);color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.stab:hover{color:var(--ink2);background:rgba(14,116,190,.06)}
+.stab[aria-selected=true]{background:var(--tint);color:var(--skyink)}
+.stab:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+.spanel{display:grid;gap:12px;padding-top:14px}
+.spanel[hidden]{display:none}
+.scard{border:1px solid var(--line2);border-radius:16px;padding:4px 16px 8px;background:var(--surface)}
+.scard>h3{margin:12px 0 4px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.scard>h3 small{text-transform:none;letter-spacing:0;font-weight:500}
+.scard .set{padding:9px 0;min-height:42px}
+.scard .sl{display:block;min-width:0}
+.scard .st{display:block;color:var(--ink);font-weight:550;font-size:13.5px}
+.scard .set small{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.4;margin-top:1px}
+.scard .modes{margin:6px 0 4px}
+.scard.dz{border-color:rgba(220,38,38,.28)}
+.scard.dz>h3{color:#b91c1c}
+.sver{text-align:center;margin-top:2px}
+.sycode{letter-spacing:.3em;font-variant-numeric:tabular-nums;font-family:var(--mono);max-width:14em}
 .snote{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 .modes{border:0;margin:0;padding:0;display:grid;gap:8px}
 .mode{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;cursor:pointer}
@@ -912,7 +929,10 @@ body.gamify .diff .ins{color:#64748b}
 .lg-q{display:inline-block;width:14px;height:10px;border:2px dashed #dc2626;border-radius:2px;margin-right:4px;vertical-align:middle}
 .diff .w.del{text-decoration:underline dotted 2px}
 .typebox.marking{opacity:.75}
-body.gamify .sgroup{border-color:#1e2833}
+body.gamify .scard{border-radius:0;border:2px solid #2f3b4a;background:transparent}
+body.gamify .stab{border-radius:0;font-family:var(--px);font-size:9px}
+body.gamify .stab[aria-selected=true]{background:#1e2833;color:#a3e635}
+body.gamify .stabs{border-color:#1e2833}
 body.gamify .mode{border-radius:0;border:2px solid #2f3b4a}
 body.gamify .mode:has(input:checked){border-color:#a3e635;background:rgba(163,230,53,.1)}
 body.gamify .modebadge{border-radius:0;font-family:var(--px);font-size:7px;background:#a3e635;color:#0b1324}
@@ -1339,16 +1359,28 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div class="peekview" id="peekView" hidden role="dialog" aria-live="polite"><div class="pv-in"><div class="pv-h"></div><div class="pv-b"></div><div class="pv-f">Let go to hide</div></div></div>
 <div class="modal" id="setModal" hidden>
 <div class="sheet setsheet">
-<div class="sheet-head"><h2 id="setTitle">Settings</h2><span class="spacer"></span><button class="xbtn" id="setX" aria-label="Close settings"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
-<section class="sgroup" aria-labelledby="sgStudy"><h3 id="sgStudy">Study</h3>
-<div class="set"><span>Clear delay</span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
-<div class="set"><span>Pass mark</span><span class="rng"><input type="range" id="sStrict" min="60" max="100" step="1" aria-label="Pass mark (percent)"><output id="oStrict"></output></span></div>
-<div class="set"><span>Max chunk</span><span class="rng"><input type="range" id="sPhrase" min="2" max="7" step="1" aria-label="Max chunk (words)"><output id="oPhrase"></output></span></div>
-<label class="set"><span>Essay checkpoints</span><input type="checkbox" class="sw" id="sEssay"></label>
-<label class="set"><span>Hide the prompt as I type</span><input type="checkbox" class="sw" id="sHide"></label>
-<label class="set" title="Tap words instead of typing. On by default on phones."><span>Tap-to-pick words</span><input type="checkbox" class="sw" id="sChoice"></label>
+<div class="sheet-head sethead"><h2 id="setTitle">Settings</h2><span class="spacer"></span><button class="xbtn" id="setX" aria-label="Close settings"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+<div class="stabs" role="tablist" id="setTabs" aria-label="Settings sections"><button type="button" class="stab" role="tab" id="tab-study" data-tab="study" aria-controls="sp-study" aria-selected="false" tabindex="-1">Study</button><button type="button" class="stab" role="tab" id="tab-marking" data-tab="marking" aria-controls="sp-marking" aria-selected="false" tabindex="-1">Marking</button><button type="button" class="stab" role="tab" id="tab-display" data-tab="display" aria-controls="sp-display" aria-selected="false" tabindex="-1">Display</button><button type="button" class="stab" role="tab" id="tab-sync" data-tab="sync" aria-controls="sp-sync" aria-selected="false" tabindex="-1">Sync</button><button type="button" class="stab" role="tab" id="tab-app" data-tab="app" aria-controls="sp-app" aria-selected="false" tabindex="-1">App</button></div></div>
+<div class="spanel" role="tabpanel" id="sp-study" aria-labelledby="tab-study">
+<section class="scard" aria-labelledby="sgPractice"><h3 id="sgPractice">Practice</h3>
+<div class="set"><span class="sl"><span class="st">Clear delay</span><small>Pause after a passed chunk before the next one</small></span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
+<div class="set"><span class="sl"><span class="st">Max chunk</span><small>Most words in one chunk while building a sentence</small></span><span class="rng"><input type="range" id="sPhrase" min="2" max="7" step="1" aria-label="Max chunk (words)"><output id="oPhrase"></output></span></div>
+<label class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><input type="checkbox" class="sw" id="sEssay"></label>
+<label class="set"><span class="sl"><span class="st">Hide the prompt as I type</span><small>The sentence fades once you start typing</small></span><input type="checkbox" class="sw" id="sHide"></label>
+<label class="set"><span class="sl"><span class="st">Tap-to-pick words</span><small>Tap words instead of typing. On by default on phones</small></span><input type="checkbox" class="sw" id="sChoice"></label>
 </section>
-<section class="sgroup" aria-labelledby="sgMark"><h3 id="sgMark">Marking</h3>
+<section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
+<label class="set"><span class="sl"><span class="st">First letter only</span><small>The hint shows just the first letter of the next word, not the whole word</small></span><input type="checkbox" class="sw" id="sHintFirst"></label>
+</section>
+<section class="scard dz" aria-labelledby="sgProg"><h3 id="sgProg">Progress</h3>
+<div class="set"><span class="sl"><span class="st">Start this essay again</span><small>Clears this essay’s progress and stats. The essay text stays</small></span><button class="btn small danger" id="btnReset">Reset progress</button></div>
+</section>
+</div>
+<div class="spanel" role="tabpanel" id="sp-marking" aria-labelledby="tab-marking" hidden>
+<section class="scard" aria-labelledby="sgPass"><h3 id="sgPass">Pass mark</h3>
+<div class="set"><span class="sl"><span class="st">Pass mark</span><small>How much of an answer must be right to pass</small></span><span class="rng"><input type="range" id="sStrict" min="60" max="100" step="1" aria-label="Pass mark (percent)"><output id="oStrict"></output></span></div>
+</section>
+<section class="scard" aria-labelledby="sgMark"><h3 id="sgMark">Marking mode</h3>
 <fieldset class="modes" id="sMode"><legend class="sr-only">Marking mode</legend>
 <label class="mode"><input type="radio" name="mode" value="standard"><span class="mt"><b>Standard</b> <em>spelling tolerant · default</em></span><span class="md">Allows small spelling slips. Best for smooth memorising.</span></label>
 <label class="mode"><input type="radio" name="mode" value="exact"><span class="mt"><b>Exact words</b></span><span class="md">Every word must be spelled right. Capitals and punctuation still don’t matter.</span></label>
@@ -1357,27 +1389,35 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </fieldset>
 <p class="snote" id="modeNote" aria-live="polite"></p>
 </section>
-<section class="sgroup" aria-labelledby="sgA11y"><h3 id="sgA11y">Accessibility &amp; display</h3>
-<div class="set stack"><span id="lblReduce">Reduce motion</span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button data-v="auto" role="radio">Match device</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
-<label class="set"><span>Background motion</span><input type="checkbox" class="sw" id="sMotion"></label>
-<label class="set"><span>High contrast</span><input type="checkbox" class="sw" id="sHc"></label>
-<label class="set"><span>Standard text box <small>(plain typing box; best with screen readers)</small></span><input type="checkbox" class="sw" id="sPlain"></label>
-<div class="set"><span>Text size</span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>
-<label class="set"><span>Keyboard shortcuts <small>(⌃H, ⌃P, ⌃O, ⌃Z, ⌃/, 1–3, Alt+number)</small></span><input type="checkbox" class="sw" id="sKeys"></label>
+</div>
+<div class="spanel" role="tabpanel" id="sp-display" aria-labelledby="tab-display" hidden>
+<section class="scard" aria-labelledby="sgMotion"><h3 id="sgMotion">Motion</h3>
+<div class="set stack"><span class="sl"><span class="st" id="lblReduce">Reduce motion</span></span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button data-v="auto" role="radio">Match device</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
+<label class="set"><span class="sl"><span class="st">Background motion</span><small>The drifting colours behind the page</small></span><input type="checkbox" class="sw" id="sMotion"></label>
 </section>
-<section class="sgroup" aria-labelledby="sgApp" id="appGroup"><h3 id="sgApp">App</h3>
-<div class="set"><span id="installTxt">Install RecallHSC to open it like an app, even offline.</span><button class="btn small" id="btnInstall">Install</button></div>
-<p class="snote" id="verLine" aria-live="polite"></p>
-<label class="set" id="statsRow"><span>Anonymous usage stats <small>(page visits and features used; no cookies, never your essays)</small></span><input type="checkbox" class="sw" id="sStats"></label>
+<section class="scard" aria-labelledby="sgRead"><h3 id="sgRead">Reading &amp; typing</h3>
+<div class="set"><span class="sl"><span class="st">Text size</span></span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>
+<label class="set"><span class="sl"><span class="st">High contrast</span><small>Stronger colours and borders</small></span><input type="checkbox" class="sw" id="sHc"></label>
+<label class="set"><span class="sl"><span class="st">Standard text box</span><small>A plain typing box. Best with screen readers</small></span><input type="checkbox" class="sw" id="sPlain"></label>
+<label class="set"><span class="sl"><span class="st">Keyboard shortcuts</span><small>Shortcut keys for hint, paragraph, essay and back</small></span><input type="checkbox" class="sw" id="sKeys"></label>
+</section>
+</div>
+<div class="spanel" role="tabpanel" id="sp-sync" aria-labelledby="tab-sync" hidden>
+<section class="scard" aria-labelledby="sgSync" id="syncGroup"><h3 id="sgSync">Cloud sync <small>(optional)</small></h3>
+<div id="syncBox"><p class="snote">Everything is saved in this browser. Cloud sync isn’t set up on this copy of RecallHSC, so nothing leaves your device.</p></div>
+</section>
+</div>
+<div class="spanel" role="tabpanel" id="sp-app" aria-labelledby="tab-app" hidden>
+<section class="scard" aria-labelledby="sgApp" id="appGroup"><h3 id="sgApp">App</h3>
+<div class="set"><span class="sl"><span class="st" id="installTxt">Install RecallHSC to open it like an app, even offline.</span></span><button class="btn small" id="btnInstall">Install</button></div>
 <p class="snote" id="installHelp" hidden></p>
 <p class="snote" id="offlineNote"></p>
 </section>
-<section class="sgroup" aria-labelledby="sgSync" id="syncGroup"><h3 id="sgSync">Cloud sync <small>(optional)</small></h3>
-<div id="syncBox"><p class="snote">Everything is saved in this browser. Cloud sync isn’t set up on this copy of RecallHSC, so nothing leaves your device.</p></div>
+<section class="scard" aria-labelledby="sgPriv"><h3 id="sgPriv">Privacy</h3>
+<label class="set" id="statsRow"><span class="sl"><span class="st">Anonymous usage stats</span><small>Page visits and features used. No cookies, never your essays</small></span><input type="checkbox" class="sw" id="sStats"></label>
 </section>
-<section class="sgroup" aria-labelledby="sgProg"><h3 id="sgProg">Progress</h3>
-<div class="set"><span>Start this essay again from scratch</span><button class="btn small danger" id="btnReset">Reset progress</button></div>
-</section>
+<p class="snote sver" id="verLine" aria-live="polite"></p>
+</div>
 </div>
 </div>
 <div class="modal" id="modal" hidden>
