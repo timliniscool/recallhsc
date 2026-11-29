@@ -130,7 +130,7 @@ test('Chrome on iPad is detected too (its user agent says iPad)',async({browser}
 test('elsewhere, Settings explains handwriting is iPad-only and shows what the device reports',async({browser})=>{
   const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36'});
   const page=await ctx.newPage();await openApp(page);
-  await page.evaluate(()=>openSettings());
+  await page.evaluate(()=>openSettings('app'));
   await expect(page.locator('#hwRow')).toBeVisible();
   await expect(page.locator('#hwRow')).toContainText('touch points');
   await expect(page.locator('#sHw')).toBeDisabled();

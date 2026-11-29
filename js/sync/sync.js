@@ -13,7 +13,7 @@
 (function(root){
 'use strict';
 const C=root.RecallSync;
-const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','motion','reduce','hc','plainInput','fs','keys','choice'];
+const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','motion','reduce','hc','plainInput','fs','keys','choice','hintFirst'];
 
 /* ======================= Part 1: engine ======================= */
 function createSyncEngine(d){
@@ -257,21 +257,55 @@ setInterval(()=>{if(engine)engine.schedule(0)},5*60*1000);
 const STATUS={local:'Local only',syncing:'Syncing…',ok:'Up to date',offline:'Offline: changes are saved on this device and will sync later',error:'Sync problem: your work is safe on this device. Retrying.'};
 const html=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PRIVACY='<details class="snote"><summary>What’s stored and how to remove it</summary><ul><li>Sync is optional. Without an account, everything stays in this browser.</li><li>When sync is on, your essays (title, text, type), progress (which sentences you’ve learnt, where you’re up to), per-device stats and study settings are stored in this site’s Supabase database, which only your account can read (row-level security), sent over HTTPS.</li><li>Keystroke timings and live typing are never uploaded.</li><li>Turn sync off at any time; your essays stay on this device. “Delete cloud data” removes everything stored online; “Delete account” also removes the account.</li><li>You can always export a backup from Essays → Back up.</li></ul></details>';
+const PEND='essayRecall2.syPending',RESEND=60e3; // Supabase allows one code per address a minute
+async function sendCode(email){
+  const msg=$('syMsg'),btn=$('sySend')||$('syResend');if(btn)btn.disabled=true;if(msg)msg.textContent='Sending…';
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error){if(btn)btn.disabled=false;if(msg)msg.textContent='Couldn’t send the code: '+error.message;return}
+  try{sessionStorage.setItem(PEND,JSON.stringify({email,at:Date.now()}))}catch(_){}
+  render();announce('Code sent. Check your email.');
+}
 function render(){
   const box=$('syncBox');if(!box)return;
   if(!configured)return; // the static local-only message in index.html stays
   const m=engine?engine.meta():(ls.get('cloud')||{});
   if(!sb){box.innerHTML=`<p class="snote">Sync your essays and progress across devices with a free account. Optional: RecallHSC works fully without it.</p><button class="btn small" id="syLoad">Set up cloud sync</button>${PRIVACY}`;$('syLoad').onclick=()=>loadClient().then(()=>sb.auth.getSession()).then(r=>{user=r.data.session&&r.data.session.user||null;render()}).catch(e=>toast(e.message));return}
   if(!user){
-    box.innerHTML=`<p class="snote">Sign in with a one-time email link. No password.</p>
-<div class="syrow"><label class="sr-only" for="syEmail">Email address</label><input id="syEmail" class="etitle" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254"><button class="btn small primary" id="sySend">Email me a link</button></div>
-<p class="snote" id="syMsg" aria-live="polite"></p>${m.userId?'<p class="snote">This device has synced with an account before. Your essays here are still on this device.</p>':''}${PRIVACY}`;
-    $('sySend').onclick=async()=>{
-      const email=$('syEmail').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('syMsg').textContent='That doesn’t look like an email address.';return}
-      $('sySend').disabled=true;
-      const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
-      $('sySend').disabled=false;$('syMsg').textContent=error?'Couldn’t send the link: '+error.message:'Check your inbox and open the link on this device.';
+    /* Sign in with a one-time code typed in here. (Email links only work when opened in the same browser that asked
+       for them, which often fails on iPads and installed apps; a code works anywhere.) The email still contains a
+       link too, for anyone who prefers it. The address waiting for a code survives a reload (sessionStorage). */
+    let pend=null;try{pend=JSON.parse(sessionStorage.getItem(PEND)||'null')}catch(_){}
+    if(pend&&!(Date.now()-pend.at<3600e3))pend=null; // codes expire within the hour
+    const note=m.userId?'<p class="snote">This device has synced with an account before. Your essays here are still on this device.</p>':'';
+    if(!pend){
+      box.innerHTML=`<p class="snote">Sign in with a code we email you. No password.</p>
+<form class="syrow" id="syForm"><label class="sr-only" for="syEmail">Email address</label><input id="syEmail" class="etitle" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required><button class="btn small primary" id="sySend">Email me a code</button></form>
+<p class="snote" id="syMsg" role="status" aria-live="polite"></p>${note}${PRIVACY}`;
+      $('syForm').onsubmit=async ev=>{ev.preventDefault();
+        const email=$('syEmail').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('syMsg').textContent='That doesn’t look like an email address.';return}
+        await sendCode(email);
+      };
+      return;
+    }
+    const left=Math.max(0,Math.ceil((pend.at+RESEND-Date.now())/1000));
+    box.innerHTML=`<p class="snote">We emailed a sign-in code to <b>${html(pend.email)}</b>. Enter it here. (It can take a minute; check spam too.)</p>
+<form class="syrow" id="syForm"><label class="sr-only" for="syCode">Sign-in code</label><input id="syCode" class="etitle sycode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456" required><button class="btn small primary" id="syVerify">Sign in</button></form>
+<p class="snote" id="syMsg" role="status" aria-live="polite"></p>
+<div class="syrow"><button class="btn small" id="syResend"${left?' disabled':''}>${left?`Resend code (${left}s)`:'Resend code'}</button><button class="btn small" id="syOther">Use a different email</button></div>${note}${PRIVACY}`;
+    setTimeout(()=>{const c=$('syCode');if(c)c.focus()},30);
+    $('syCode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,10)};
+    $('syForm').onsubmit=async ev=>{ev.preventDefault();
+      const token=$('syCode').value.replace(/\D/g,'');if(token.length<6){$('syMsg').textContent='Enter the code from the email (6 digits or more).';return}
+      $('syVerify').disabled=true;$('syMsg').textContent='Checking…';
+      let r=await sb.auth.verifyOtp({email:pend.email,token,type:'email'});
+      if(r.error&&/expired|invalid/i.test(r.error.message||''))r=await sb.auth.verifyOtp({email:pend.email,token,type:'signup'}).catch(()=>r)||r; // brand-new accounts
+      if(r.error){$('syVerify').disabled=false;$('syMsg').textContent='That code didn’t work ('+r.error.message+'). Check it, or resend a new one.';return}
+      try{sessionStorage.removeItem(PEND)}catch(_){}
+      user=r.data&&(r.data.user||(r.data.session&&r.data.session.user))||user;announce('Signed in.');onAuth('SIGNED_IN');
     };
+    $('syResend').onclick=()=>sendCode(pend.email);
+    $('syOther').onclick=()=>{try{sessionStorage.removeItem(PEND)}catch(_){}render()};
+    if(left)setTimeout(()=>{if($('syResend')&&!user)render()},Math.min(left,5)*1000);
     return;
   }
   const email=html(user.email||'your account');

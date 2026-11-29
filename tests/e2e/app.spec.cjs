@@ -86,6 +86,7 @@ test('marking modes: chosen in Settings, applied from the next attempt, progress
   await openApp(page);
   const g0=await page.evaluate(()=>[S.g,S.ti,S.learned.length]);
   await page.locator('#btnSettings').click();
+  await page.locator('#tab-marking').click();
   await page.locator('#sMode input[value="exact"]').check();
   await page.keyboard.press('Escape');
   await expect(page.locator('#modeBadge')).toHaveText('Exact words');
@@ -99,7 +100,7 @@ test('marking modes: chosen in Settings, applied from the next attempt, progress
 test('changing mode mid-answer waits for the next attempt',async({page})=>{
   await openApp(page);
   await page.locator('#ta').fill('Leadership is');
-  await page.evaluate(()=>{openSettings()});
+  await page.evaluate(()=>{openSettings('marking')});
   await page.locator('#sMode input[value="verbatim"]').check();
   await expect(page.locator('#modeNote')).toContainText('next attempt');
   expect(await page.evaluate(()=>attemptMode)).toBe('standard');
@@ -171,7 +172,7 @@ test('Focus mode lives in the Panels menu',async({page})=>{
 
 test('accessibility preferences: reduced motion, high contrast, standard text box, text size',async({page})=>{
   await openApp(page);
-  await page.evaluate(()=>openSettings());
+  await page.evaluate(()=>openSettings('display'));
   await page.locator('#sReduce button[data-v="on"]').click();
   await page.locator('#sHc').check();await page.locator('#sPlain').check();
   await page.locator('#sFs').fill('1.2');
@@ -305,3 +306,30 @@ test('library: sync bookkeeping survives a reload, a rename bumps the version, e
   await page.reload();await page.waitForFunction(()=>typeof LIB!=='undefined');
   expect(await page.evaluate(()=>{const e=LIB.find(x=>x.id==='e1');return[e.title,e.rev,e.ver]})).toEqual(['New title','rabc123',4]);
 });
+
+test('settings: one tab at a time, arrow keys move between tabs, and the last tab opens next time',async({page})=>{
+  await openApp(page);
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#tab-study')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#sp-study')).toBeVisible();await expect(page.locator('#sp-marking')).toBeHidden();
+  await page.locator('#tab-study').focus();await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tab-marking')).toBeFocused();await expect(page.locator('#sp-marking')).toBeVisible();
+  await page.keyboard.press('End');await expect(page.locator('#tab-app')).toHaveAttribute('aria-selected','true');
+  await page.keyboard.press('ArrowRight');await expect(page.locator('#tab-study')).toHaveAttribute('aria-selected','true'); // wraps round
+  await page.locator('#tab-display').click();await page.keyboard.press('Escape');
+  await page.locator('#btnSettings').click();
+  await expect(page.locator('#sp-display')).toBeVisible();
+});
+
+test('hint: first letter only (Settings > Study > Hints) gives just the start of the next word',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>hint());
+  await expect(page.locator('#toast')).toContainText('Next word: Leadership');
+  await page.evaluate(()=>openSettings('study'));
+  await page.locator('#sHintFirst').check();await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')).hintFirst)).toBe(true);
+  await page.locator('#ta').fill('Leadership');
+  await page.evaluate(()=>hint());
+  await expect(page.locator('#toast')).toHaveText('Next word starts with i…');
+});
+

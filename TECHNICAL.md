@@ -26,7 +26,7 @@ flowchart LR
         UI <--> LS[("localStorage")]
         SW["Service worker<br/>offline cache"]
     end
-    LS <-->|"optional sync<br/>RLS, magic link"| SB[("Supabase")]
+    LS <-->|"optional sync<br/>RLS, email code"| SB[("Supabase")]
     SW <--> GH["GitHub Pages<br/>main + /beta"]
 ```
 
@@ -175,7 +175,7 @@ In Exact and Verbatim modes, one decoy is a deliberate misspelling or punctuatio
 
 ## 9. Sync and data integrity
 
-Sync is optional, using Supabase with row-level security and magic-link sign-in.
+Sync is optional, using Supabase with row-level security and sign-in by a one-time code from your email.
 
 - **Essays** are identified by a content hash (FNV-1a 64-bit). Identical texts on two devices link up instead of duplicating.
 - **Conflicting edits** keep both versions: the other device's copy becomes a fork.

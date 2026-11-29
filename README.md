@@ -41,7 +41,7 @@ Memorising a 1,000-word essay by rereading it doesn't stick. RecallHSC builds it
 
 - **Works offline.** After the first visit it runs without a connection, and installs like an app (Settings → App).
 - **Updates itself.** Open the site and you're on the latest version. If an update lands while you're mid-answer, it waits for you to tap Update.
-- **Optional cloud sync.** Sign in with an email link to carry essays and progress across devices. Everything works without an account.
+- **Optional cloud sync.** Sign in with a code from your email to carry essays and progress across devices. Everything works without an account.
 - **Accessible.** Fully keyboard-operable, screen-reader announcements, accessible dialogs, reduced motion, high contrast, a standard text box mode and adjustable text size.
 - **Private by default.** Essays stay in your browser. No cookies, no ads. Anonymous usage counts can be switched off. See the [privacy policy](https://timliniscool.github.io/recallhsc/privacy.html).
 
@@ -66,7 +66,7 @@ HSC exams are handwritten, so the [beta](https://timliniscool.github.io/recallhs
 - **Sentence map:** every sentence as a dot (learnt, current, topic sentence, end of a unit). Tap one to go straight there and relearn it.
 - **Step strip:** the steps for the current sentence (each chunk, Sentence, Section, ¶ so far, Essay) as buttons you can jump between.
 - **Back one step** (Ctrl Z on an empty box), **Skip** (Tab), **Retry** and **Again** at every step.
-- **Next-word hint** (Ctrl H): it knows which word you're really up to, even if you skipped one, and tells you what you missed.
+- **Next-word hint** (Ctrl H): it knows which word you're really up to, even if you skipped one, and tells you what you missed. Prefer a nudge? Settings → Study → **First letter only** gives just the first letter.
 - **Peek:** hold to see the paragraph so far (Ctrl P) or the whole essay (Ctrl O); the whole essay is always shown, with what's ahead softened.
 - **Hide the prompt as I type:** the chunk you're copying fades once you start.
 - **Tap-to-pick words:** choose the next word from three instead of typing (on by default on phones), with Undo word and Type instead.
@@ -143,7 +143,7 @@ HSC exams are handwritten, so the [beta](https://timliniscool.github.io/recallhs
 
 - **Works offline** and **installs like an app** (Add to Home Screen on iPhone and iPad).
 - **Updates itself** when you open it; if a new version arrives mid-answer it offers an **Update** button and keeps your answer. The running version is shown in Settings.
-- **Optional cloud sync:** sign in with an email link (no password). Essays, progress, stats and settings sync across devices; conflicts are merged sensibly (learnt sentences are never lost; your latest move wins); you can delete your cloud data or your whole account at any time.
+- **Optional cloud sync:** sign in with a one-time code from your email (no password, works on any device). Essays, progress, stats and settings sync across devices; conflicts are merged sensibly (learnt sentences are never lost; your latest move wins); you can delete your cloud data or your whole account at any time.
 - **Anonymous, cookie-free usage stats** (GoatCounter) that you can turn off; automatically off with Do Not Track or Global Privacy Control.
 
 </details>

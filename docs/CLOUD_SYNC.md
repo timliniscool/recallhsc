@@ -94,11 +94,18 @@ RecallHSC signs users in with a one-time email link or code, so there are no pas
    * **Redirect URLs**: add both
      * `https://timliniscool.github.io/recallhsc/`
      * `http://localhost:5179/recallhsc/` (local development, see `tools/serve.cjs`)
-3. Optional but recommended: **Authentication → Emails → SMTP Settings**. Supabase's built-in mailer is
-   heavily rate-limited and meant for testing; set up your own SMTP provider before real use. You can
-   also edit the "Magic Link" email template here (for example to show the `{{ .Token }}` code as well
-   as the link).
-4. Optional: under **Authentication → Rate Limits** adjust the email send limits to suit.
+3. **Required for code sign-in: Authentication → Emails → Templates.** Students sign in by typing a
+   one-time code from the email (Settings → Sync), because email links only work when opened in the same
+   browser that asked for them (often not the case on iPads and installed apps). Supabase's default emails
+   contain only the link, so paste these templates in (the subject is in each file's first line):
+   * **Magic Link**: [`supabase/templates/magic-link.html`](../supabase/templates/magic-link.html)
+   * **Confirm signup**: [`supabase/templates/confirm-signup.html`](../supabase/templates/confirm-signup.html)
+
+   Both show the `{{ .Token }}` code and still include the link as a fallback.
+4. Strongly recommended: **Authentication → Emails → SMTP Settings**. Supabase's built-in mailer is
+   heavily rate-limited and meant for testing, so sign-in emails can be slow or not arrive for everyone.
+   Set up your own SMTP provider (for example Resend, Postmark or Brevo) before real use.
+5. Optional: under **Authentication → Rate Limits** adjust the email send limits to suit.
 
 If you deploy the site somewhere else (a fork, a custom domain), use that URL for the Site URL and
 redirect URLs instead.

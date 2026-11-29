@@ -43,7 +43,7 @@ flowchart TB
         GAME["game.js · pet.js<br/>(canvas)"]
     end
     GH["GitHub Pages<br/>main → /recallhsc/<br/>beta → /recallhsc/beta/"]
-    SB[("Supabase<br/>Postgres + RLS, magic-link auth")]
+    SB[("Supabase<br/>Postgres + RLS, email-code auth")]
     GC["GoatCounter<br/>(page counts)"]
 
     UI --> ENG
@@ -140,7 +140,7 @@ The current task reloads only if the student is not in the middle of an answer (
 
 ## 5. Cloud sync and conflict resolution
 
-Sync is optional. Students sign in with a passwordless **magic link** (Supabase Auth, PKCE flow), and data goes to four tables protected by **row-level security**. Every row can be read and written only by its owner (`auth.uid() = user_id`), and the anonymous role has no access. The schema is in [`supabase/migrations/`](../supabase/migrations), and the setup is described in [CLOUD_SYNC.md](CLOUD_SYNC.md).
+Sync is optional. Students sign in with a passwordless **one-time code** emailed to them and typed into Settings → Sync (Supabase Auth email OTP; the email also carries a PKCE link as a fallback). A code works on any device, unlike a link, which must be opened in the browser that asked for it. Data goes to four tables protected by **row-level security**. Every row can be read and written only by its owner (`auth.uid() = user_id`), and the anonymous role has no access. The schema is in [`supabase/migrations/`](../supabase/migrations), and the setup is described in [CLOUD_SYNC.md](CLOUD_SYNC.md).
 
 | Table | Key | Holds |
 |---|---|---|
