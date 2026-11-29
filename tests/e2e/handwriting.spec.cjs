@@ -399,3 +399,17 @@ test('the blue markup pen never covers the writing sheet, and a markup stroke al
   await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:6000});
 });
 
+
+test('the sheet fits the screen in portrait and landscape, with the same line spacing in both',async({page})=>{
+  await fakeReader(page);
+  const fits=async()=>page.evaluate(async()=>{await new Promise(r=>setTimeout(r,400));const r=hwSheet.getBoundingClientRect();
+    return{gap:Math.round(innerHeight-(r.top+scrollY+r.height)),rule:HW._rule()[0]}});
+  await page.setViewportSize({width:820,height:1100}); // iPad Air / 10th gen, portrait
+  await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));
+  const p=await fits();
+  await page.setViewportSize({width:1180,height:820}); // turned to landscape (iPad Air)
+  const l=await fits();
+  for(const x of [p,l]){expect(x.gap).toBeGreaterThanOrEqual(0);expect(x.gap).toBeLessThanOrEqual(30)}
+  expect(p.rule).toBe(54);expect(l.rule).toBe(54); // about 10 mm on the glass either way
+});

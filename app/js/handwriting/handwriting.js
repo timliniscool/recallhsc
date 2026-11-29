@@ -72,11 +72,16 @@ loadBar.innerHTML='<i id="hwLoadFill"></i><span id="hwLoadText">Getting the hand
 document.body.appendChild(loadBar);
 function loading(pct){if(pct==null){loadBar.hidden=true;return}loadBar.hidden=false;$('hwLoadFill').style.width=Math.max(4,pct)+'%';loadBar.setAttribute('aria-valuenow',String(Math.round(pct)));$('hwLoadText').textContent=`Getting the handwriting reader ready (once, then it works offline): ${Math.round(pct)}%`}
 const cv=$('hwCanvas'),cx=cv.getContext('2d'),note=$('hwNote'),sheet=$('hwSheet'),page=$('hwPage'),scan=$('hwScan');
-// line spacing and margin follow the iPad's size; only changed while the sheet is empty, so ink and rules stay aligned
+/* Line spacing is about 10 mm on the glass on every iPad, in either orientation (writing size shouldn't change when
+   the iPad is turned): 54 CSS px on standard iPads (132 px per inch). iPad mini 6/7 (744 px short side) packs CSS px
+   tighter (163 per inch), so it gets 62 to keep the same physical size. The margin follows the sheet's width.
+   Only changed while the sheet is empty, so ink and rules stay aligned. */
+const MINI=Math.min(screen.width,screen.height)===744;
+const DEVICE_RULE=MINI?62:54;
 function ruling(){
   if(strokes.length)return;
   const w=sheet.clientWidth||800;
-  RULE=w>=1000?58:w>=760?54:48;RULE0=Math.round(RULE*.45);
+  RULE=DEVICE_RULE;RULE0=Math.round(RULE*.45);
   sheet.style.setProperty('--rule',RULE+'px');sheet.style.setProperty('--rule0',RULE0+'px');
   sheet.style.setProperty('--margin',Math.round(Math.min(110,Math.max(40,w*.07)))+'px');
   pageH=0;page.style.height='';grow();
@@ -145,7 +150,18 @@ function setErase(v){erasing=!!v;const b=$('hwErase');b.setAttribute('aria-press
   sheet.addEventListener('touchend',e=>{if(t0&&e.touches.length===0){if(!moved&&performance.now()-t0<350)setErase(!erasing);t0=0}},{passive:true});}
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 cv.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
-addEventListener('resize',()=>requestAnimationFrame(()=>{ruling();fit()}));
+/* The sheet fills the screen down to just above its bottom edge, measured (not guessed), so it fits in portrait and
+   landscape, with Safari's bars shown or hidden, however tall the prompt and toolbar are. */
+function fitHeight(){
+  if(!on)return;
+  const vh=(window.visualViewport&&visualViewport.height)||innerHeight;
+  const top=sheet.getBoundingClientRect().top+(window.scrollY||0);
+  const h=Math.round(Math.min(1400,Math.max(430,vh-top-14))); // at least ~8 lines: on a short landscape screen a little page scroll beats a cramped sheet
+  if(Math.abs(sheet.offsetHeight-h)>2){sheet.style.height=h+'px';grow()}
+}
+addEventListener('resize',()=>requestAnimationFrame(()=>{ruling();fitHeight();fit()}));
+addEventListener('orientationchange',()=>setTimeout(()=>{ruling();fitHeight();fit()},300));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>requestAnimationFrame(fitHeight));
 // the sheet can change width without the window resizing (results moving to the top, panels, fonts, rotation):
 // re-fit then too, or the ink is drawn scaled and lands away from the pencil tip
 if(self.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fit)).observe(cv);
@@ -336,7 +352,7 @@ function apply(){
   sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
   offer.hidden=on||get(OFFER)==='no';
   const s=$('sHw');if(s)s.checked=on;
-  if(on){requestAnimationFrame(()=>{ruling();grow();fit();mkPlace()});reader();
+  if(on){requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});reader();
     if(!ready){if(get(CACHED)!=='1')loading(2);else{clearTimeout(slowT);slowT=setTimeout(()=>{if(!ready&&!busy)say('Getting the reader ready…')},2500)}}}else{loading(null);mk.remove()}
 }
 function setOn(v){
@@ -409,7 +425,7 @@ const mkEnd=e=>{if(mkCur&&e.pointerType==='pen'){mkCur.t=performance.now();mkCur
 for(const t of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(t,mkEnd,true);
 mk.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
 new MutationObserver(()=>{if(on)requestAnimationFrame(mkPlace)}).observe(promptEl,{childList:true,subtree:true,characterData:true});
-if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(mkPlace)});ro.observe(promptEl);ro.observe(sheet)} // layout changes move the sentence or the paper
+if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(()=>{mkPlace();fitHeight()})});ro.observe(promptEl);ro.observe(sheet)} // layout changes move the sentence or the paper
 addEventListener('resize',()=>{if(on)requestAnimationFrame(mkPlace)});
 /* Hint while handwriting: read what's written so far in the background (finished lines are already prepared, so
    it's quick), then show the next word after where the student is really up to, exactly like typing mode. */
@@ -428,6 +444,6 @@ if(typeof hint==='function'){
   };
   hint=hwHint;const hb=$('btnHint');if(hb)hb.onclick=hwHint;
 }
-self.HW={modelVersion:MODEL_VERSION,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_redraw:redraw,_img:lineImage};
+self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_redraw:redraw,_img:lineImage};
 setPaper(paper);apply();
 })();
