@@ -364,3 +364,15 @@ test('Retry while writing clears the sheet and shows the sentence again',async({
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(0);
   await expect(page.locator('#prompt')).not.toHaveClass(/veil/);
 });
+
+test('handwriting says write, not type: recall titles switch with the mode',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  // jump to the first recall task (not a chunk build) in the queue
+  await page.evaluate(()=>{for(let g=0;g<SENTS.length;g++){const q=buildQueue(g),i=q.findIndex(t=>t.type!=='build');if(i>=0){S.g=g;S.ti=i;loadTask();return}}});
+  await page.evaluate(()=>HW.setOn(true));
+  await expect(page.locator('#prompt')).toContainText(/Write the /);
+  await expect(page.locator('#prompt')).not.toContainText(/Type the /);
+  await page.evaluate(()=>HW.setOn(false));
+  await expect(page.locator('#prompt')).toContainText(/Type the /);
+});
+

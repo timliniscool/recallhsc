@@ -88,6 +88,7 @@ function say(t,force){const now=performance.now();
 if(force!=="always"){if(now<nextOk)return;
   if(writing()){if(Math.random()>(now-lastPen<3000?.02:.06))return}
   else if(now-lastType<2000&&Math.random()>.25)return}
+if(writing())t=t.replace('type away','write away').replace('typing like','writing like'); // handwriting: he says writing, not typing
 nextOk=now+20000+Math.random()*10000;lastSay=now;bub.textContent=t;bub.classList.add('show');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('show'),3400)}
 function setState(s){state=s;stT=0;bites=0;if(s==='study')syms=[]}
 function px(X,Y,c){x.fillStyle=PAL[c]||c;x.fillRect(X,Y,1,1)}

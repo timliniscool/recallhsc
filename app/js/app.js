@@ -191,19 +191,21 @@ $('ctx').innerHTML=`¶${x.p+1} · Sentence ${x.s+1} of ${PARAS[x.p].length} <spa
 $('tools').style.display='';
 $('btnBack').disabled=S.g===0&&S.ti===0;$('btnHint').disabled=false;
 }
+// the verb for answering: 'Write' while handwriting with Apple Pencil (beta), otherwise 'Type'
+const WRITING=()=>document.body.classList.contains('hw'),VERB=()=>WRITING()?'Write':'Type';
 // "IQTVE" for quote + evaluation units in essays; neutral wording for intros, conclusions and creative pieces
 function unitLabel(t,short){
 const kind=essayKind(ACTIVE);
 if(kind==='creative'){
 let a=0,r=0;for(let g=t.a;g<=t.b;g++){const ro=SENTS[g].role;if(ro==='anecdote')a++;else if(['reflect','question','turn','line'].includes(ro))r++}
 const nm=a&&r?'narrative + reflection':a?'narrative':r?'reflection':'passage';
-return short?nm[0].toUpperCase()+nm.slice(1)+(t.done?'':' so far'):`Type the ${nm}${t.done?'':' so far'}`;
+return short?nm[0].toUpperCase()+nm.slice(1)+(t.done?'':' so far'):`${VERB()} the ${nm}${t.done?'':' so far'}`;
 }
 const creative=kind==='creative';
 const iq=t.iq&&!creative&&FORMULAIC,ev=t.iq&&!creative&&!FORMULAIC;
 const name=creative?'passage':iq?'IQTVE':ev?'quote + analysis':'section';
 if(short)return (creative?'Passage':iq?'IQTVE':ev?'Quote + analysis':'Section')+(t.done?'':' so far');
-return `Type the ${name}${t.done?'':' so far'}`;
+return `${VERB()} the ${name}${t.done?'':' so far'}`;
 }
 function describeRange(t){
 const A=SENTS[t.a],B=SENTS[t.b];
@@ -219,7 +221,7 @@ prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}<
 (task.half===2&&task.k===1?`<div class="phint">…after “${esc(task.pre.split(/\s+/).slice(-3).join(' '))}”</div>`:'');
 }else{
 const first=items(task.text).filter(i=>i.norm).slice(0,2).map(i=>i.orig).join(' ');
-const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='sent'?'Type the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?'Type the whole piece so far':'Type the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?'Type the full paragraph':task.rep===2?'Once more, no cue':'Type the paragraph so far';
+const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':task.rep===2?'Once more, no cue':VERB()+' the paragraph so far';
 prompt.innerHTML=`<div class="recall"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
 <div><h3>${title}</h3><p>From memory · ${describeRange(task)} · ${task.T.length} words</p>${task.rep===2?`<p>No hints this time.${rep1Pct!=null?` Last go: <b>${rep1Pct}%</b>.`:''}</p>`:`<p>Starts with <span class="cue">${esc(first)}…</span></p>`}</div></div>`;
 }
@@ -406,7 +408,7 @@ if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
 const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
 const s=L.samples;
 x.strokeStyle='#e3edf8';x.lineWidth=1;x.setLineDash([3,4]);x.beginPath();x.moveTo(0,h-1);x.lineTo(w,h-1);x.stroke();x.setLineDash([]);
-if(s.length<2){x.fillStyle='#94a3b8';x.font='11px Inter';x.fillText('your speed shows up here as you type',4,h/2+4);return}
+if(s.length<2){x.fillStyle='#94a3b8';x.font='11px Inter';x.fillText('your speed shows up here as you '+(WRITING()?'write':'type'),4,h/2+4);return}
 const mx=Math.max(40,...s.map(v=>v.b),...s.map(v=>v.w))*1.1,N=Math.max(s.length,30),px=i=>i/(N-1)*w,py=v=>h-3-(v/mx)*(h-8);
 x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.b)):x.moveTo(px(i),py(v.b)));
 x.strokeStyle='rgba(124,58,237,.45)';x.lineWidth=1.2;x.stroke();
@@ -511,7 +513,7 @@ let html='',ptr=0;
 const plain=it=>it.br?'<span class="br"></span>':`<span class="w">${esc(it.orig)}</span> `;
 const flush=k=>{while(ptr<k){html+=plain(its[ptr]);ptr++}};
 for(const o of r.ops){
-if(o.op==='ins'){const ahead=r.ops.indexOf(o)>=r.ops.length-r.trail;html+=`<span class="w ${ahead?'ahead':'ins'}"${ahead?' title="Typed ahead: not counted"':''}>${esc(U[o.u])}<span class="sr-only"> (${ahead?'typed ahead':'extra'})</span></span> `;continue}
+if(o.op==='ins'){const ahead=r.ops.indexOf(o)>=r.ops.length-r.trail;html+=`<span class="w ${ahead?'ahead':'ins'}"${ahead?` title="${WRITING()?'Written':'Typed'} ahead: not counted"`:''}>${esc(U[o.u])}<span class="sr-only"> (${ahead?(WRITING()?'written ahead':'typed ahead'):'extra'})</span></span> `;continue}
 const ii=cmp[o.t];flush(ii);
 const it=its[ii];
 if(o.op==='ok')html+=`<span class="w">${esc(it.orig)}</span> `;
@@ -522,7 +524,7 @@ ptr=ii+1;
 flush(its.length);
 prompt.classList.remove('veil');
 const has=k=>r.ops.some((o,i)=>o.op===k&&(k!=='ins'||i<r.ops.length-r.trail));
-const keys=[has('sub')&&'<span><i style="background:#fde68a"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i style="background:#fecaca"></i>missed</span>',has('ins')&&'<span><i style="background:#e2e8f0"></i>extra</span>',r.trail&&'<span><i class="lg-ahead"></i>typed ahead (doesn’t count)</span>',qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
+const keys=[has('sub')&&'<span><i style="background:#fde68a"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i style="background:#fecaca"></i>missed</span>',has('ins')&&'<span><i style="background:#e2e8f0"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
 const note=passed?(keys?'Passed. Have a quick look at what slipped.':'Nailed it.'):'Have a read, then go again.';
 prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<span>${note}</span></div>`;
 }

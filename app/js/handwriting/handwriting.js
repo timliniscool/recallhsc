@@ -330,6 +330,7 @@ async function sendSample(s){
 function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').textContent=paper==='lined'?'▢ Blank paper':'▤ Lined paper'; /* shows the paper you'd switch to */clearReading()}
 function apply(){
   document.body.classList.toggle('hw',on);
+  try{if(typeof task!=='undefined'&&task&&phase==='type'&&typeof renderPrompt==='function')renderPrompt()}catch(_){} // titles say Write/Type
   pad.hidden=!on;sw.hidden=!(on||penSeen);
   sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
   offer.hidden=on||get(OFFER)==='no';

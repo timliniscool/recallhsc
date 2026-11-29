@@ -1422,7 +1422,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div class="set"><span class="sl"><span class="st">Clear delay</span><small>Pause after a passed chunk before the next one</small></span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
 <div class="set"><span class="sl"><span class="st">Max chunk</span><small>Most words in one chunk while building a sentence</small></span><span class="rng"><input type="range" id="sPhrase" min="2" max="7" step="1" aria-label="Max chunk (words)"><output id="oPhrase"></output></span></div>
 <label class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><input type="checkbox" class="sw" id="sEssay"></label>
-<label class="set"><span class="sl"><span class="st">Hide the prompt as I type</span><small>The sentence fades once you start typing</small></span><input type="checkbox" class="sw" id="sHide"></label>
+<label class="set"><span class="sl"><span class="st">Hide the prompt as I answer</span><small>The sentence fades once you start typing or writing</small></span><input type="checkbox" class="sw" id="sHide"></label>
 <label class="set"><span class="sl"><span class="st">Tap-to-pick words</span><small>Tap words instead of typing. On by default on phones</small></span><input type="checkbox" class="sw" id="sChoice"></label>
 </section>
 <section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
@@ -1502,8 +1502,8 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <h2>How RecallHSC works</h2>
 <ol class="steps">
 <li><b>Pick an essay</b> up top, or <b>+ Upload</b> your own.</li>
-<li><b>Type the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
-<li>Every so often you’ll type the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
+<li><b>Type (or write) the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
+<li>Every so often you’ll recall the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
 <li>Spelling and punctuation don’t count. Check the marking, then <kbd>Enter</kbd> to keep going.</li>
 <li>Hold <kbd class="k-ctl">Ctrl</kbd><kbd>P</kbd> to glance at the paragraph, <kbd class="k-ctl">Ctrl</kbd><kbd>O</kbd> for the whole essay. <kbd class="k-ctl">Ctrl</kbd><kbd>Z</kbd> on an empty box steps back.</li>
 <li><b>Handwriting (beta):</b> on an iPad with Apple Pencil, switch on <b>Handwriting with Apple Pencil</b> in Settings to write your answers by hand on lined paper, like the exam. Press <b>Check</b> when you’re done: it’s read and marked right on your iPad.</li>
