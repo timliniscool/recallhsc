@@ -574,7 +574,7 @@ $('btnHint').onclick=hint;
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
 const choiceOn=()=>SET.choice==null?IS_PHONE:!!SET.choice;
 let cIdx=0,cWords=[],VOCAB=null,VOCAB_FOR=null;
-function setChoice(on){SET.choice=on;saveSettings();$('sChoice').checked=on;applyChoice();if(phase==='type'){cIdx=0;typed='';ta.value='';renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
+function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice();applyChoice();if(phase==='type'){cIdx=0;typed='';ta.value='';renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
 function applyChoice(){
 const on=choiceOn();document.body.classList.toggle('choice',on);
 ta.readOnly=on;ta.inputMode=on?'none':'text';if(on)ta.blur();
@@ -1203,6 +1203,16 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if
 /* ---------- screen reader announcements (polite; failures assertive). Never per keystroke. ---------- */
 let annT=0;
 function announce(msg,urgent){const el=$(urgent?'srAlert':'sr');clearTimeout(annT);el.textContent='';annT=setTimeout(()=>{el.textContent=msg},60)}
+/* two-option settings shown as a segmented control, like Reduce motion: buttons with data-v="on"/"off" in a
+   radiogroup; click or arrow keys switch, and paint() keeps it in step when the value changes elsewhere */
+const SEG2={};
+function seg2(id,get,set){
+const el=$(id);if(!el)return;
+const paint=()=>el.querySelectorAll('button').forEach(b=>{const on=(b.dataset.v==='on')===!!get();b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1});
+el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v==='on';if(v!==!!get())set(v);paint()};
+el.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();set(!get());paint();const b=el.querySelector('button.on');if(b)b.focus()};
+SEG2[id]=paint;paint();
+}
 function bindSettings(){
 const fill=el=>el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100)+'%');
 const R=(id,key,fmt,rebuild)=>{const el=$(id),o=$('o'+id.slice(1));el.value=SET[key];o.textContent=fmt(SET[key]);fill(el);
@@ -1210,9 +1220,12 @@ el.oninput=()=>{SET[key]=+el.value;o.textContent=fmt(SET[key]);fill(el);saveSett
 if(rebuild)el.onchange=()=>{S.ti=0;if(phase!=='done')loadTask()}};
 R('sDelay','delay',v=>v+'s');R('sStrict','strict',v=>v+'%');R('sPhrase','phrase',v=>v+'w',true);
 const C=(id,key)=>{const el=$(id);el.checked=SET[key];el.onchange=()=>{SET[key]=el.checked;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()}};
-C('sEssay','essay');C('sHide','hide');C('sMotion','motion');C('sHintFirst','hintFirst');
+C('sMotion','motion');
+const CS=(id,key)=>seg2(id,()=>SET[key],v=>{SET[key]=v;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()});
+CS('sEssay','essay');CS('sHide','hide');CS('sHintFirst','hintFirst');
 const A=(id,key)=>{const el=$(id);el.checked=!!SET[key];el.onchange=()=>{SET[key]=el.checked;saveSettings();applyA11y();if(key==='plainInput'){renderTyped();focusTa()}}};
-A('sHc','hc');A('sPlain','plainInput');A('sKeys','keys');
+A('sHc','hc');A('sKeys','keys');
+seg2('sPlain',()=>!!SET.plainInput,v=>{SET.plainInput=v;saveSettings();applyA11y();renderTyped();focusTa()});
 const fsEl=$('sFs');fsEl.value=SET.fs;$('oFs').textContent=Math.round(SET.fs*100)+'%';fill(fsEl);
 fsEl.oninput=()=>{SET.fs=+fsEl.value;$('oFs').textContent=Math.round(SET.fs*100)+'%';fill(fsEl);applyA11y();saveSettings()};
 const rv=()=>SET.reduce==null?'auto':SET.reduce?'on':'off';
@@ -1220,7 +1233,7 @@ const rseg=()=>$('sReduce').querySelectorAll('button').forEach(b=>{const on=b.da
 $('sReduce').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.reduce=b.dataset.v==='auto'?null:b.dataset.v==='on';rseg();saveSettings();applyA11y()};
 syncModeRadios();applyA11y();
 {const k=$('sKeys').closest('label').querySelector('small');if(k){const K=c=>IS_APPLE?CTRL+c:CTRL+'+'+c;k.textContent=`${K('H')} hint, ${K('P')} paragraph, ${K('O')} essay, ${K('Z')} back, ${K('/')} help, 1–3 pick, ${IS_APPLE?'⌥':'Alt+'}number`}}
-$('sChoice').checked=choiceOn();$('sChoice').onchange=e=>setChoice(e.target.checked);
+seg2('sChoice',()=>choiceOn(),v=>setChoice(v));
 $('btnReset').onclick=async()=>{if(await askConfirm('This essay’s progress and stats will start again from zero. Your essay text stays.',{title:'Reset progress?',ok:'Reset',danger:true})){const ep=(S.epoch|0)+1;S=DEFSTATE();S.resetAt=Date.now();S.epoch=ep;save();closeSettings();loadTask();openModal();announce('Progress reset for this essay.')}};
 }
 

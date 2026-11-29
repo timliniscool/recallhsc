@@ -174,7 +174,7 @@ test('accessibility preferences: reduced motion, high contrast, standard text bo
   await openApp(page);
   await page.evaluate(()=>openSettings('display'));
   await page.locator('#sReduce button[data-v="on"]').click();
-  await page.locator('#sHc').check();await page.locator('#sPlain').check();
+  await page.locator('#sHc').check();await page.locator('#sPlain button[data-v="on"]').click();
   await page.locator('#sFs').fill('1.2');
   const r=await page.evaluate(()=>({cls:document.body.className,fs:getComputedStyle(document.documentElement).getPropertyValue('--fs').trim(),taVisible:document.getElementById('ta').offsetHeight>50}));
   expect(r.cls).toContain('reduce');expect(r.cls).toContain('hc');expect(r.cls).toContain('plain');expect(r.fs).toBe('1.2');expect(r.taVisible).toBe(true);
@@ -326,7 +326,7 @@ test('hint: first letter only (Settings > Study > Hints) gives just the start of
   await page.evaluate(()=>hint());
   await expect(page.locator('#toast')).toContainText('Next word: Leadership');
   await page.evaluate(()=>openSettings('study'));
-  await page.locator('#sHintFirst').check();await page.keyboard.press('Escape');
+  await page.locator('#sHintFirst button[data-v="on"]').click();await page.keyboard.press('Escape');
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')).hintFirst)).toBe(true);
   await page.locator('#ta').fill('Leadership');
   await page.evaluate(()=>hint());

@@ -914,6 +914,9 @@ body.gamify .diff .ins{color:#64748b}
 .scard.dz{border-color:rgba(220,38,38,.28)}
 .scard.dz>h3{color:#b91c1c}
 .sver{text-align:center;margin-top:2px}
+.sopt2{width:190px;flex:none}
+.sopt2 button{white-space:nowrap}
+@media(max-width:420px){.sopt2{width:156px}.sopt2 button{padding:6px 4px}}
 .sycode{letter-spacing:.3em;font-variant-numeric:tabular-nums;font-family:var(--mono);max-width:14em}
 .snote{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 .modes{border:0;margin:0;padding:0;display:grid;gap:8px}
@@ -1421,12 +1424,12 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <section class="scard" aria-labelledby="sgPractice"><h3 id="sgPractice">Practice</h3>
 <div class="set"><span class="sl"><span class="st">Clear delay</span><small>Pause after a passed chunk before the next one</small></span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
 <div class="set"><span class="sl"><span class="st">Max chunk</span><small>Most words in one chunk while building a sentence</small></span><span class="rng"><input type="range" id="sPhrase" min="2" max="7" step="1" aria-label="Max chunk (words)"><output id="oPhrase"></output></span></div>
-<label class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><input type="checkbox" class="sw" id="sEssay"></label>
-<label class="set"><span class="sl"><span class="st">Hide the prompt as I answer</span><small>The sentence fades once you start typing or writing</small></span><input type="checkbox" class="sw" id="sHide"></label>
-<label class="set"><span class="sl"><span class="st">Tap-to-pick words</span><small>Tap words instead of typing. On by default on phones</small></span><input type="checkbox" class="sw" id="sChoice"></label>
+<div class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><div class="seg sopt2" id="sEssay" role="radiogroup" aria-label="Essay checkpoints"><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
+<div class="set"><span class="sl"><span class="st">Hide the prompt as I answer</span><small>The sentence fades once you start typing or writing</small></span><div class="seg sopt2" id="sHide" role="radiogroup" aria-label="Hide the prompt"><button type="button" data-v="on" role="radio">Hide</button><button type="button" data-v="off" role="radio">Show</button></div></div>
+<div class="set"><span class="sl"><span class="st">Answer by</span><small>Typing, or tapping each next word. Tap words is the default on phones</small></span><div class="seg sopt2" id="sChoice" role="radiogroup" aria-label="Answer by"><button type="button" data-v="off" role="radio">Type</button><button type="button" data-v="on" role="radio">Tap words</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
-<label class="set"><span class="sl"><span class="st">First letter only</span><small>The hint shows just the first letter of the next word, not the whole word</small></span><input type="checkbox" class="sw" id="sHintFirst"></label>
+<div class="set"><span class="sl"><span class="st">Hint shows</span><small>The next word, or just its first letter</small></span><div class="seg sopt2" id="sHintFirst" role="radiogroup" aria-label="Hint shows"><button type="button" data-v="off" role="radio">Whole word</button><button type="button" data-v="on" role="radio">First letter</button></div></div>
 </section>
 <section class="scard dz" aria-labelledby="sgProg"><h3 id="sgProg">Progress</h3>
 <div class="set"><span class="sl"><span class="st">Start this essay again</span><small>Clears this essay’s progress and stats. The essay text stays</small></span><button class="btn small danger" id="btnReset">Reset progress</button></div>
@@ -1454,7 +1457,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <section class="scard" aria-labelledby="sgRead"><h3 id="sgRead">Reading &amp; typing</h3>
 <div class="set"><span class="sl"><span class="st">Text size</span></span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>
 <label class="set"><span class="sl"><span class="st">High contrast</span><small>Stronger colours and borders</small></span><input type="checkbox" class="sw" id="sHc"></label>
-<label class="set"><span class="sl"><span class="st">Standard text box</span><small>A plain typing box. Best with screen readers</small></span><input type="checkbox" class="sw" id="sPlain"></label>
+<div class="set"><span class="sl"><span class="st">Text box</span><small>Standard is a plain typing box, best with screen readers</small></span><div class="seg sopt2" id="sPlain" role="radiogroup" aria-label="Text box"><button type="button" data-v="off" role="radio">Styled</button><button type="button" data-v="on" role="radio">Standard</button></div></div>
 <label class="set"><span class="sl"><span class="st">Keyboard shortcuts</span><small>Shortcut keys for hint, paragraph, essay and back</small></span><input type="checkbox" class="sw" id="sKeys"></label>
 </section>
 </div>
@@ -1471,7 +1474,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </section>
 <section class="scard" aria-labelledby="sgHw"><h3 id="sgHw">Handwriting <small>(beta)</small></h3>
 <label class="set" id="hwRow" hidden><span class="sl"><span class="st">Handwriting with Apple Pencil</span><small>(practise writing answers by hand, like the exam)</small></span><input type="checkbox" class="sw" id="sHw"></label>
-<label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>(beta, signed in only: pictures of your writing and what it should say, to improve the reader. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>)</small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
+<label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>Pictures of your writing and what it should say, to improve the reader. Anonymous unless you’re signed in. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
 </section>
 <section class="scard" aria-labelledby="sgPriv"><h3 id="sgPriv">Privacy</h3>
 <label class="set" id="statsRow"><span class="sl"><span class="st">Anonymous usage stats</span><small>Page visits and features used. No cookies, never your essays</small></span><input type="checkbox" class="sw" id="sStats"></label>

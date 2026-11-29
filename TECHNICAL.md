@@ -142,7 +142,7 @@ It is exported to ONNX (encoder in fp16 for WebGPU, int8 for CPU; decoder in int
   - $f \ge 0.001$ and the misreading looks like the expected word (a handwriting-weighted edit distance where *l/i/1*, *rn/m*, *cl/d* … cost 0.3);
   - $f$ is within $e^{2.5}$ of the reader's own guess.
 
-**The hard problem.** The reader has to tell a **memory error** (the student wrote the wrong word, which should fail) from a **recognition error** (the student wrote the right word and it was misread, which should not). The safeguards are built to limit expected-answer bias, and students can report a misread with the line images attached. Samples are collected only from signed-in beta users who leave the setting on, and are used in later offline training rounds. The model does not learn on the device.
+**The hard problem.** The reader has to tell a **memory error** (the student wrote the wrong word, which should fail) from a **recognition error** (the student wrote the right word and it was misread, which should not). The safeguards are built to limit expected-answer bias, and students can report a misread with the line images attached. Samples are collected from beta students who leave the setting on (anonymously when signed out), and are used in later offline training rounds. The model does not learn on the device.
 
 ## 7. Statistics without a generative model
 

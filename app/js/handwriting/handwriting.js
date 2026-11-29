@@ -317,7 +317,8 @@ async function sendSample(s){
   try{
     if(!samplesOn()||!s||!s.images.length)return;
     const c=self.RECALL_CLOUD;if(!c||!c.url||!c.anonKey||!c.feedback)return;
-    const t=self.RecallCloudAuth?await self.RecallCloudAuth():null;if(!t)return; // signed-in users only
+    // signed in: the sample is linked to the account (so it's deleted with it); signed out: sent anonymously
+    const t=(self.RecallCloudAuth?await self.RecallCloudAuth():null)||c.anonKey;
     const day=new Date().toISOString().slice(0,10),n=JSON.parse(get('essayRecall2.hwSampleDay')||'{}');
     if(n.d===day&&n.c>=120)return;put('essayRecall2.hwSampleDay',JSON.stringify({d:day,c:(n.d===day?n.c:0)+1}));
     await fetch(c.url.replace(/\/$/,'')+'/rest/v1/feedback',{method:'POST',headers:{'apikey':c.anonKey,'Authorization':'Bearer '+t,'Content-Type':'application/json','Prefer':'return=minimal'},
