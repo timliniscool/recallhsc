@@ -188,7 +188,7 @@ body.gamify .prompt .nextc{color:#94a3b8;opacity:.3}
 .typebox.idle #caret{animation:blink 1.05s steps(1) infinite}
 .typebox:not(.focus) #caret,.typebox.ok #caret,.typebox.bad #caret{opacity:0;animation:none}
 @keyframes blink{50%{opacity:0}}
-#ta{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}
+#ta{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;white-space:pre;overflow:hidden} /* no wrapping: in a 1px box it re-wrapped the whole answer on every key (very slow on long recalls) */
 .meter{height:4px;background:var(--skysoft);border-radius:99px;margin-top:12px;overflow:hidden}
 .meter-fill{height:100%;width:0;background:linear-gradient(90deg,var(--sky2),var(--sky));border-radius:99px;transition:width .2s ease}
 .foot{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:12.5px;color:var(--muted);min-height:34px;flex-wrap:wrap}
@@ -942,9 +942,14 @@ body.gamify .modebadge{border-radius:0;font-family:var(--px);font-size:7px;backg
 /* text size: scales the study card and its read-outs */
 .center{zoom:var(--fs,1)}
 /* standard text box mode: the real textarea is shown and the styled overlay is hidden */
-body.plain #ta{position:static;width:100%;height:auto;min-height:120px;opacity:1;padding:12px 14px;border:1.5px solid var(--line2);border-radius:14px;font:inherit;font-family:var(--serif);font-size:19px;line-height:1.6;background:var(--surface);color:var(--ink);resize:vertical}
+body.plain #ta{white-space:pre-wrap;overflow:auto;position:static;width:100%;height:auto;min-height:120px;opacity:1;padding:12px 14px;border:1.5px solid var(--line2);border-radius:14px;font:inherit;font-family:var(--serif);font-size:19px;line-height:1.6;background:var(--surface);color:var(--ink);resize:vertical}
 body.plain #ta:focus{outline:2px solid var(--sky2);outline-offset:2px}
 body.plain #typebox{display:none}
+/* lighter visuals (slower computers and iPads): no blurred glass, a still background, no decorative animation */
+body.lite *,body.lite *::before,body.lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}
+body.lite{--glass:rgba(255,255,255,.97);--glass2:#fff}
+body.lite.gamify{--glass:rgba(14,18,24,.97);--glass2:rgba(14,18,24,.99)}
+body.lite #caret{animation:blink 1.05s steps(1) infinite!important}
 /* reduced motion: no transitions or animations anywhere */
 body.reduce *,body.reduce *::before,body.reduce *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 /* high contrast: darker text and borders, solid focus */
@@ -1453,6 +1458,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <section class="scard" aria-labelledby="sgMotion"><h3 id="sgMotion">Motion</h3>
 <div class="set stack"><span class="sl"><span class="st" id="lblReduce">Reduce motion</span></span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button data-v="auto" role="radio">Match device</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
 <label class="set"><span class="sl"><span class="st">Background motion</span><small>The drifting colours behind the page</small></span><input type="checkbox" class="sw" id="sMotion"></label>
+<div class="set stack"><span class="sl"><span class="st" id="lblLite">Lighter visuals</span><small>Faster on slower computers and iPads: a still background and no glass blur. Auto switches it on if typing is slow on this device.</small></span><div class="seg seg3" id="sLite" role="radiogroup" aria-labelledby="lblLite"><button data-v="auto" role="radio">Auto</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgRead"><h3 id="sgRead">Reading &amp; typing</h3>
 <div class="set"><span class="sl"><span class="st">Text size</span></span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>

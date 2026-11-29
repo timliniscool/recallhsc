@@ -4,17 +4,24 @@
 (function(E){
 const {items,tokens,mdClean,FN,BREAK}=E;
 const ABBR=/^(?:e\.g|i\.e|etc|vs|cf|al|Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|ch|pp|p|vol|no|ed|eds|fig|approx|c|ca)\.$/i;
+/* Mixed quote marks (an essay pasted from several places: “curly open … straight close" or the reverse) are common.
+   A straight " that looks like a closing mark (straight after a word, before a space, punctuation or the end) closes
+   an open curly quotation, and a curly ” closes an open straight one; otherwise the whole rest of the paragraph
+   counted as one quotation and never split into sentences. Consistent quotes and nested "…" inside “…” are unchanged. */
+const closingLike=(t,i)=>i>0&&!/\s/.test(t[i-1])&&(i+1>=t.length||/[\s.,;:!?)—–]/.test(t[i+1]));
 function splitSentences(t){
 const out=[];let depth=0,sq=false,start=0;
 for(let i=0;i<t.length;i++){
 const c=t[i];
-if(c==='“')depth++;else if(c==='”')depth=Math.max(0,depth-1);else if(c==='"')sq=!sq;
+if(c==='“')depth++;
+else if(c==='”'){if(!E.legacyQuotes&&depth===0&&sq)sq=false;else depth=Math.max(0,depth-1)}
+else if(c==='"'){if(!E.legacyQuotes&&!sq&&depth>0&&closingLike(t,i))depth--;else sq=!sq} // legacyQuotes: the old split, only to carry saved progress across
 if(!'.?!'.includes(c))continue;
 if(c==='.'&&(t[i+1]==='.'||t[i-1]==='.'))continue;
 const lastTok=t.slice(start,i+1).split(/\s+/).pop().replace(/^[“"‘(]+/,'');
 if(c==='.'&&(ABBR.test(lastTok)||/^[A-Z]\.$/.test(lastTok)))continue;
 let j=i+1,d=depth,q=sq;
-while(j<t.length&&'”’)"\''.includes(t[j])){if(t[j]==='”')d=Math.max(0,d-1);if(t[j]==='"')q=!q;j++}
+while(j<t.length&&'”’)"\''.includes(t[j])){if(t[j]==='”'){if(!E.legacyQuotes&&d===0&&q)q=false;else d=Math.max(0,d-1)}if(t[j]==='"'){if(!E.legacyQuotes&&!q&&d>0&&closingLike(t,j))d--;else q=!q}j++}
 const rest=t.slice(j).replace(/^\s+/,'');
 if(d===0&&!q&&(j>=t.length||(/\s/.test(t[j])&&/^[A-Z0-9“"‘(]/.test(rest)))){
 out.push(t.slice(start,j).trim());start=j;i=j-1;depth=0;sq=false;

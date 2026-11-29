@@ -34,7 +34,7 @@ const titleOf=t=>{const w=t.trim().split(/\s+/).slice(0,6).join(' ');return w.le
    null = follow the device), hc (high contrast), plainInput (standard text box instead of the styled one),
    fs (text size multiplier), keys (keyboard shortcuts on/off). Older saved settings simply lack them. */
 const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep','map'],focus:false,view:'mem',gsec:'common',
-  mode:'standard',reduce:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,v:2};
+  mode:'standard',reduce:null,lite:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,v:2};
 const DEFSTATS=()=>({modes:{},att:0,pass:0,words:0,chars:0,time:0,accSum:0,keys:0,bs:0,wpmSum:0,wpmN:0,bestWpm:0,bestBurst:0,flawless:0,rhythmSum:0,rhythmN:0,hes:0,longestPause:0,
 missed:{},typos:{},fails:{},slipSum:0,slipN:0,recAtt:0,recPass:0,bldAtt:0,bldPass:0,hours:{},cps:0,hist:[],retries:0,tasks:0,firstLetter:0,firstLetterN:0,taskMs:{build:[0,0],para:[0,0],essay:[0,0]}});
 const DEFSTATE=()=>({startG:0,g:0,ti:0,learned:[],started:false,stats:DEFSTATS()});
@@ -79,6 +79,7 @@ o.hidden=(Array.isArray(o.hidden)?o.hidden:[]).filter(x=>typeof x==='string');
 o.delay=Math.min(4,Math.max(.5,o.delay));o.strict=Math.min(100,Math.max(60,o.strict));o.phrase=Math.min(7,Math.max(2,o.phrase|0));
 o.mode=RecallEngine.modeOf(o.mode);
 if(typeof o.reduce!=='boolean')o.reduce=null;
+if(typeof o.lite!=='boolean')o.lite=null; // lighter visuals: null = auto (on when this device is measured to be slow)
 for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
 if(o.view!=='mem'&&o.view!=='guide')o.view='mem';
@@ -128,6 +129,21 @@ function stampPos(){if(!S)return;if(POS&&POS.id===ACTIVE&&(POS.g!==S.g||POS.ti!=
 const save=()=>{if(S){stampPos();S.nS=SENTS.length;lsTry('state.'+ACTIVE,S)}lsTry('settings',storeSET());lsTry('active',ACTIVE)};
 const saveSettings=()=>{lsTry('settings',storeSET());lsTry('active',ACTIVE)};
 addEventListener('pagehide',()=>save());
+/* Saved progress is kept by sentence number. If the essay's text is the same but it now splits into a different
+   number of sentences (the sentence splitter learned to handle mixed “curly" and "straight" quotes), split it the
+   old way too, match old and new sentences by word position, and carry the learnt sentences and the place across. */
+function remapSentences(text,kind){
+if(!S.nS||S.nS===SENTS.length)return;
+let old;try{RecallEngine.legacyQuotes=true;old=parseEssay(text,kind).sents}finally{RecallEngine.legacyQuotes=false}
+if(old.length!==S.nS)return; // something else changed: leave it to the usual checks
+const span=a=>{let w=0;return a.map(x=>{const r=[w,w+x.wc];w+=x.wc;return r})},O=span(old),N=span(SENTS);
+const at=(R,w)=>{const k=R.findIndex(r=>w>=r[0]&&w<r[1]);return k<0?R.length:k};
+const oldOf=k=>at(O,N[k][0]);
+S.learned=SENTS.map((_,k)=>{const o=oldOf(k);return !!(S.learned[o]&&N[k][1]<=O[o][1])});
+S.g=S.g>=old.length?SENTS.length:at(N,O[S.g][0]);S.ti=0;
+S.startG=S.startG>=old.length?SENTS.length:at(N,O[S.startG][0]);
+S.part=null;S.nS=SENTS.length;
+}
 function loadEssay(id){
 if(!allEssays().some(e=>e.id===id))id=allEssays()[0].id;let text=essayText(id);
 ACTIVE=id;
@@ -136,6 +152,7 @@ TOTALW=TOTALW||1;
 {let inside=false;QSTART=SENTS.map(x=>{const q=inside;inside=endsInsideQuote(x.text,inside);return q})}
 invalidateMarking();
 S=cleanState(ls.get('state.'+id))||DEFSTATE();
+remapSentences(text,essayKind(id));
 if(S.g>SENTS.length)S.g=0;
 // repair: long (two-half) sentences already moved past used to stay uncounted unless the whole-sentence recall
 // was passed too, so the % and sentence map lagged behind. Count every one behind the current position.
@@ -259,7 +276,7 @@ $('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)ret
 
 ta.addEventListener('input',e=>{
 if(phase!=='type'){ta.value=typed;return}
-const now=performance.now();
+const now=performance.now();measureKey(now);
 if(!t0)t0=now;
 if(lastKey){
 const gap=now-lastKey;
@@ -419,8 +436,10 @@ x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.w)):x.moveTo(px(i),py(v.w))
 x.strokeStyle='#0ea5e9';x.lineWidth=2;x.lineJoin='round';x.stroke();
 const l=s[s.length-1];x.beginPath();x.arc(px(s.length-1),py(l.w),3,0,7);x.fillStyle='#0ea5e9';x.fill();
 }
+let liveTick=0;
 setInterval(()=>{
 if(SET.view!=='mem'||!L||!task)return;
+if(self.RECALL_LITE&&(liveTick++&1))return; // lighter visuals: once a second
 if(phase==='type'&&t0){const c=liveCalc();L.samples.push({w:c.wpm,b:c.burst});if(L.samples.length>120)L.samples.shift();L.peak=Math.max(L.peak,c.burst)}
 renderLive();
 },500);
@@ -1189,11 +1208,26 @@ $('sMode').addEventListener('change',e=>{
   const msg=mid?'Changes apply from your next attempt (this answer keeps its current marking).':v==='standard'?'Standard marking.':MODES[v].name+' is on.';
   $('modeNote').textContent=msg;
 });
-const motionOn=()=>SET.motion&&!self.RECALL_REDUCE; // background motion: user switch AND not reduced motion
+/* Lighter visuals: auto, unless chosen in Settings. Auto turns on (and stays on for this device) when keystrokes
+   are measured to take long to show: 6 of the last 20 over 50 ms from key to painted frame. */
+const LITE_KEY='essayRecall2.autoLite';
+const autoLite=()=>{try{return localStorage.getItem(LITE_KEY)==='1'}catch(_){return false}};
+const liteOn=()=>SET.lite==null?autoLite():!!SET.lite;
+const keyLag=[];
+function measureKey(t0){
+  if(SET.lite!=null||autoLite()||document.hidden)return;
+  requestAnimationFrame(()=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{
+    keyLag.push(performance.now()-t0);if(keyLag.length>20)keyLag.shift();
+    if(keyLag.filter(x=>x>50).length>=6){try{localStorage.setItem(LITE_KEY,'1')}catch(_){}applyA11y();
+      if(self.toast)toast('Switched to lighter visuals so typing stays quick (Settings › Display)');if(self.track)track('auto-lite')}
+  };ch.port2.postMessage(0)});
+}
+const motionOn=()=>SET.motion&&!self.RECALL_REDUCE&&!self.RECALL_LITE; // background motion: user switch AND not reduced motion AND not lighter visuals
 const reduceOn=()=>SET.reduce==null?matchMedia('(prefers-reduced-motion: reduce)').matches:SET.reduce;
 function applyA11y(){
   const red=reduceOn();
   document.body.classList.toggle('reduce',red);self.RECALL_REDUCE=red;
+  const lite=liteOn();document.body.classList.toggle('lite',lite);self.RECALL_LITE=lite;
   document.body.classList.toggle('hc',!!SET.hc);
   document.body.classList.toggle('plain',!!SET.plainInput);
   document.documentElement.style.setProperty('--fs',SET.fs);
@@ -1231,6 +1265,9 @@ fsEl.oninput=()=>{SET.fs=+fsEl.value;$('oFs').textContent=Math.round(SET.fs*100)
 const rv=()=>SET.reduce==null?'auto':SET.reduce?'on':'off';
 const rseg=()=>$('sReduce').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===rv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});rseg();
 $('sReduce').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.reduce=b.dataset.v==='auto'?null:b.dataset.v==='on';rseg();saveSettings();applyA11y()};
+const lv=()=>SET.lite==null?'auto':SET.lite?'on':'off';
+const lseg=()=>$('sLite').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===lv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});lseg();
+$('sLite').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.lite=b.dataset.v==='auto'?null:b.dataset.v==='on';if(SET.lite===null){try{localStorage.removeItem(LITE_KEY)}catch(_){}}lseg();saveSettings();applyA11y()};
 syncModeRadios();applyA11y();
 {const k=$('sKeys').closest('label').querySelector('small');if(k){const K=c=>IS_APPLE?CTRL+c:CTRL+'+'+c;k.textContent=`${K('H')} hint, ${K('P')} paragraph, ${K('O')} essay, ${K('Z')} back, ${K('/')} help, 1–3 pick, ${IS_APPLE?'⌥':'Alt+'}number`}}
 seg2('sChoice',()=>choiceOn(),v=>setChoice(v));
@@ -1264,7 +1301,7 @@ addEventListener('orientationchange',()=>setTimeout(()=>size(true),250));
 if(matchMedia('(prefers-reduced-motion: reduce)').matches&&ls.get('settings')==null)SET.motion=false;
 let lastF=0;
 window.bgPulse=(px,py,col='56,189,248',a=.35)=>{if(TOUCH)return;rip.push({x:px,y:py-OT,t:0,c:col,a});if(rip.length>14)rip.shift()};
-window.bgBurst=(px,py)=>{py-=OT;for(let i=0;i<26;i++){const an=Math.random()*6.28,sp=1.5+Math.random()*4;sparks.push({x:px,y:py,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,t:0})}rip.push({x:px,y:py,t:0,c:'16,185,129',a:.4,big:1})};
+window.bgBurst=(px,py)=>{if(self.RECALL_LITE)return;py-=OT;for(let i=0;i<26;i++){const an=Math.random()*6.28,sp=1.5+Math.random()*4;sparks.push({x:px,y:py,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,t:0})}rip.push({x:px,y:py,t:0,c:'16,185,129',a:.4,big:1})};
 let still=false;
 function frame(t){
 requestAnimationFrame(frame);

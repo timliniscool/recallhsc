@@ -167,7 +167,7 @@ crumbs.forEach(c=>{c.vy+=.12;c.y+=c.vy;c.x+=c.vx});crumbs=crumbs.filter(c=>c.y<2
 hearts.forEach(h=>{h.y-=.3;h.a-=.03});hearts=hearts.filter(h=>h.a>0);
 if(!self.RECALL_REDUCE||stT%10===0)draw(); // reduced motion: about one frame a second
 }
-setInterval(()=>{if(!document.hidden&&!root.classList.contains('hidden'))tick()},110);
+let petN=0;setInterval(()=>{if(!document.hidden&&!root.classList.contains('hidden')&&(!self.RECALL_LITE||petN++%3===0))tick()},110); // lighter visuals: a third as often
 cv.addEventListener('click',()=>{lastAct=performance.now();flap=8;for(let i=0;i<3;i++)hearts.push({x:6+Math.random()*10,y:6,a:1});setState('eat');say(pick(LINES.pet),"always")});
 setTimeout(()=>say(pick(LINES.hello),"always"),1800);
 return{
