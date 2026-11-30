@@ -245,7 +245,7 @@ function markLine(i,state,text){
 }
 
 /* ---------- the on-device reader (Web Worker) ---------- */
-const MODEL_VERSION='r5'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
+const MODEL_VERSION='r6'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
 const CACHED='essayRecall2.hwModelCached.'+MODEL_VERSION;
 let slowT=0;
 let W=null,ready=false,seq=0;const waiting=new Map();
@@ -376,7 +376,7 @@ function apply(){
   sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
   offer.hidden=on||get(OFFER)==='no';
   const s=$('sHw');if(s)s.checked=on;
-  if(on){requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});reader();
+  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});reader();
     if(!ready){if(get(CACHED)!=='1')loading(2);else{clearTimeout(slowT);slowT=setTimeout(()=>{if(!ready&&!busy)say('Getting the reader ready…')},2500)}}}else{loading(null);mk.remove()}
 }
 function setOn(v){

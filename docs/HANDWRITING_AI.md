@@ -66,7 +66,7 @@ A device downloads only one encoder: about 84 MB on the WebGPU path and about 63
 
 Inference runs in a Web Worker using [Transformers.js](https://github.com/huggingface/transformers.js) **4.3.2** with **ONNX Runtime Web 1.30.0**. Both are bundled in the repository (`js/vendor/transformers/`) and not loaded from a CDN. They run single-threaded (`numThreads = 1`), because GitHub Pages cannot send the headers that cross-origin isolation (and so multi-threaded WebAssembly) would need.
 
-**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r5`, with cache `recallhsc-model-r5`. Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records which model read it (`app_version: "beta · reader r5"`).
+**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r6`, with cache `recallhsc-model-r6`. Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records which model read it (`app_version: "beta · reader r6"`).
 
 A debug switch, `?m=xenova` on the worker URL, loads the original upstream weights for side-by-side comparison.
 
@@ -350,7 +350,8 @@ The upstream model was trained on scanned and printed handwriting. iPad ink look
 | 2 | round 1 | + synthetic essay-style lines | r2 |
 | 3 | round 2 | 157 hand-labelled real iPad lines (repeated 25×) mixed with 12,000 general lines | r3 |
 | 4 | round 2 (same recipe as round 3) | 279 hand-labelled real iPad lines, including a new passage | r4 |
-| 5 | round 4 recipe, init from the round-2 best | 533 hand-checked real iPad lines from three students | **r5 (current)** |
+| 5 | round 4 recipe, init from the round-2 best | 533 hand-checked real iPad lines from three students | r5 |
+| 6 | same recipe | 1,133 hand-checked real lines (600 new) | **r6 (current)** |
 
 **Results from the training logs.** These numbers come from small evaluation sets drawn from a single writer, so read them as indications, not benchmarks:
 
