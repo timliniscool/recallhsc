@@ -148,6 +148,9 @@ body.focus .col{display:none}
 .rt.an,.rt.context{background:var(--track);color:var(--muted)}
 
 .prompt{font-family:var(--serif);font-size:22px;line-height:1.6;color:var(--ink);min-height:92px;padding:2px 2px 18px;transition:opacity .35s ease,filter .35s ease,transform .35s ease}
+:is(.card-head,.tools,.queue,.hwbar,.btn,.tb,.chip){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (any-pointer:coarse){.prompt,.typebox{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+body.hw .prompt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .prompt.veil{opacity:0;filter:blur(8px);transform:translateY(-4px);pointer-events:none}
 .prompt.enter{animation:enter .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -159,6 +162,8 @@ body.focus .col{display:none}
 .recall h3{margin:0 0 3px;font-size:17px;font-weight:600;letter-spacing:-.01em}
 .recall p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.5}
 .recall .cue{font-family:var(--serif);font-style:italic;color:var(--ink2)}
+.confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:150;pointer-events:none}
+.recall .contcue{font-family:var(--serif);font-size:17px;line-height:1.55;color:var(--ink);margin-top:6px;padding:6px 10px;border-left:3px solid var(--sky2);background:rgba(56,189,248,.06);border-radius:0 8px 8px 0}
 .diff{font-size:18.5px;line-height:1.85}
 .diff .w{border-radius:4px;padding:0 1px}
 .diff .sub{background:var(--warnsoft);color:#92400e;box-shadow:inset 0 -2px 0 var(--warn)}
@@ -1318,7 +1323,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div class="prompt" id="prompt"></div>
 <div class="typebox empty" id="typebox"><span class="phd" id="phd">Start typing…</span><span id="typed" aria-hidden="true"></span><span id="mark" aria-hidden="true">&#8203;</span><div id="caret" aria-hidden="true"></div></div>
 <div class="choices" id="choices" hidden><div class="ch-row" id="chRow"></div><div class="ch-tools" id="chTools"><button class="btn small" id="chUndo" title="Remove the last word">⌫ Undo word</button><span class="spacer"></span><button class="btn small" id="chKb" title="Switch to typing">⌨ Type instead</button></div></div>
-<textarea id="ta" name="recall-notes" aria-label="Your answer" aria-describedby="prompt" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-autocomplete="none" enterkeyhint="done" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore></textarea>
+<textarea id="ta" name="recall-notes" writingsuggestions="false" aria-label="Your answer" aria-describedby="prompt" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-autocomplete="none" enterkeyhint="done" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore></textarea>
 <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
 <div class="foot" id="foot"></div>
 <div class="toast" id="toast"></div>

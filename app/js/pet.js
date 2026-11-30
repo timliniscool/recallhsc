@@ -71,6 +71,26 @@ idle:['quiet on the creek, Don is studying','lock in, no crash outs today','you 
 hello:['locked in? let’s go','we lock in today','quiet on the creek. study time']
 };
 for(const k in NOW)LINES[k]=(LINES[k]||[]).concat(NOW[k]);
+/* Tips: Don puts on his monocle and points out a feature people miss. They come round in turn (remembered on this
+   device), so each tip shows up before any repeats. */
+const TIPS=['did you know you can sync? sign in (Settings › Sync) and your essays follow you to any device',
+'did you know you can choose a start point? already know the intro? open the essay and pick a sentence',
+'did you know: hold P to peek at the paragraph so far, hold O for the whole essay',
+'did you know H shows just the next word? less spoiler than peeking',
+'did you know: on an iPad with Apple Pencil you can handwrite your answers, like the exam',
+'did you know there’s a game mode? every pass is a jump up a platform',
+'did you know you can tap words instead of typing? it’s in the menu: Tap-to-pick words',
+'did you know you can change how strict the marking is? Settings › Marking mode (try Verbatim)',
+'did you know: Ctrl + / shows every keyboard shortcut',
+'did you know RecallHSC works offline? add it to your home screen',
+'did you know you can change the chunk size? Settings › Max chunk',
+'did you know: passed a recall? “Retry for retention” does it again with no cue, so it sticks',
+'did you know the stats panels show which words you slip on most? practise those',
+'did you know you can keep several essays? switch between them with the essay button at the top',
+'did you know “Lighter visuals” (Settings › Display) makes typing smoother on older devices',
+'did you know Z (or ←) steps back one task if you skipped ahead too fast'];
+let tipAt=0;try{tipAt=+localStorage.getItem('essayRecall2.donTip')||0}catch(_){}
+function nextTip(){const t=TIPS[tipAt%TIPS.length];tipAt++;try{localStorage.setItem('essayRecall2.donTip',String(tipAt%TIPS.length))}catch(_){}return t}
 let sessionStart=performance.now(),longSaid=0;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 /* Pacing: one line every 20–30s at most. Lines are weighted towards pauses: mid-typing (a key in the last
@@ -79,7 +99,7 @@ Clicking Don, and his hello, always get an answer. */
 let lastType=0,nextOk=0;
 function say(t,force){const now=performance.now();
 if(force!=="always"){if(now<nextOk)return;if(now-lastType<2000&&Math.random()>.25)return}
-nextOk=now+20000+Math.random()*10000;lastSay=now;bub.textContent=t;bub.classList.add('show');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('show'),3400)}
+nextOk=now+20000+Math.random()*10000;lastSay=now;bub.textContent=t;bub.classList.add('show');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('show'),state==='tip'?7000:3400)}
 function setState(s){state=s;stT=0;bites=0;if(s==='study')syms=[]}
 function px(X,Y,c){x.fillStyle=PAL[c]||c;x.fillRect(X,Y,1,1)}
 function sprite(rows,ox,oy){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]!=='.')px(ox+i,oy+j,r[i])})}
@@ -111,6 +131,12 @@ if((frame>>2)%5===0){px(phx+3,phy+2,'#f43f5e')}
 if(flap>0&&frame%2===0)WING_UP.forEach(([i,j,c])=>px(ox+i,oy+j-2,c));
 if(state==='sleep'||blink>0){px(ox+9,oy+3,'D');px(ox+8,oy+3,'D')}
 if(mood==='pass'){px(ox+6,oy+5,'P');px(ox+10,oy+5,'P')}
+if(state==='tip'){ // the monocle: a gold ring around his eye, glass glint, and a little chain
+  for(const[i,j] of [[8,2],[9,2],[10,2],[7,3],[11,3],[8,4],[9,4],[10,4],[7,2],[11,2],[7,4],[11,4]])px(ox+i,oy+j,'#d4a017');
+  px(ox+10,oy+3,'#e0f2fe');
+  for(let k=0;k<4;k++)px(ox+11+(k&1),oy+5+k,'#b45309');
+  if((frame>>3)%4===0)px(ox+8,oy+2,'#fff7d6');
+}
 if(state==='eat'){
 const cx=ox+13,cy=oy+8;
 COOKIE.forEach((r,j)=>{for(let i=0;i<r.length;i++){if(r[i]==='.')continue;if(i<bites&&j>0&&j<4)continue;px(cx+i,cy+j,r[i]==='K'?'#78350f':r[i])}});
@@ -144,12 +170,14 @@ if(stT%60===0&&Math.random()<.6)say(pick(Math.random()<.5?LINES.study:LINES.idle
 else if(p>2000&&p<15000&&Math.random()<.06)say(pick(Math.random()<.5?LINES.study:LINES.idle))}
 if((state==='scroll'||state==='swim'||state==='eat')&&stT===70&&Math.random()<.6)say(pick(LINES[state]));
 if(state==='scroll'&&stT>110)setState('idle');
+if(state==='tip'&&stT>75)setState('idle');
 if(state==='swim'&&stT>120)setState('idle');
 if(state==='fly'&&stT===120)say(pick(LINES.back),true);
 if(state==='fly'&&stT>150)setState('idle');
 if(state==='idle'&&stT>140){
-const r=Math.random(),acts=[['eat',.3],['study',.55],['scroll',.72],['fly',.86],['swim',1]];
+const r=Math.random(),acts=[['tip',.22],['eat',.42],['study',.62],['scroll',.76],['fly',.88],['swim',1]];
 const act=acts.find(a=>r<a[1])[0];setState(act);
+if(act==='tip')say(nextTip());
 const p={eat:.75,study:.75,scroll:.85,fly:1,swim:.9}[act];if(Math.random()<p)say(pick(LINES[act]),act==='fly');
 }
 syms.forEach(s=>{s.y-=.35;s.a-=.025});syms=syms.filter(s=>s.a>0);
@@ -158,9 +186,15 @@ hearts.forEach(h=>{h.y-=.3;h.a-=.03});hearts=hearts.filter(h=>h.a>0);
 if(!self.RECALL_REDUCE||stT%10===0)draw(); // reduced motion: about one frame a second
 }
 let petN=0;setInterval(()=>{if(!document.hidden&&!root.classList.contains('hidden')&&(!self.RECALL_LITE||petN++%3===0))tick()},110); // lighter visuals: a third as often
-cv.addEventListener('click',()=>{lastAct=performance.now();flap=8;for(let i=0;i<3;i++)hearts.push({x:6+Math.random()*10,y:6,a:1});setState('eat');say(pick(LINES.pet),"always")});
+let clicks=0;
+cv.addEventListener('click',()=>{lastAct=performance.now();flap=8;
+  if(clicks++%2===1){setState('tip');say(nextTip(),"always");return} // every other click: a tip, with his monocle
+  for(let i=0;i<3;i++)hearts.push({x:6+Math.random()*10,y:6,a:1});setState('eat');say(pick(LINES.pet),"always")});
 setTimeout(()=>say(pick(LINES.hello),"always"),1800);
+// a tip early in the session, once he has said hello
+setTimeout(()=>{if(state==='idle'||state==='study'){setState('tip');say(nextTip(),true)}},25000);
 return{
+_tip:()=>{setState('tip');say(nextTip(),'always');return bub.textContent},
 event(e){
 lastAct=performance.now();
 if(e==='type'){lastType=performance.now();if(state==='sleep'||state==='idle')setState('study');return}
@@ -170,6 +204,7 @@ if(e==='fail'){mood='fail';moodT=30;if(Math.random()<.6)say(pick(LINES.fail),tru
 if(e==='para'){mood='pass';moodT=20;flap=14;say(pick(LINES.para),true)}
 if(e==='checkpoint'){mood='pass';moodT=24;flap=18;for(let i=0;i<4;i++)hearts.push({x:4+Math.random()*14,y:6,a:1});say(pick(LINES.checkpoint),true)}
 if(e==='fast'){flap=6;say(pick(LINES.fast))}
+if(e==='finish'){mood='pass';moodT=40;flap=30;for(let i=0;i<8;i++)hearts.push({x:2+Math.random()*18,y:6,a:1});say(pick(['THE WHOLE ESSAY. every sentence. legend','you finished it!! falcon pride forever','essay complete. I’m crying into my cookie','that’s the full essay in your head. exam-ready']),"always")}
 }};
 })();
 

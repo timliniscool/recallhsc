@@ -289,11 +289,12 @@ flowchart TD
     D -- "yes" --> E["Unit recall<br/>(lead-in + quote + analysis, or IQTVE)"]
     D -- "no" --> F
     E --> F{"Last sentence<br/>of paragraph?"}
-    F -- "yes" --> G["Full paragraph, twice"]
+    F -- "yes" --> G["Full paragraph"]
     F -- "no, but topic sentence or unit end" --> H["Paragraph so far"]
-    G --> I{"Checkpoint?"}
-    H --> I
-    F -- "neither" --> I
+    G --> R["Seeded mix: up to two of<br/>last two units · two sentences · paragraph hand-over<br/>carry on from a cue · an earlier paragraph"]
+    H --> R
+    F -- "neither" --> R
+    R --> I{"Whole essay so far?<br/>short essay: at checkpoints<br/>long essay: paragraph end or middle of a long one"}
     I -- "yes" --> J["Whole essay so far<br/>(from the start point)"]
     I -- "no" --> K["Next sentence g+1"]
     J --> K
@@ -308,11 +309,19 @@ flowchart TD
 | `sent` | the whole sentence | only after a long sentence has been learnt in halves (for short sentences, the last build task already is the whole sentence) |
 | `unit` | from the start of the current unit to *g* | inside a multi-sentence paragraph when the unit spans more than one sentence; flagged `iq` when it contains a quotation |
 | `para` | from the paragraph start (or the start point, if later) to *g* | when *g* is a topic sentence or closes a unit |
-| `para` with `rep:1` and `rep:2` | the **whole** paragraph, twice | on the last sentence of a multi-sentence paragraph |
+| `para` with `rep:1` | the **whole** paragraph | on the last sentence of a multi-sentence paragraph |
+| `para` (mid-unit) | from the paragraph start to *g* | now and then (20%) on a sentence that doesn't close a unit, at least two sentences in |
+| `mix`, `kind:'units'` | the last two units of the paragraph | 50% at a unit end that has an earlier unit before it |
+| `mix`, `kind:'pair'` | sentences *g*−1 and *g* | 25%, inside the current unit |
+| `mix`, `kind:'bridge'` | the last sentence of the previous paragraph and the first of this one | 60% on a paragraph's first sentence |
+| `mix`, `kind:'cont'` | the one or two sentences after a random earlier sentence *k*, which is shown as the cue | 30%, once three sentences are learnt |
+| `mix`, `kind:'oldpara'` | a random earlier paragraph | 30% at a topic sentence or paragraph end |
 | `motif` | the sentence where the motif first appeared | creative pieces, on a sentence with an `echo` |
-| `essay` | from the start point to *g* | at every checkpoint (`cp`), if Settings → whole-essay recalls is on |
+| `essay` | from the start point to *g* | if Settings → whole-essay recalls is on. Up to 320 words: every paragraph end, and half of the other checkpoints. Up to 650 words: every paragraph end. Longer: 70% of paragraph ends, and half the time in the middle sentence of a paragraph of six or more sentences. |
 
-**Checkpoints** are defined by structure, not by a fixed interval. In analytical essays they fall at every topic sentence, every unit end and every paragraph end. In creative pieces they follow the word thresholds in §1.6.
+At most two `mix` (and mid-unit `para`) extras are kept per sentence. **The dice are seeded** from the sentence, its index, the start point and the essay length, so the same sentence always produces the same queue. Saved progress (`S.ti`, an index into the queue) therefore stays valid across reloads and devices. There is no "again" repeat of the paragraph: after any passed recall, **Retry for retention** repeats it with no first-words cue.
+
+**Checkpoints** (`cp`) are defined by structure, not by a fixed interval. In analytical essays they fall at every topic sentence, every unit end and every paragraph end. In creative pieces they follow the word thresholds in §1.6. They only decide whole-essay recalls while the essay is short (above).
 
 **Duplicate elimination** ([`recall.js:39-47`](../app/js/engine/recall.js)) removes tasks that would ask for the same text twice. A task is dropped if:
 
@@ -324,15 +333,9 @@ flowchart TD
 For example, the first sentence of an essay produces only build tasks: its "essay so far" would be the same text as the last chunk.
 
 <details>
-<summary>An actual generated queue (formulaic test fixture, default settings)</summary>
+<summary>Before and after (default settings)</summary>
 
-```text
-g=0 (solo paragraph): build 1..5/5                (essay checkpoint dropped: equals the last build)
-g=1 (topic sentence): build 1..4/4; essay 0–1
-g=3 (quote):          build 1..6/6; unit 2–3 (iq)
-g=5 (unit end):       build 1..3/3; unit 2–5 (iq, done); para 1–5; essay 0–5
-g=9 (paragraph end):  build 1..3/3; unit 6–9; para 1–9 ×2 (rep 1, rep 2); essay 0–9
-```
+Over the 60-sentence sample essay, the old schedule asked for the whole essay so far 22 times and repeated every full paragraph. The mix asks for it 7 times. Recalls in total went up from 108 to 135, spread across the kinds above: 10 two-unit recalls, 17 carry-ons, 7 sentence pairs, 5 earlier paragraphs and 2 hand-overs. The shorter formulaic fixture went from 7 whole-essay recalls to 4.
 
 A long sentence (the sample essay, 28 words): `build half 1, 1..3/3; build half 2, 1..6/6; sent`.
 
@@ -356,7 +359,8 @@ The design follows well-established findings. It does not claim to be a new lear
 - **Retrieval practice and the testing effect** (Roediger & Karpicke, 2006): every task is recall from a blank box, never re-reading.
 - **Chunking and working-memory limits** (Miller, 1956; Cowan, 2001): new material arrives in small, meaningful chunks. The default maximum of 4 words sits within commonly cited estimates of working-memory capacity.
 - **Cumulative rehearsal:** each new piece is immediately joined to what came before (sentence → unit → paragraph → essay), so earlier material is retrieved again and again as the essay grows.
-- **Overlearning:** the full paragraph is recalled twice at its end, and whole-essay checkpoints keep re-testing material that has already passed.
+- **Interleaving and varied retrieval:** the seeded mix recalls the same material from different starting points (a cue sentence, the previous paragraph's ending, the last two units), not only from the top. Whole-essay recalls are kept for where they pay off, so long essays aren't retyped from the start again and again.
+- **Overlearning:** Retry for retention repeats a passed recall with no cue, at the student's choice.
 
 **RecallHSC is not a spaced-repetition system.** There is no forgetting curve, no review scheduling by elapsed time, and no per-item interval. The ordering is purely structural: it follows the essay.
 

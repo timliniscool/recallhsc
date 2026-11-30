@@ -66,7 +66,7 @@ A device downloads only one encoder: about 84 MB on the WebGPU path and about 63
 
 Inference runs in a Web Worker using [Transformers.js](https://github.com/huggingface/transformers.js) **4.3.2** with **ONNX Runtime Web 1.30.0**. Both are bundled in the repository (`js/vendor/transformers/`) and not loaded from a CDN. They run single-threaded (`numThreads = 1`), because GitHub Pages cannot send the headers that cross-origin isolation (and so multi-threaded WebAssembly) would need.
 
-**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r4`, with cache `recallhsc-model-r4`. Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records which model read it (`app_version: "beta · reader r4"`).
+**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r5`, with cache `recallhsc-model-r5`. Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records which model read it (`app_version: "beta · reader r5"`).
 
 A debug switch, `?m=xenova` on the worker URL, loads the original upstream weights for side-by-side comparison.
 
@@ -318,7 +318,7 @@ sequenceDiagram
 - **The encoder cache** is an LRU map from line key to encoder output, capped at **40** lines. Changing a line changes its key, so stale encodings can never be reused. No explicit invalidation is needed.
 - **A single job queue** runs everything in order (one model, one job at a time), so background encodes and a Check never compete for the model.
 - **Hardware strategy.** The encoder runs on WebGPU in fp16 when available, otherwise on CPU in int8. The decoder always runs on CPU in int8.
-- **Persistent model cache.** The service worker caches the model files in their own versioned cache (`recallhsc-model-r4`), so the roughly 100 MB download happens once per model version. It is not repeated on every app update.
+- **Persistent model cache.** The service worker caches the model files in their own versioned cache (`recallhsc-model-r5`), so the roughly 100 MB download happens once per model version. It is not repeated on every app update.
 - **Worker isolation.** All inference happens off the main thread, so writing and scrolling stay smooth.
 
 The worker reports its timings (`ms`, plus `perf {enc, read, fit, fits}`), and the page shows "Read in X.Xs". This document quotes no speed figures, because they depend heavily on the iPad model.
@@ -349,7 +349,8 @@ The upstream model was trained on scanned and printed handwriting. iPad ink look
 | 1 | Microsoft TrOCR-small handwritten | IAM, ClozeForm, SMHD + iPad-style augmentation | first fine-tuned release |
 | 2 | round 1 | + synthetic essay-style lines | r2 |
 | 3 | round 2 | 157 hand-labelled real iPad lines (repeated 25×) mixed with 12,000 general lines | r3 |
-| 4 | round 2 (same recipe as round 3) | 279 hand-labelled real iPad lines, including a new passage | **r4 (current)** |
+| 4 | round 2 (same recipe as round 3) | 279 hand-labelled real iPad lines, including a new passage | r4 |
+| 5 | round 4 recipe, init from the round-2 best | 533 hand-checked real iPad lines from three students | **r5 (current)** |
 
 **Results from the training logs.** These numbers come from small evaluation sets drawn from a single writer, so read them as indications, not benchmarks:
 
