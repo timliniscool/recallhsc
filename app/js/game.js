@@ -197,7 +197,7 @@ function stop(){cancelAnimationFrame(raf);raf=0}
 new ResizeObserver(()=>{if(on)resize()}).observe(cv);
 return{
 set(v){on=v;document.body.classList.toggle('gamify',v);if(v)requestAnimationFrame(start);else stop()},
-task(t){if(!t)return;target=t.type==='essay'?'castle':(t.type==='para'||t.type==='unit')?'flag':'step';prog=0;
+task(t){if(!t)return;target=t.type==='essay'?'castle':(t.type==='para'||t.type==='unit'||t.type==='mix')?'flag':'step';prog=0;
 const a=platInfo(G().level),b=platInfo(G().level+1);face=(b.x+b.w/2)>=(a.x+a.w/2)?1:-1},
 progress(p){prog=Math.max(0,Math.min(1,p))},
 pass(t,okWords){

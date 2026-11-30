@@ -68,7 +68,7 @@ function restoreStash(){
   try{
     const st=JSON.parse(sessionStorage.getItem(STASH)||'null');sessionStorage.removeItem(STASH);
     if(!st||Date.now()-st.at>600000||st.essay!==ACTIVE||st.g!==S.g||st.ti!==S.ti||typeof st.typed!=='string'||phase!=='type')return;
-    const ta=$('ta');ta.value=st.typed;ta.dispatchEvent(new Event('input'));if(self.toast)toast('Updated. Your answer is still here.');
+    const ta=$('ta');if(self.taSet)taSet(st.typed);else ta.value=st.typed;ta.dispatchEvent(new Event('input'));if(self.toast)toast('Updated. Your answer is still here.');
   }catch(_){}
 }
 // "just opened": the first 8 seconds after the page loaded, and nothing typed yet

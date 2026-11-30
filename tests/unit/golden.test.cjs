@@ -18,12 +18,15 @@ test('detectKind matches original',()=>{for(const c of G.kinds){const e=I.essays
 test('parseEssay matches original (essay and creative modes)',()=>{
   for(const c of G.parse){const e=I.essays.find(x=>x.name===c.name);assert.deepEqual(plain(slimParse(E.parseEssay(e.text,c.kind))),c.out,c.name+'/'+c.kind)}
 });
-test('buildQueue matches original for every sentence and setting variant',()=>{
+test('buildQueue: the fixed steps (chunks, sentence, IQTVE, full paragraph, motif) match the original',()=>{
+  // the original also had a second "again" paragraph and a whole-essay recall at every checkpoint: those are now
+  // replaced by a seeded mix (tests/unit/recall-mix.test.cjs), so only the fixed steps are compared here
   const DEFSET={delay:2,strict:88,phrase:4,essay:true};
+  const fixed=t=>t.type==='build'||t.type==='sent'||t.type==='unit'||t.type==='motif'||(t.type==='para'&&t.rep===1);
   for(const c of G.queues){
     const e=I.essays.find(x=>x.name===c.name),v=I.queueVariants.find(x=>x.name===c.variant);
     const m=E.parseEssay(e.text,c.kind),ctx={SENTS:m.sents,PARAS:m.paras,PSTART:m.pstart,S:{startG:v.startG||0,learned:[]},SET:{...DEFSET,...v.set}};
-    const got=m.sents.map((_,g)=>E.buildQueue(ctx,g).map(slimTask));
-    assert.deepEqual(plain(got),c.out,c.name+'/'+c.kind+'/'+c.variant);
+    const got=m.sents.map((_,g)=>E.buildQueue(ctx,g).map(slimTask).filter(fixed));
+    assert.deepEqual(plain(got),c.out.map(q=>q.filter(fixed)),c.name+'/'+c.kind+'/'+c.variant);
   }
 });

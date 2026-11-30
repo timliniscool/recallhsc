@@ -3,6 +3,9 @@
    worker global: RecallEngine) or required from Node (module.exports). Code moved verbatim from index.html. */
 (function(E){
 const {tokens,chunkSentence,splitSentence,origPhrase}=E;
+// a small seeded random number generator (the same seed always gives the same rolls)
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;let t=(h+=0x6D2B79F5);t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function rangeTextCtx(ctx,a,b){
 const {SENTS}=ctx;
 const out=[];let cur=-1;
@@ -28,19 +31,45 @@ const pa=Math.max(PSTART[x.p],floor),last=x.s===PARAS[x.p].length-1,pt=rangeText
 // the IQTVE (unit) this sentence belongs to: from the sentence after the previous unit end, up to here
 let us=g;while(us>pa&&!SENTS[us-1].unitEnd)us--;
 const unitHasQuote=()=>{for(let k=us;k<=g;k++)if(SENTS[k].role==='quote')return true;let e=g;while(e<SENTS.length-1&&!SENTS[e].unitEnd&&SENTS[e+1].p===x.p)e++;for(let k=g+1;k<=e;k++)if(SENTS[k].role==='quote')return true;return false};
+/* Recall mix. The fixed steps: the IQTVE so far, linking it into the paragraph, and the full paragraph at its end.
+   Around them, a scatter of other recalls chosen by a seeded dice roll (the same sentence always gets the same
+   queue, so saved positions stay valid): two sentences together, the last two IQTVEs, carrying on from a random
+   earlier sentence, the hand-over between paragraphs, an earlier paragraph again. The whole essay so far is kept for
+   where it pays off: often while the essay is short, then only at the end of a paragraph or the middle of a long one. */
+const rnd=seeded(x.text+'|'+g+'|'+floor+'|'+SENTS.length);
+const fresh=[]; // the scattered extras (at most two per sentence)
+const words=(a,b)=>{let n=0;for(let k=a;k<=b;k++)n+=SENTS[k].wc;return n};
 if(!solo){
 if(us<g)q.push({type:'unit',text:rangeText(us,g),a:us,b:g,iq:unitHasQuote()&&x.role!=='ts',done:x.unitEnd});
-if(last){const fa=PSTART[x.p],ft=rangeText(fa,g);q.push({type:'para',rep:1,text:ft,a:fa,b:g});q.push({type:'para',rep:2,text:ft,a:fa,b:g})} // "full paragraph" is always the whole paragraph, whatever the start point
+if(last){const fa=PSTART[x.p],ft=rangeText(fa,g);q.push({type:'para',rep:1,text:ft,a:fa,b:g})} // "full paragraph" is always the whole paragraph, whatever the start point
 else if(x.unitEnd||x.role==='ts')q.push({type:'para',text:pt,a:pa,b:g}); // link the finished IQTVE into the paragraph
+else if(g-pa>=2&&rnd()<.2)fresh.push({type:'para',text:pt,a:pa,b:g}); // now and then: the paragraph so far, mid-IQTVE
 }
+// the last two IQTVEs together, at the end of one
+if(x.unitEnd&&us>pa){let ps=us-1;while(ps>pa&&!SENTS[ps-1].unitEnd)ps--;if(rnd()<.5)fresh.push({type:'mix',kind:'units',text:rangeText(ps,g),a:ps,b:g})}
+// this sentence with the one before it
+if(g-1>=floor&&SENTS[g-1].p===x.p&&g-1>=us&&rnd()<.25)fresh.push({type:'mix',kind:'pair',text:rangeText(g-1,g),a:g-1,b:g});
+// the hand-over between paragraphs: the end of the last one into the start of this one
+if(x.s===0&&x.p>0&&PSTART[x.p]-1>=floor&&rnd()<.6)fresh.push({type:'mix',kind:'bridge',text:rangeText(PSTART[x.p]-1,g),a:PSTART[x.p]-1,b:g});
+// carry on from a random earlier sentence (shown), recalling what comes next
+if(g-floor>=3&&rnd()<.3){const k=floor+Math.floor(rnd()*(g-1-floor)),e=Math.min(g-1,k+(SENTS[k+1].wc<12?2:1));
+  if(k+1<=e)fresh.push({type:'mix',kind:'cont',cue:SENTS[k].text,text:rangeText(k+1,e),a:k+1,b:e})}
+// an earlier paragraph in full, at a topic sentence or the end of a paragraph
+if((x.role==='ts'||last)&&x.p>SENTS[floor].p&&rnd()<.3){const pp=SENTS[floor].p+Math.floor(rnd()*(x.p-SENTS[floor].p)),a0=Math.max(PSTART[pp],floor),b0=PSTART[pp]+PARAS[pp].length-1;
+  if(b0>a0)fresh.push({type:'mix',kind:'oldpara',text:rangeText(a0,b0),a:a0,b:b0})}
+for(const t of fresh.sort(()=>rnd()-.5).slice(0,2))q.push(t);
 // discursive motif drill: this sentence echoes a phrase from an earlier paragraph; recall where it first came up
 if(x.echo&&SENTS[x.echo.first]&&(S.learned[x.echo.first]||x.echo.first>=floor)){const f=x.echo.first;q.push({type:'motif',text:SENTS[f].text,a:f,b:f,phrase:origPhrase(SENTS[f].text,x.echo.k)})}
-if(SET.essay&&x.cp)q.push({type:'essay',text:rangeText(floor,g),a:floor,b:g});
+if(SET.essay&&g>floor){
+  const n=words(floor,g),plen=PARAS[x.p].length,mid=plen>=6&&x.s===Math.floor(plen/2);
+  const roll=rnd(),want=n<=320?(last||(x.cp&&roll<.5)):last?(n<=650||roll<.7):mid?roll<.5:false;
+  if(want)q.push({type:'essay',text:rangeText(floor,g),a:floor,b:g});
+}
 const out=[];
 for(const t of q){
 const prev=out[out.length-1];
 if(prev&&!t.rep&&prev.text===t.text)continue;
-if(t.type==='essay'&&out.some(o=>(o.type==='para'||o.type==='unit'||o.type==='sent')&&o.text===t.text))continue;
+if((t.type==='essay'||t.type==='mix')&&out.some(o=>(o.type==='para'||o.type==='unit'||o.type==='sent'||o.type==='mix')&&o.text===t.text))continue;
 if((t.type==='unit'||(t.type==='para'&&!t.rep))&&out.some(o=>o.type==='sent'&&o.text===t.text))continue;
 if(t.type==='para'&&!t.rep&&out.some(o=>o.type==='unit'&&o.text===t.text))continue;
 out.push(t);

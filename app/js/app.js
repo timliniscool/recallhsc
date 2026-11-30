@@ -176,11 +176,14 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 // Apple keyboards (Mac, iPad Magic Keyboard): shortcuts use Control (⌃), never ⌘, so ⌘H/⌘P/⌘O keep their system meaning
 const IS_APPLE=/Mac|iPhone|iPad|iPod/.test(navigator.platform||'')||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0;
 const CTRL=IS_APPLE?'⌃':'Ctrl';
-let passT=0,rep1Pct=null; // pending auto-advance after a passed build chunk
+let passT=0,rep1Pct=null,retain=false; // retain: a pass being retried for retention (no cue)
+// the scattered recalls (see engine/recall.js): short labels and titles
+const MIX={units:['Last two','the last two sections'],pair:['Two sentences','these two sentences'],bridge:['Hand-over','the hand-over between paragraphs'],cont:['Carry on','what comes next'],oldpara:['Earlier ¶','an earlier paragraph']};
+function mixTitle(t){const k=t.kind;if(k==='units')return `${VERB()} the last two ${FORMULAIC&&essayKind(ACTIVE)!=='creative'?'IQTVEs':'sections'}`;if(k==='cont')return 'Carry on from here: what comes next?';if(k==='oldpara')return `${VERB()} an earlier paragraph again`;if(k==='bridge')return `${VERB()} the hand-over between paragraphs`;return `${VERB()} these two sentences together`} // pending auto-advance after a passed build chunk
 const ROLE={ts:'Topic sentence',quote:'Quote',analysis:'Analysis',lead:'Lead-in',context:'Point',heading:'Heading',line:'Line',prose:'Prose',anecdote:'Narrative',reflect:'Reflection',question:'Question',turn:'Turn'};
 const RCLS={ts:'ts',quote:'quote',analysis:'an',lead:'lead',context:'context',heading:'ts',line:'lead',prose:'context',anecdote:'lead',reflect:'context',question:'quote',turn:'ts'};
 
-function loadTask(fresh=true){
+function loadTask(fresh=true){retain=false;
 if(self.HW)HW.task();
 if(!SENTS.length){showEmpty();return}
 if(S.g>=SENTS.length){showDone();return}
@@ -189,7 +192,7 @@ if(S.ti>=queue.length)S.ti=0;
 task=queue[S.ti];
 if(fresh)tries=0;
 clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);
-phase='type';typed='';ta.value='';t0=0;L=newLive();cIdx=0;
+phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;
 typebox.classList.remove('ok','bad');
 renderHead();renderPrompt();renderTyped();renderFoot();renderQueue();renderSide();renderLive();Game.task(task);renderChoices();
 ta.setAttribute('aria-label','Your answer · '+$('chip').textContent);
@@ -202,8 +205,8 @@ function renderHead(){
 gbHud();
 const mb=$('modeBadge');if(mb)mb.textContent=attemptMode!=='standard'?MODES[attemptMode].label:'';
 const x=SENTS[S.g],chip=$('chip');
-chip.className='chip'+(task.type==='para'||task.type==='unit'||task.type==='sent'||task.type==='motif'?' para':task.type==='essay'?' essay':'');
-chip.textContent=task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k}/${task.n}`:`Build · chunk ${task.k}/${task.n}`):task.type==='motif'?'Motif':task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':task.rep===2?'Full paragraph · again':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
+chip.className='chip'+(task.type==='para'||task.type==='unit'||task.type==='sent'||task.type==='motif'||task.type==='mix'?' para':task.type==='essay'?' essay':'');
+chip.textContent=task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k}/${task.n}`:`Build · chunk ${task.k}/${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
 $('ctx').innerHTML=`¶${x.p+1} · Sentence ${x.s+1} of ${PARAS[x.p].length} <span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>`;
 $('tools').style.display='';
 $('btnBack').disabled=S.g===0&&S.ti===0;$('btnHint').disabled=false;
@@ -238,9 +241,9 @@ prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}<
 (task.half===2&&task.k===1?`<div class="phint">…after “${esc(task.pre.split(/\s+/).slice(-3).join(' '))}”</div>`:'');
 }else{
 const first=items(task.text).filter(i=>i.norm).slice(0,2).map(i=>i.orig).join(' ');
-const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':task.rep===2?'Once more, no cue':VERB()+' the paragraph so far';
+const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='mix'?mixTitle(task):task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':VERB()+' the paragraph so far';
 prompt.innerHTML=`<div class="recall"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
-<div><h3>${title}</h3><p>From memory · ${describeRange(task)} · ${task.T.length} words</p>${task.rep===2?`<p>No hints this time.${rep1Pct!=null?` Last go: <b>${rep1Pct}%</b>.`:''}</p>`:`<p>Starts with <span class="cue">${esc(first)}…</span></p>`}</div></div>`;
+<div><h3>${title}</h3><p>From memory · ${describeRange(task)} · ${task.T.length} words</p>${task.kind==='cont'?`<p class="contcue">“${esc(task.cue)}”</p>`:retain?`<p>Retry for retention: no cue this time.${rep1Pct!=null?` Last go: <b>${rep1Pct}%</b>.`:''}</p>`:`<p>Starts with <span class="cue">${esc(first)}…</span></p>`}</div></div>`;
 }
 }
 function renderTyped(){
@@ -267,16 +270,37 @@ renderTyped();
 }
 function renderQueue(){
 $('queue').innerHTML='<span class="lbl">This sentence</span>'+queue.map((t,i)=>{
-const l=t.type==='build'?(t.gk||t.k):t.type==='motif'?'Motif':t.type==='sent'?'Sentence':t.type==='unit'?unitLabel(t,true):t.type==='para'?(t.rep===1?'Full ¶':t.rep===2?'Again':'¶ so far'):'Essay';
-const tt=t.type==='build'?`${t.half?'Half '+t.half+' · ':''}Chunk ${t.k}/${t.n}: ${t.shown[t.shown.length-1]}`:t.type==='motif'?`Motif: “${t.phrase}”`:t.type==='sent'?'Whole sentence recall':t.type==='unit'?unitLabel(t):t.type==='para'?'Paragraph recall':'Whole essay recall';
+const l=t.type==='build'?(t.gk||t.k):t.type==='motif'?'Motif':t.type==='mix'?(MIX[t.kind]||['Recall'])[0]:t.type==='sent'?'Sentence':t.type==='unit'?unitLabel(t,true):t.type==='para'?(t.rep===1?'Full ¶':'¶ so far'):'Essay';
+const tt=t.type==='build'?`${t.half?'Half '+t.half+' · ':''}Chunk ${t.k}/${t.n}: ${t.shown[t.shown.length-1]}`:t.type==='motif'?`Motif: “${t.phrase}”`:t.type==='mix'?'Recall '+(MIX[t.kind]||['',''])[1]:t.type==='sent'?'Whole sentence recall':t.type==='unit'?unitLabel(t):t.type==='para'?'Paragraph recall':'Whole essay recall';
 return `<button class="q ${i<S.ti?'done':''} ${i===S.ti?'cur':''}" data-i="${i}" title="${esc(tt)}">${l}</button>`;
 }).join('');
 }
 $('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)return;S.ti=+b.dataset.i;loadTask()});
 
+/* The hidden answer box holds only the last few words; the rest of the answer is kept here (taPre). iPadOS Safari
+   re-sends the whole text around the caret to its keyboard system (predictions, autocorrect) on every key, so a long
+   answer in the box made each keystroke slower the more you'd typed: up to words behind on a long recall. */
+let taPre='';
+function taSet(v){taPre='';ta.value=v||''}
+const taAll=()=>taPre+ta.value;
+function taTrim(){ // move all but the last ~60 characters out of the box, at a space, while the caret is at the end
+  const v=ta.value;if(v.length<160||ta.selectionStart!==v.length||ta.selectionEnd!==v.length)return;
+  const cut=v.lastIndexOf(' ',v.length-60);if(cut<=0)return;
+  taPre+=v.slice(0,cut+1);ta.value=v.slice(cut+1);ta.setSelectionRange(ta.value.length,ta.value.length);
+}
+function taRestore(all){ // deleting back past the start of the box (or select-all): bring earlier text back in first
+  if(!taPre)return;
+  const k=all?0:Math.max(0,taPre.lastIndexOf(' ',taPre.length-120)+1),moved=taPre.slice(k);
+  const a=ta.selectionStart,b=ta.selectionEnd;taPre=taPre.slice(0,k);ta.value=moved+ta.value;ta.setSelectionRange(a+moved.length,b+moved.length);
+}
+ta.addEventListener('keydown',e=>{
+  if(!taPre)return;
+  if((e.key==='Backspace'||e.key==='ArrowLeft'||e.key==='ArrowUp'||e.key==='Home')&&ta.selectionStart<40)taRestore(e.altKey||e.metaKey||e.ctrlKey||e.key==='Home'||e.key==='ArrowUp');
+  else if((e.metaKey||e.ctrlKey)&&(e.key==='a'||e.key==='A'))taRestore(true);
+});
 ta.addEventListener('input',e=>{
-if(phase!=='type'){ta.value=typed;return}
-const now=performance.now();measureKey(now);
+if(phase!=='type'){taSet(typed);return}
+const now=performance.now();measureKey(e.timeStamp>0&&e.timeStamp<=now?e.timeStamp:now);
 if(!t0)t0=now;
 if(lastKey){
 const gap=now-lastKey;
@@ -286,8 +310,9 @@ if(L.keys>0){L.gaps.push(gap);if(L.gaps.length>80)L.gaps.shift();if(gap>1200)L.h
 lastKey=now;window.__lastKey=now;
 const del=(e.inputType||'').startsWith('delete');
 L.keys++;if(del)L.bs++;else{const n=(e.data||' ').length;for(let i=0;i<n;i++)L.ins.push(now)}
-typed=ta.value.replace(/\s*\n\s*/g,' ');
+typed=taAll().replace(/\s*\n\s*/g,' ');
 if(e.isComposing||composing){renderTyped();return}
+taTrim();
 if(task.type==='build'&&SET.hide&&typed.length)prompt.classList.add('veil');
 typebox.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>typebox.classList.add('idle'),600);
 renderTyped();
@@ -323,7 +348,7 @@ if(e.key==='Escape'&&!$('keysPop').hidden){e.preventDefault();toggleKeys(false);
 if(ctl&&(K==='KeyP'||K==='KeyO')){e.preventDefault();if(!e.repeat)peek(K==='KeyP'?'para':'essay');return}
 if((ctl||e.metaKey&&!e.altKey)&&K==='KeyZ'&&!e.shiftKey){
 // typing still in the box → normal undo; otherwise step back
-if(phase==='type'&&ta.value.length&&document.activeElement===ta)return;
+if(phase==='type'&&taAll().length&&document.activeElement===ta)return;
 e.preventDefault();back();return;
 }
 if(phase==='type'&&choiceOn()&&SET.keys&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -439,7 +464,7 @@ const l=s[s.length-1];x.beginPath();x.arc(px(s.length-1),py(l.w),3,0,7);x.fillSt
 let liveTick=0;
 setInterval(()=>{
 if(SET.view!=='mem'||!L||!task)return;
-if(self.RECALL_LITE&&(liveTick++&1))return; // lighter visuals: once a second
+if(self.RECALL_LITE&&(phase==='type'||(liveTick++&1)))return; // lighter visuals: nothing while typing, then once a second
 if(phase==='type'&&t0){const c=liveCalc();L.samples.push({w:c.wpm,b:c.burst});if(L.samples.length>120)L.samples.shift();L.peak=Math.max(L.peak,c.burst)}
 renderLive();
 },500);
@@ -464,8 +489,8 @@ function finishCheck(res,typedNow){
 const st=S.stats,U=res.U,T=res.T,r=res.r,mode=res.mode;typed=typedNow;
 const secs=Math.max(1,(performance.now()-(t0||performance.now()))/1000),wpm=Math.round(typed.length/5/(secs/60));
 st.att++;tries++;S.started=true;st.words+=U.length;st.chars+=typed.length;st.accSum+=r.acc;st.keys+=L.keys;st.bs+=L.bs;st.hes+=L.hes;
-st.longestPause=Math.max(st.longestPause,L.longest);st.bestBurst=Math.max(st.bestBurst,Math.round(L.peak));
-const lc=liveCalc();if(lc.rhythm!=null){st.rhythmSum+=lc.rhythm;st.rhythmN++}
+const lc=liveCalc();if(!L.samples.length&&lc.burst)L.peak=Math.max(L.peak,lc.burst); // lighter visuals: no live samples while typing
+st.longestPause=Math.max(st.longestPause,L.longest);st.bestBurst=Math.max(st.bestBurst,Math.round(L.peak));if(lc.rhythm!=null){st.rhythmSum+=lc.rhythm;st.rhythmN++}
 // word-level forensics
 let run=0,firstErr=-1;
 for(const o of r.ops){
@@ -480,13 +505,13 @@ if(o.op==='sub'){const k=U[o.u]+'→'+w;st.typos[k]=(st.typos[k]||0)+1}
 if(task.type!=='build'){st.slipSum+=firstErr<0?1:firstErr/T.length;st.slipN++}
 if(U.length&&T.length){st.firstLetterN++;if(U[0][0]===T[0][0])st.firstLetter++}
 const h=new Date().getHours();st.hours[h]=st.hours[h]||[0,0];st.hours[h][0]+=r.acc;st.hours[h][1]++;
-const tm=st.taskMs[task.type==='unit'||task.type==='sent'||task.type==='motif'?'para':task.type];tm[0]+=secs/Math.max(1,task.T.length);tm[1]++;
+const tm=st.taskMs[task.type==='unit'||task.type==='sent'||task.type==='motif'||task.type==='mix'?'para':task.type];tm[0]+=secs/Math.max(1,task.T.length);tm[1]++;
 const pass=res.pass;
 // per-mode tallies, so stricter modes are never averaged in with Standard
 const mm=st.modes[mode]||(st.modes[mode]={att:0,pass:0,accSum:0});mm.att++;mm.accSum+=r.acc;if(pass)mm.pass++;
 if(tries===1){if(task.type==='build'){st.bldAtt++;if(pass)st.bldPass++}else{st.recAtt++;if(pass)st.recPass++}}else st.retries++;
 st.hist.push(mode==='standard'?[Math.round(r.acc*100),pass?1:0]:[Math.round(r.acc*100),pass?1:0,mode]);if(st.hist.length>60)st.hist.shift();
-const pct=Math.round(r.acc*100),card=$('card');if(task.rep===1)rep1Pct=pct;$('choices').hidden=true;
+const pct=Math.round(r.acc*100),card=$('card');if(!retain)rep1Pct=pct;$('choices').hidden=true;
 card.classList.remove('flash-ok','flash-bad');void card.offsetWidth;
 if(pass){
 st.pass++;st.tasks++;if(task.type==='essay')st.cps++;if(self.track){track('study');if(task.type==='para')track('paragraph-recall');if(task.type==='essay')track('essay-recall')}
@@ -496,7 +521,8 @@ if(U.length>=4){st.wpmSum+=wpm;st.wpmN++;st.bestWpm=Math.max(st.bestWpm,wpm)}
 if(task.type!=='build'||(task.k===task.n&&(!task.half||task.half===2)))for(let g=task.a;g<=task.b;g++)S.learned[g]=true;
 if(task.type==='build'){const w=tokens((task.pre?task.pre+' ':'')+task.text).length;if(!S.part||S.part.g!==task.a||w>S.part.w)S.part={g:task.a,w}} // partial credit
 phase='ok';typebox.classList.add('ok');card.classList.add('flash-ok');
-Pet.event(task.type==='essay'?'checkpoint':task.rep===2?'para':L.peak>75?'fast':'pass');
+Pet.event(task.type==='essay'?'checkpoint':task.rep===1?'para':L.peak>75?'fast':'pass');
+if(task.rep===1&&tries===1&&!retain)confetti(false); // a full paragraph, first go: a little celebration
 Game.pass(task,r.ok);gbHud();
 if(motionOn()&&window.bgBurst){const r2=card.getBoundingClientRect();bgBurst(r2.left+r2.width/2,r2.top+r2.height/2)}
 showDiff(r,U,true,res);
@@ -511,8 +537,8 @@ passT=setTimeout(advance,SET.delay*1000);
 }else{
 // longer recalls: stay on the marking until the student is ready
 phase='review';
-renderFoot(stats+`<button class="btn small" id="bAgain">Again</button><button class="btn primary small" id="bCont">Continue <kbd>Enter</kbd></button>`);
-$('bCont').onclick=advance;$('bAgain').onclick=retry;
+renderFoot(stats+`<button class="btn small" id="bAgain" title="Do it again from memory with no cue, to make it stick">↻ Retry for retention</button><button class="btn primary small" id="bCont">Continue <kbd>Enter</kbd></button>`);
+$('bCont').onclick=advance;$('bAgain').onclick=()=>retry(true);
 }
 }else{
 const g=firstErr<0?task.b:sentenceAtToken(task,firstErr);st.fails[g]=(st.fails[g]||0)+1;
@@ -560,9 +586,27 @@ loadTask();
 const t=$('toast');t.textContent='Back to: '+$('chip').textContent;t.classList.add('show');
 clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1400);
 }
-function retry(){if(self.HW)HW.task();clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';ta.value='';t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
+function retry(keep){retain=keep===true;if(self.HW)HW.task();clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
 function skip(){clearTimeout(passT);passT=0;next()}
-function next(){clearTimeout(passT);passT=0;S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}loadTask()}
+function next(){clearTimeout(passT);passT=0;S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}const fin=S.g>=SENTS.length&&SENTS.length>0;loadTask();
+if(fin){confetti(true);Pet.event('finish');if(self.track)track('essay-finished')}}
+/* Celebrations: confetti over the page. Big for finishing the whole essay, a small pop for nailing a full paragraph.
+   Brief, after the typing is done; reduced motion skips the animation. */
+function confetti(big){
+  if(self.RECALL_REDUCE)return;
+  const c=document.createElement('canvas');c.className='confetti';c.setAttribute('aria-hidden','true');document.body.appendChild(c);
+  const d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;c.width=W*d;c.height=H*d;const x=c.getContext('2d');x.scale(d,d);
+  const card=$('card').getBoundingClientRect(),cx=card.left+card.width/2,cy=Math.max(80,card.top+40);
+  const cols=['#38bdf8','#a78bfa','#f472b6','#fbbf24','#34d399','#fb7185','#60a5fa'];
+  const n=big?(self.RECALL_LITE?90:170):(self.RECALL_LITE?24:40),P=[];
+  for(let i=0;i<n;i++){const an=big?-Math.PI/2+(Math.random()-.5)*2.2:-Math.PI/2+(Math.random()-.5)*1.6,sp=big?7+Math.random()*9:4+Math.random()*5;
+    P.push({x:big?W*(.2+Math.random()*.6):cx+(Math.random()-.5)*card.width*.5,y:big?H+10:cy,vx:Math.cos(an)*sp*(big?.6:1),vy:Math.sin(an)*sp*(big?1.25:1),r:Math.random()*6.3,vr:(Math.random()-.5)*.3,w:5+Math.random()*5,h:3+Math.random()*4,c:cols[i%cols.length]})}
+  const t0=performance.now(),dur=big?3200:1600;
+  (function f(t){const k=(t-t0)/dur;x.clearRect(0,0,W,H);if(k>=1){c.remove();return}
+    x.globalAlpha=k>.7?1-(k-.7)/.3:1;
+    for(const p of P){p.vy+=.22;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2)));x.restore()}
+    requestAnimationFrame(f)})(t0);
+}
 function hint(){
 if(phase!=='type')return;
 // align what's typed against the target (like the marking does), so a skipped or extra word
@@ -593,7 +637,7 @@ $('btnHint').onclick=hint;
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
 const choiceOn=()=>SET.choice==null?IS_PHONE:!!SET.choice;
 let cIdx=0,cWords=[],VOCAB=null,VOCAB_FOR=null;
-function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice();applyChoice();if(phase==='type'){cIdx=0;typed='';ta.value='';renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
+function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice();applyChoice();if(phase==='type'){cIdx=0;typed='';taSet('');renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
 function applyChoice(){
 const on=choiceOn();document.body.classList.toggle('choice',on);
 ta.readOnly=on;ta.inputMode=on?'none':'text';if(on)ta.blur();
@@ -669,13 +713,13 @@ lastKey=now;L.keys++;L.ins.push(now);
 const ok=btn.dataset.ok==='1',w=ok?cWords[cIdx].orig:btn.dataset.w;
 btn.classList.add(ok?'right':'wrong');
 if(!ok){const c=$('chRow').querySelector('[data-ok="1"]');if(c)c.classList.add('right')}
-typed=(typed?typed+' ':'')+w;ta.value=typed;cIdx++;
+typed=(typed?typed+' ':'')+w;taSet(typed);cIdx++;
 if(task.type==='build'&&SET.hide)prompt.classList.add('veil');
 renderTyped();Pet.event('type');Game.progress(cIdx/cWords.length);
 setTimeout(()=>{if(phase!=='type')return;if(cIdx>=cWords.length){$('choices').hidden=true;check()}else renderChoices()},ok?90:650);
 }
 $('chRow').addEventListener('click',e=>pick(e.target.closest('.ch')));
-$('chUndo').onclick=()=>{if(phase!=='type'||!cIdx)return;cIdx--;L.bs++;const w=typed.split(' ');w.pop();typed=w.join(' ');ta.value=typed;renderTyped();renderChoices()};
+$('chUndo').onclick=()=>{if(phase!=='type'||!cIdx)return;cIdx--;L.bs++;const w=typed.split(' ');w.pop();typed=w.join(' ');taSet(typed);renderTyped();renderChoices()};
 $('chKb').onclick=()=>setChoice(false);
 $('btnSkip').onclick=()=>{if(phase!=='done')skip()};
 document.querySelectorAll('.k-ctl').forEach(k=>k.textContent=CTRL);
@@ -723,7 +767,7 @@ typedEl.textContent='';$('queue').innerHTML='';$('meterFill').style.width='0';
 foot.innerHTML=`<span class="spacer"></span><button class="btn primary small" id="bEnd">${btn}</button>`;
 $('bEnd').onclick=fn;renderSide();save();
 }
-const showDone=()=>endScreen('That’s the whole essay','Want another go? Pick where to start.','Choose a start',openModal);
+const showDone=()=>endScreen('🎉 That’s the whole essay','You’ve learnt every sentence. Want another go? Pick where to start.','Choose a start',openModal);
 const showEmpty=()=>endScreen('No essay yet','Paste one in and you’re away.','Upload essay',openUpload);
 
 /* ---------- side panels ---------- */
@@ -1212,10 +1256,13 @@ $('sMode').addEventListener('change',e=>{
    are measured to take long to show: 6 of the last 20 over 50 ms from key to painted frame. */
 const LITE_KEY='essayRecall2.autoLite';
 const autoLite=()=>{try{return localStorage.getItem(LITE_KEY)==='1'}catch(_){return false}};
-const liteOn=()=>SET.lite==null?autoLite():!!SET.lite;
+// tablets and phones (iPad reports itself as a Mac with touch points): Auto means lighter visuals from the start, so
+// nothing but the typing runs in the background (no animated background, glass blur or live statistics while typing)
+const TABLET=/iPad|iPhone|iPod|Android/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const liteOn=()=>SET.lite==null?(TABLET||autoLite()):!!SET.lite;
 const keyLag=[];
 function measureKey(t0){
-  if(SET.lite!=null||autoLite()||document.hidden)return;
+  if(SET.lite!=null||TABLET||autoLite()||document.hidden)return;
   requestAnimationFrame(()=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{
     keyLag.push(performance.now()-t0);if(keyLag.length>20)keyLag.shift();
     if(keyLag.filter(x=>x>50).length>=6){try{localStorage.setItem(LITE_KEY,'1')}catch(_){}applyA11y();

@@ -46,3 +46,27 @@ test('Auto: slow keystrokes switch lighter visuals on for this device',async({pa
   expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.autoLite'))).toBe('1');
   await expect(page.locator('#toast')).toContainText('lighter visuals');
 });
+
+test('the hidden box keeps only the last few words (iPad Safari re-reads the whole box on every key), and deleting back still works',async({page})=>{
+  await openApp(page);
+  await page.locator('#ta').focus();
+  const text=Array.from({length:60},(_,i)=>['memory','shapes','the','self','through','time'][i%6]).join(' ');
+  await page.keyboard.type(text,{delay:0});
+  const r=await page.evaluate(()=>({box:ta.value.length,typed:typed.length}));
+  expect(r.typed).toBe(text.length);           // the whole answer is kept
+  expect(r.box).toBeLessThan(170);              // but the box itself stays short
+  // delete back through the words that left the box
+  for(let i=0;i<180;i++)await page.keyboard.press('Backspace');
+  expect(await page.evaluate(()=>typed)).toBe(text.slice(0,text.length-180).replace(/\s+$/,m=>m));
+  await page.keyboard.type(' again');
+  expect(await page.evaluate(()=>typed)).toBe(text.slice(0,text.length-180)+' again');
+});
+
+test('on an iPad, Auto means lighter visuals from the start',async({browser})=>{
+  const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',hasTouch:true,viewport:{width:1180,height:820}});
+  const page=await ctx.newPage();
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})});
+  await openApp(page);
+  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),SET.lite])).toEqual([true,null]);
+  await ctx.close();
+});
