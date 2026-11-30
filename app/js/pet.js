@@ -1,6 +1,10 @@
 /* Don the falcon */
 const Pet=(()=>{
 const cv=$('petCv'),x=cv.getContext('2d'),bub=$('petBub'),root=$('pet');
+// phones (not tablets): no Don. The screen is too small and the typing box needs the room.
+const PHONE=/iPhone|iPod/.test(navigator.userAgent)||/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)||
+  matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+if(PHONE){root.style.display='none';root.setAttribute('aria-hidden','true');return{phone:true,_tip:()=>'',event(){}}}
 const PAL={K:'#1e293b',D:'#475569',B:'#64748b',W:'#f8fafc',S:'#94a3b8',Y:'#fbbf24',E:'#0b1324',O:'#f59e0b',P:'#fda4af'};
 const BODY=[
 '......KKKK......',
