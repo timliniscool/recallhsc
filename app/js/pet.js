@@ -185,7 +185,7 @@ if(state==='swim'&&stT>120)setState('idle');
 if(state==='fly'&&stT===120)say(pick(LINES.back),true);
 if(state==='fly'&&stT>150)setState('idle');
 if(state==='idle'&&stT>140){
-const r=Math.random(),acts=[['tip',.22],['eat',.42],['study',.62],['scroll',.76],['fly',.88],['swim',1]];
+const r=Math.random(),acts=[['tip',.04],['eat',.29],['study',.53],['scroll',.70],['fly',.85],['swim',1]]; // tips are rare: about 1 idle activity in 25
 const act=acts.find(a=>r<a[1])[0];setState(act);
 if(act==='tip')say(nextTip());
 const p={eat:.75,study:.75,scroll:.85,fly:1,swim:.9}[act];if(Math.random()<p)say(pick(LINES[act]),act==='fly');
@@ -196,13 +196,10 @@ hearts.forEach(h=>{h.y-=.3;h.a-=.03});hearts=hearts.filter(h=>h.a>0);
 if(!self.RECALL_REDUCE||stT%10===0)draw(); // reduced motion: about one frame a second
 }
 let petN=0;setInterval(()=>{if(!document.hidden&&!root.classList.contains('hidden')&&(!self.RECALL_LITE||petN++%3===0))tick()},110); // lighter visuals: a third as often
-let clicks=0;
 cv.addEventListener('click',()=>{lastAct=performance.now();flap=8;
-  if(clicks++%2===1){setState('tip');say(nextTip(),"always");return} // every other click: a tip, with his monocle
+  if(Math.random()<1/6){setState('tip');say(nextTip(),"always");return} // about 1 click in 6: a tip, with his monocle
   for(let i=0;i<3;i++)hearts.push({x:6+Math.random()*10,y:6,a:1});setState('eat');say(pick(LINES.pet),"always")});
 setTimeout(()=>say(pick(LINES.hello),"always"),1800);
-// a tip early in the session, once he has said hello
-setTimeout(()=>{if(state==='idle'||state==='study'){setState('tip');say(nextTip(),true)}},25000);
 return{
 _tip:()=>{setState('tip');say(nextTip(),'always');return bub.textContent},
 event(e){
