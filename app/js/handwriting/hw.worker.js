@@ -112,7 +112,7 @@ class Guide extends LogitsProcessor{
   toks(j,first){const k=j+(first?'f':'n');if(!this.cache.has(k))this.cache.set(k,Array.from(this.tok.encode((first?'':' ')+this.words[j],{add_special_tokens:false})).map(Number));return this.cache.get(k)}
   _call(input_ids,logits){
     const gen=Array.from(input_ids[0]).map(Number).slice(1);
-    const said=gen.length?this.tok.decode(gen,{skip_special_tokens:true}).trim().split(/\s+/).filter(Boolean):[];
+    const said=gen.length?this.tok.decode(gen,{skip_special_tokens:true}).trim().split(/\s+/).filter(w=>w&&!/^#+$/.test(w)):[]; // '#' = a crossed-out word
     // where are we in the expected words? every finished word moves us on (allowing for one skipped word)
     let j=this.ptr;
     for(let w=0;w<Math.max(0,said.length-1)&&j<this.words.length;w++){
@@ -168,8 +168,11 @@ async function readLine(v,guide){
   const opts={pixel_values:v.pv,encoder_outputs:v.enc,max_new_tokens:48};
   if(guide&&guide.words.length&&guide.ptr<guide.words.length)opts.logits_processor=[new Guide(tok,guide.words,guide.ptr)];
   const out=await model.generate(opts);
-  return tok.decode(Array.from(out.tolist()[0]).map(Number),{skip_special_tokens:true}).trim();
+  return dropCrossed(tok.decode(Array.from(out.tolist()[0]).map(Number),{skip_special_tokens:true}));
 }
+// From round 7 the model writes '#' for a word that has been crossed out (a strike-through the scribble filter didn't
+// remove). Crossed-out words aren't part of the answer, so they're dropped before marking.
+const dropCrossed=t=>String(t).replace(/(^|\s)#+(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
 // after reading a line: how many expected words did it cover? (best in-order match of what was read)
 function advance(E,ptr,readWords){
   const g=readWords.map(nrmW).filter(Boolean);if(!g.length)return ptr;
