@@ -13,6 +13,8 @@
    Messages in:
      {type:'load'}
      {type:'encode', key, blob}                                   background pre-encoding of a finished line
+     {type:'preread', expected, lines:[{key, blob}]}              background reading of the finished lines, in order
+                                                                  (stops at once when a check arrives)
      {type:'check', id, expected, lines:[{key, blob, width}]}     read the page against the expected answer
    Messages out:
      {type:'progress', loaded, total} | {type:'ready', device}
@@ -137,6 +139,30 @@ class Guide extends LogitsProcessor{
     return logits;
   }
 }
+/* Lines already read in the background while the student was still writing. Reading depends on where the line
+   starts in the expected words (guided reading), so the line, its start and the answer are all part of the key:
+   Check then gets exactly the same reading, without the wait. */
+const reads=new Map(),fits=new Map();
+const memo=(m,k,v)=>{m.set(k,v);while(m.size>300)m.delete(m.keys().next().value);return v};
+let checksWaiting=0; // a check is queued: background reading gives way at the next line
+async function readLineCached(L,v,E,ptr,expKey){
+  const k=L.key+'|'+ptr+'|'+expKey;
+  if(L.key&&reads.has(k))return reads.get(k);
+  const text=await readLine(v,{words:E,ptr});
+  return L.key?memo(reads,k,text):text;
+}
+async function preread(m){
+  await load();
+  const E=String(m.expected||'').trim().split(/\s+/).filter(Boolean),expKey=E.length+':'+String(m.expected||'').length+':'+E.slice(0,4).join(' ');
+  let ptr=0;
+  for(const L of m.lines){
+    if(checksWaiting)return;                         // the student pressed Check: that goes first
+    const v=await encode(L.key,L.blob);
+    if(checksWaiting)return;
+    const text=await readLineCached(L,v,E,ptr,expKey);
+    ptr=advance(E,ptr,text.split(/\s+/).filter(Boolean));
+  }
+}
 async function readLine(v,guide){
   const {model,tok}=await load();
   const opts={pixel_values:v.pv,encoder_outputs:v.enc,max_new_tokens:48};
@@ -156,7 +182,11 @@ function advance(E,ptr,readWords){
   return Math.min(E.length,best);
 }
 // how well do these exact words fit this line, after the given words? (geometric-mean token probability)
-async function fit(v,before,words){
+async function fit(v,before,words,key){
+  const fk=key&&key+'|'+before+'|'+words;if(fk&&fits.has(fk))return fits.get(fk);
+  const r=await fit_(v,before,words);return fk?memo(fits,fk,r):r;
+}
+async function fit_(v,before,words){
   const {model,tok}=await load();
   const enc=t=>Array.from(tok.encode(t,{add_special_tokens:false})).map(Number);
   const pre=before?enc(before):[],all=enc(before?before+' '+words:words);
@@ -184,13 +214,13 @@ function alignWords(G,E){
 async function check(m){
   const t0=performance.now();
   await load();
-  const E=String(m.expected||'').trim().split(/\s+/).filter(Boolean);
+  const E=String(m.expected||'').trim().split(/\s+/).filter(Boolean),expKey=E.length+':'+String(m.expected||'').length+':'+E.slice(0,4).join(' ');
   let ptr=0; // where the next line starts in the expected words (for guided reading)
   // 1. read every line (already encoded while writing, except usually the last)
   const vs=[],lines=[],perf={enc:0,read:0,fit:0,fits:0};
   for(let i=0;i<m.lines.length;i++){
     const L=m.lines[i];let t=performance.now();const v=await encode(L.key,L.blob);perf.enc+=performance.now()-t;vs.push(v);
-    t=performance.now();const text=await readLine(v,{words:E,ptr});perf.read+=performance.now()-t;lines.push(text.split(/\s+/).filter(Boolean));
+    t=performance.now();const text=await readLineCached(L,v,E,ptr,expKey);perf.read+=performance.now()-t;lines.push(text.split(/\s+/).filter(Boolean));
     ptr=advance(E,ptr,lines[lines.length-1]);
     postMessage({type:'line',id:m.id,i,text,ok:null});
   }
@@ -215,14 +245,14 @@ async function check(m){
       else{let k=p-1;while(k>=0&&pairs[k][0]<0)k--;if(k>=0){L=at[pairs[k][0]][0];first=at[pairs[k][0]][1]+1}else{L=0;first=0}}
       if(L>=0&&L<lines.length){
         const before=lines[L].slice(0,first).join(' '),want=es.map(j=>E[j]).join(' '),seen=gs.map(g=>G[g]).join(' ');
-        const tf=performance.now();const f_=await fit(vs[L],before,want);perf.fit+=performance.now()-tf;perf.fits++;
+        const tf=performance.now();const f_=await fit(vs[L],before,want,m.lines[L].key);perf.fit+=performance.now()-tf;perf.fits++;
         // messy handwriting: accept the expected words when they fit the ink well, or fit it somewhat and look like
         // what was read (e.g. "place" read as "slave"). A genuinely different word fits ~0.0001 and looks different.
         let ok=gs.length?(f_>=RESCUE||(f_>=RESCUE_LOOKALIKE&&similar(seen,want)>=0.58)):f_>=RESCUE_DROPPED;
         // cursive and very messy writing: compare the expected words with the reader's own guess on the same ink.
         // If the expected words are nearly as believable (within NEAR per token), the writing gets the benefit of the
         // doubt. A clearly different word is thousands of times less likely, so real mistakes still fail.
-        if(!ok&&gs.length){const fs_=await fit(vs[L],before,seen);perf.fits++;if(fs_>0&&f_>0&&Math.log(f_)>=Math.log(fs_)-NEAR)ok=true}
+        if(!ok&&gs.length){const fs_=await fit(vs[L],before,seen,m.lines[L].key);perf.fits++;if(fs_>0&&f_>0&&Math.log(f_)>=Math.log(fs_)-NEAR)ok=true}
         if(ok)repl[L].push([first,gs.length,es.map(j=>E[j])]);
       }
     }
@@ -246,5 +276,6 @@ onmessage=e=>{
   const m=e.data||{};
   if(m.type==='load'){load();return}
   if(m.type==='encode'){job(()=>encode(m.key,m.blob)).catch(()=>{});return}
-  if(m.type==='check')job(()=>check(m)).then(r=>postMessage({type:'result',id:m.id,...r,device}),err=>postMessage({type:'error',id:m.id,message:String(err&&err.message||err)}));
+  if(m.type==='preread'){job(()=>preread(m)).then(()=>postMessage({type:'preread-done'}),err=>postMessage({type:'preread-done',message:String(err&&err.message||err)}));return}
+  if(m.type==='check'){checksWaiting++;job(()=>{checksWaiting--;return check(m)}).then(r=>postMessage({type:'result',id:m.id,...r,device}),err=>postMessage({type:'error',id:m.id,message:String(err&&err.message||err)}))}
 };

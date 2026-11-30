@@ -94,7 +94,7 @@ test('Check: finished lines are prepared while writing; the reading shows line b
   await page.evaluate(()=>HW.setOn(true));
   await stroke(page,'pen',0);await stroke(page,'pen',1);
   await page.waitForTimeout(800);
-  expect(await page.evaluate(()=>__hwMsgs.includes('encode'))).toBe(true); // line 1 encoded in the background
+  expect(await page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread'))).toBe(true); // line 1 read (or, saving power, prepared) in the background
   await page.locator('#hwDone').click();
   await page.waitForFunction(()=>phase==='ok'||phase==='review');
   await expect(page.locator('#foot .hwstats')).toContainText('wpm');
@@ -144,7 +144,7 @@ test('line spacing follows the iPad size (wider on big screens)',async({page})=>
   await expect(page.locator('#hwSheet')).toHaveCSS('--rule',r+'px');
 });
 
-test('endless paper: writing near the bottom adds more lines, and the sheet scrolls',async({page})=>{
+test('endless paper: writing near the bottom adds more lines, and the page (not a box inside it) scrolls',async({page})=>{
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   const h0=await page.evaluate(()=>document.getElementById('hwPage').offsetHeight);
@@ -152,7 +152,8 @@ test('endless paper: writing near the bottom adds more lines, and the sheet scro
   await stroke(page,'pen',lines);
   const h1=await page.evaluate(()=>document.getElementById('hwPage').offsetHeight);
   expect(h1).toBeGreaterThan(h0);
-  expect(await page.evaluate(()=>{const s=document.getElementById('hwSheet');return s.scrollHeight>s.clientHeight})).toBe(true);
+  // the paper is part of the page: the sheet grows with it, so a finger on the paper scrolls the page
+  expect(await page.evaluate(()=>{const s=document.getElementById('hwSheet');return[s.scrollHeight<=s.clientHeight+2,s.offsetHeight>=document.getElementById('hwPage').offsetHeight,document.documentElement.scrollHeight>innerHeight]})).toEqual([true,true,true]);
 });
 
 test('first-time download shows a progress bar across the top',async({page})=>{
@@ -260,8 +261,9 @@ test('Pencil markup on the sentence being memorised fades away after a few secon
     ev('pointerdown',20);for(let i=1;i<10;i++)ev('pointermove',20+i*10);ev('pointerup',120)});
   expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(0); // not part of the answer
-  await page.waitForTimeout(4500);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(0);
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(()=>HW._marks().length)).toBe(1); // lasts a little longer now
+  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
 });
 
 test('hint while handwriting reads what is written so far, then shows the word after it',async({page})=>{
@@ -391,25 +393,55 @@ test('the blue markup pen never covers the writing sheet, and a markup stroke al
     const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:31,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
     ev('pointerdown',20);ev('pointermove',60);ev('pointermove',120)}); // no pointerup
   expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
+  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
   // a pen-up delivered to another element ends the stroke too
   await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
     const ev=(el,n,x)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:32,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
     ev(mk,'pointerdown',20);ev(mk,'pointermove',90);ev(document.body,'pointerup',90)});
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:6000});
+  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
+  // the paper is only for the answer: a pen-down at its very top is ink, even if it lands inside the markup layer's box
+  const n=await page.evaluate(()=>{const sh=document.getElementById('hwSheet').getBoundingClientRect(),cv=document.getElementById('hwCanvas');
+    const ev=(n,x)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:33,clientX:sh.left+x,clientY:sh.top+3,pressure:.5,bubbles:true,cancelable:true}));
+    ev('pointerdown',80);ev('pointermove',140);ev('pointerup',140);return[HW._marks().length,HW._strokes().length]});
+  expect(n).toEqual([0,1]);
 });
 
 
-test('the sheet fits the screen in portrait and landscape, with the same line spacing in both',async({page})=>{
+test('the paper fills the screen under the pinned toolbar in portrait and landscape, with the same line spacing in both',async({page})=>{
   await fakeReader(page);
-  const fits=async()=>page.evaluate(async()=>{await new Promise(r=>setTimeout(r,400));const r=hwSheet.getBoundingClientRect();
-    return{gap:Math.round(innerHeight-(r.top+scrollY+r.height)),rule:HW._rule()[0]}});
+  const fits=async()=>page.evaluate(async()=>{await new Promise(r=>setTimeout(r,400));HW._fitHeight();
+    const r=hwSheet.getBoundingClientRect(),top=document.querySelector('.top').getBoundingClientRect().height,head=document.querySelector('#card .card-head').getBoundingClientRect().height;
+    return{room:Math.round(innerHeight-top-head),h:Math.round(r.height),rule:HW._rule()[0],pinned:getComputedStyle(document.querySelector('#card .card-head')).position}});
   await page.setViewportSize({width:820,height:1100}); // iPad Air / 10th gen, portrait
   await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   const p=await fits();
   await page.setViewportSize({width:1180,height:820}); // turned to landscape (iPad Air)
   const l=await fits();
-  for(const x of [p,l]){expect(x.gap).toBeGreaterThanOrEqual(0);expect(x.gap).toBeLessThanOrEqual(30)}
+  for(const x of [p,l]){expect(x.h).toBeGreaterThanOrEqual(x.room-30); /* at least the screen below the toolbar (16 lines minimum, so taller in landscape: the page scrolls) */expect(x.pinned).toBe('sticky')}
   expect(p.rule).toBe(54);expect(l.rule).toBe(54); // about 10 mm on the glass either way
+});
+
+test('while handwriting there is no text box or keyboard: the answer box is read-only and the word count is hidden',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));
+  expect(await page.evaluate(()=>[ta.readOnly,getComputedStyle(document.getElementById('typebox')).display,getComputedStyle(document.getElementById('foot')).display])).toEqual([true,'none','none']);
+  await page.evaluate(()=>HW.setOn(false));
+  expect(await page.evaluate(()=>ta.readOnly)).toBe(false);
+});
+
+test('finished lines are read in the background while writing (unless the iPad is saving power)',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>{HW.setOn(true);HW._saving(false)});
+  await stroke(page,'pen',0);await stroke(page,'pen',1);await stroke(page,'pen',2);
+  await page.evaluate(()=>HW._pre());
+  await expect.poll(()=>page.evaluate(()=>__hwMsgs.filter(t=>t==='preread').length)).toBe(1);
+  // nothing new finished: not sent again
+  await page.evaluate(()=>HW._pre());await page.waitForTimeout(100);
+  expect(await page.evaluate(()=>__hwMsgs.filter(t=>t==='preread').length)).toBe(1);
+  // saving power: only the cheap preparation, no background reading
+  await page.evaluate(()=>HW._saving(true));await stroke(page,'pen',3);
+  await page.evaluate(()=>HW._pre());
+  await expect.poll(()=>page.evaluate(()=>__hwMsgs.filter(t=>t==='encode').length)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>__hwMsgs.filter(t=>t==='preread').length)).toBe(1);
 });

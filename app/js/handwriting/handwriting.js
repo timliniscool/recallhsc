@@ -87,7 +87,8 @@ function ruling(){
   pageH=0;page.style.height='';grow();
 }
 let pageH=0; // the paper grows as the student writes near the bottom: no end to it
-function grow(minH){const want=Math.max(minH||0,sheet.clientHeight,RULE0+RULE*16);if(want>pageH){pageH=Math.ceil((want-RULE0)/RULE)*RULE+RULE0;page.style.height=pageH+'px';requestAnimationFrame(fit)}}
+let fitH=0; // the sheet's height before any writing: the screen below the pinned toolbar
+function grow(minH){const want=Math.max(minH||0,fitH,RULE0+RULE*16);if(want>pageH){pageH=Math.ceil((want-RULE0)/RULE)*RULE+RULE0;page.style.height=pageH+'px';requestAnimationFrame(fit)}}
 const say=t=>{note.textContent=t||''};
 
 /* ---------- canvas ---------- */
@@ -150,14 +151,16 @@ function setErase(v){erasing=!!v;const b=$('hwErase');b.setAttribute('aria-press
   sheet.addEventListener('touchend',e=>{if(t0&&e.touches.length===0){if(!moved&&performance.now()-t0<350)setErase(!erasing);t0=0}},{passive:true});}
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 cv.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
-/* The sheet fills the screen down to just above its bottom edge, measured (not guessed), so it fits in portrait and
-   landscape, with Safari's bars shown or hidden, however tall the prompt and toolbar are. */
+/* The sheet is part of the page, not a box that scrolls inside it: a finger anywhere (on the paper too) scrolls the
+   page, and the paper grows as the student writes. The toolbar with Check stays pinned at the top while scrolling, and
+   the paper alone fills the screen below it (portrait or landscape, Safari's bars shown or hidden). */
 function fitHeight(){
   if(!on)return;
   const vh=(window.visualViewport&&visualViewport.height)||innerHeight;
-  const top=sheet.getBoundingClientRect().top+(window.scrollY||0);
-  const h=Math.round(Math.min(1400,Math.max(430,vh-top-14))); // at least ~8 lines: on a short landscape screen a little page scroll beats a cramped sheet
-  if(Math.abs(sheet.offsetHeight-h)>2){sheet.style.height=h+'px';grow()}
+  const top=document.querySelector('.top'),topH=top?top.getBoundingClientRect().height:0,headH=head?head.getBoundingClientRect().height:0;
+  document.documentElement.style.setProperty('--toph',Math.round(topH)+'px');
+  const h=Math.round(Math.min(1600,Math.max(430,vh-topH-headH-24)));
+  if(Math.abs(fitH-h)>2){fitH=h;if(!strokes.length){pageH=0;page.style.height=''}grow()}
 }
 addEventListener('resize',()=>requestAnimationFrame(()=>{ruling();fitHeight();fit()}));
 addEventListener('orientationchange',()=>setTimeout(()=>{ruling();fitHeight();fit()},300));
@@ -264,20 +267,40 @@ function checkLines(lines,expected,onLine){
   const w=reader();if(!w)return Promise.reject(new Error('no-worker'));
   const id=++seq;return new Promise((ok,no)=>{waiting.set(id,{ok,no,onLine});w.postMessage({type:'check',id,expected,lines})});
 }
-/* While the student writes, quietly encode every finished line (all but the one being written), so Check only has
-   the last line left to do. Nothing is shown: this is not live recognition, just getting ahead. */
+/* While the student writes, quietly read every finished line (all but the one being written) in the background, so
+   Check only has the last line left to do: the marking appears almost at once, with exactly the same reading. Nothing
+   is shown: this is not live recognition, just getting ahead. To save battery it only prepares the lines (the costly
+   picture step), without reading them, when the iPad looks like it's saving power. */
+let saving=false;
+(function powerCheck(){
+  // Low Power Mode isn't visible to websites, but it halves the screen's frame rate (to 30 a second): measure that.
+  // Also: a low battery that isn't charging (where the browser says), or data saver.
+  try{if(navigator.connection&&navigator.connection.saveData)saving=true}catch(_){}
+  try{if(navigator.getBattery)navigator.getBattery().then(b=>{const f=()=>{saving=saving||(!b.charging&&b.level<=.2)};f();b.addEventListener('levelchange',f);b.addEventListener('chargingchange',()=>{saving=!b.charging&&b.level<=.2})})}catch(_){}
+  const ts=[];const tick=t=>{ts.push(t);if(ts.length<40){requestAnimationFrame(tick);return}
+    const d=ts.slice(1).map((x,i)=>x-ts[i]).sort((a,b)=>a-b),med=d[d.length>>1];if(med>28&&med<40&&!document.hidden)saving=true};
+  setTimeout(()=>{if(!document.hidden)requestAnimationFrame(tick)},1500);
+})();
 async function preEncode(){
   if(!on||busy||!strokes.length)return;
   const w=reader();if(!w)return;
-  const last=strokes[strokes.length-1];
-  for(const L of lineGroups()){
-    if(L.strokes.includes(last)||sent.has(L.key))continue;
-    sent.add(L.key);const blob=await lineImage(L);w.postMessage({type:'encode',key:L.key,blob});
+  const last=strokes[strokes.length-1],lines=lineGroups(),cur=lines.findIndex(L=>L.strokes.includes(last));
+  const done=lines.slice(0,cur<0?lines.length:cur); // the lines above the one being written
+  if(!done.length)return;
+  if(saving||!task){
+    for(const L of done){if(sent.has(L.key))continue;sent.add(L.key);w.postMessage({type:'encode',key:L.key,blob:await lineImage(L)})}
+    return;
   }
+  const sig=done.map(L=>L.key).join(';')+'|'+task.text.length;if(sig===preSig)return;preSig=sig;
+  const blobs=await Promise.all(done.map(lineImage));
+  w.postMessage({type:'preread',expected:task.text,lines:done.map((L,i)=>({key:L.key,blob:blobs[i]}))});
 }
+let preSig='';
 
 /* ---------- reading + marking ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// scrolled down the paper: back up to the top of the card (results, or the next sentence)
+function toCard(){const c=document.getElementById('card');if(!c)return;const t=c.getBoundingClientRect().top;if(t<0)scrollTo({top:Math.max(0,t+scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||0)-6),behavior:'smooth'})}
 async function read(){
   if(busy)return;
   if(!strokes.length){say('Write your answer with Apple Pencil first.');return}
@@ -301,9 +324,9 @@ async function read(){
     // progress counts (sentences learnt, position), but the typing statistics don't: keep a copy and put it back
     // after the marking, then record this attempt in the handwriting statistics instead
     const typingStats=JSON.parse(JSON.stringify(S.stats)),typingTime=S.stats.time;
-    typed=text;ta.value=text;renderTyped();
+    typed=text;if(typeof taSet==="function")taSet(text);else ta.value=text;renderTyped();
     if(self.track)track('handwriting');
-    document.body.classList.add('hwmarked');resultsOnTop(true);sheet.classList.add('redpen');
+    document.body.classList.add('hwmarked');resultsOnTop(true);sheet.classList.add('redpen');toCard();
     say('✎ Red pen: annotate your answer (it isn’t marked)');note.classList.add('red'); // the ink stays; the marked answer shows at the top
     check();
     for(let i=0;i<80&&phase==='marking';i++)await sleep(50);
@@ -323,7 +346,7 @@ async function read(){
 }
 
 /* ---------- writing samples (beta): help improve the reader ----------
-   Signed-in users only; on unless switched off in Settings > App. At most 120 a day from one device.
+   Signed in (linked to the account) or anonymous; on unless switched off in Settings > App. At most 120 a day from one device.
    Sends the line pictures, what was read and marked, and the expected words, write-only to the feedback table. */
 let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
@@ -349,6 +372,7 @@ function apply(){
   document.body.classList.toggle('hw',on);
   try{if(typeof task!=='undefined'&&task&&phase==='type'&&typeof renderPrompt==='function')renderPrompt()}catch(_){} // titles say Write/Type
   pad.hidden=!on;sw.hidden=!(on||penSeen);
+  try{ta.readOnly=on||(typeof choiceOn==='function'&&choiceOn());if(on)ta.blur()}catch(_){} // no keyboard or Scribble text box under the paper
   sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
   offer.hidden=on||get(OFFER)==='no';
   const s=$('sHw');if(s)s.checked=on;
@@ -368,7 +392,7 @@ function setOn(v){
   if(on){put(OFFER,'no');if(self.track)track('hw-on');if(self.announce)announce('Handwriting on. Write your answer with Apple Pencil, then press Check.')}
   else if(self.focusTa)focusTa();
 }
-function reset(){strokes=[];cur=null;tStart=0;clearTimeout(preT);if(erasing)setErase(false);redraw();clearReading();say('');busy=false;pad.classList.remove('busy');document.body.classList.remove('hwmarked');resultsOnTop(false);sheet.classList.remove('redpen');note.classList.remove('red');pageH=0;page.style.height='';sheet.scrollTop=0;if(on){ruling();grow()}$('hwDone').disabled=false}
+function reset(){strokes=[];cur=null;tStart=0;clearTimeout(preT);if(erasing)setErase(false);redraw();clearReading();say('');busy=false;pad.classList.remove('busy');document.body.classList.remove('hwmarked');resultsOnTop(false);sheet.classList.remove('redpen');note.classList.remove('red');pageH=0;page.style.height='';if(on){ruling();grow();toCard()}$('hwDone').disabled=false}
 sw.onclick=()=>setOn(!on);
 $('hwType').onclick=()=>setOn(false);
 $('hwTry').onclick=()=>setOn(true);
@@ -391,7 +415,7 @@ document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&!penSeen){
  const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>put(SAMPLES,ss.checked?null:'off')}}
 /* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that
    fades away after a few seconds. It never touches the answer and is never read or marked. */
-const MARK_HOLD=2500,MARK_FADE=1500;
+const MARK_HOLD=5000,MARK_FADE=2500;
 const mk=document.createElement('canvas');mk.className='hwmarkup';mk.setAttribute('aria-hidden','true');
 const mkx=mk.getContext('2d');let marks=[],mkCur=null,mkAnim=0;
 function mkPlace(){
@@ -416,16 +440,24 @@ function mkDraw(){
   mkAnim=marks.length?requestAnimationFrame(mkDraw):0;
 }
 const mkAt=e=>{const r=mk.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-mk.addEventListener('pointerdown',e=>{if(e.pointerType!=='pen')return;e.preventDefault();try{mk.setPointerCapture(e.pointerId)}catch(_){}
-  mkCur={pts:[mkAt(e)],t:performance.now()};marks.push(mkCur);if(!mkAnim)mkAnim=requestAnimationFrame(mkDraw)});
-mk.addEventListener('pointermove',e=>{if(!mkCur||e.pointerType!=='pen')return;e.preventDefault();
-  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];for(const ev of evs)mkCur.pts.push(mkAt(ev));mkCur.last=performance.now()});
+// The markup layer never takes touches itself: a pen-down counts as markup only over the sentence, and never on or
+// below the top of the paper (which is only for the answer) or on a button.
+function onSentence(e){
+  if(!on||e.pointerType!=='pen'||!mk.parentNode)return false;
+  if(e.target&&e.target.closest&&e.target.closest('#hwPad,button,a,input,select,textarea,.tools,.hwbar'))return false;
+  const r=mk.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+  return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientY<s.top-2;
+}
+document.addEventListener('pointerdown',e=>{if(!onSentence(e))return;e.preventDefault();
+  mkCur={pts:[mkAt(e)],t:performance.now()};marks.push(mkCur);if(!mkAnim)mkAnim=requestAnimationFrame(mkDraw)},true);
+document.addEventListener('pointermove',e=>{if(!mkCur||e.pointerType!=='pen')return;e.preventDefault();
+  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];for(const ev of evs)mkCur.pts.push(mkAt(ev));mkCur.last=performance.now()},true);
 const mkEnd=e=>{if(mkCur&&e.pointerType==='pen'){mkCur.t=performance.now();mkCur=null}};
-// the stroke ends on pen-up anywhere (Safari doesn't always deliver it to the canvas the stroke started on)
 for(const t of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(t,mkEnd,true);
-mk.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
+// the pencil on the sentence marks it up rather than scrolling the page
+document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1&&t.touchType==='stylus'&&onSentence({pointerType:'pen',target:e.target,clientX:t.clientX,clientY:t.clientY}))e.preventDefault()},{passive:false,capture:true});
 new MutationObserver(()=>{if(on)requestAnimationFrame(mkPlace)}).observe(promptEl,{childList:true,subtree:true,characterData:true});
-if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(()=>{mkPlace();fitHeight()})});ro.observe(promptEl);ro.observe(sheet)} // layout changes move the sentence or the paper
+if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(()=>{mkPlace();fitHeight()})});ro.observe(promptEl);ro.observe(sheet);if(head)ro.observe(head)} // layout changes move the sentence or the paper
 addEventListener('resize',()=>{if(on)requestAnimationFrame(mkPlace)});
 /* Hint while handwriting: read what's written so far in the background (finished lines are already prepared, so
    it's quick), then show the next word after where the student is really up to, exactly like typing mode. */
@@ -444,6 +476,6 @@ if(typeof hint==='function'){
   };
   hint=hwHint;const hb=$('btnHint');if(hb)hb.onclick=hwHint;
 }
-self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_redraw:redraw,_img:lineImage};
+self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
 setPaper(paper);apply();
 })();
