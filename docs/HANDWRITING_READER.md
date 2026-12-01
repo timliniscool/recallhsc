@@ -24,12 +24,12 @@ This page covers what the reader is, how a page of ink becomes text, and how the
 
 | | |
 |---|---|
-| **Model** | TrOCR-small (vision Transformer encoder + text decoder), fine-tuned in five rounds |
+| **Model** | TrOCR-small (vision Transformer encoder + text decoder), fine-tuned in seven rounds |
 | **Runs** | On the iPad, in a Web Worker, with [Transformers.js](https://github.com/huggingface/transformers.js) + ONNX Runtime Web (both bundled in the repo, not loaded from a CDN) |
 | **Hardware** | Image encoder in fp16 on **WebGPU** when available; text decoder quantised to **8-bit** on the CPU. Falls back to CPU for everything if WebGPU is missing |
-| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-r6`) that survives app updates |
-| **Current version** | **r6**, live on the beta |
-| **Accuracy** | 14.2% marked-word errors on writers the model never saw (round 5: 15.7% on the same lines), before guidance |
+| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-r7`) that survives app updates |
+| **Current version** | **r7**, live on the beta |
+| **Accuracy** | 13.7% marked-word errors on writers the model never saw (round 6: 14.2%, round 5: 15.7% on the same lines), before guidance |
 | **Privacy** | Reading is fully on-device. Optional writing samples are write-only and can be switched off |
 
 **Model files** ([`app/models/recallhsc-trocr/onnx/`](https://github.com/timliniscool/recallhsc/tree/beta/app/models/recallhsc-trocr/onnx)):
@@ -111,7 +111,7 @@ Training happens offline, separately from this repository. Each round produces a
  Export to ONNX · quantise decoder to 8-bit · fp16 encoder
               │
               ▼
- Ship as a new versioned model (r2 … r6)
+ Ship as a new versioned model (r2 … r7)
 ```
 
 ### 4.1 Data
@@ -129,7 +129,8 @@ Training happens offline, separately from this repository. Each round produces a
 | 3 | Round 2 | First hand-labelled real iPad lines |
 | 4 | Round 2 | More real lines, including a new passage |
 | 5 | Round 2 | 533 hand-checked real lines from three students |
-| **6 (live on beta)** | Round 2 | **1,133 hand-checked real lines**: 600 new ones from 169 attempts, every line the reader got wrong checked by eye |
+| 6 | Round 2 | 1,133 hand-checked real lines: 600 new ones from 169 attempts, every line the reader got wrong checked by eye |
+| **7 (live on beta)** | Round 2 | **A weight average of three models trained on all real lines**, plus a public set of handwritten lines that includes crossed-out words and synthetic strike-throughs and scribbles, so crossed-out words are recognised and left out |
 
 ### 4.3 Recipe for later rounds
 
@@ -170,9 +171,10 @@ Round 6 was tested on a fresh held-out set: 168 lines written while signed out (
 |---|---:|
 | Round 2 | 17.9% |
 | Round 5 (was live) | 15.7% |
-| **Round 6 recipe** | **14.2%** |
+| Round 6 recipe | 14.2% |
+| **Round 7 recipe** | **13.7%** |
 
-On general iPad-style handwriting, the character error rate is around **7.5–7.8%** (round 5: 7.3%): a small give on general handwriting for a clear gain on real students' writing.
+On general iPad-style handwriting, the character error rate is about **6.8%** for round 7 (round 6: 7.8%).
 
 In the app, guided reading and the rescue step sit on top of this, so a correct-but-messy word is accepted far more often than these raw numbers suggest. A genuinely wrong word still fails.
 
