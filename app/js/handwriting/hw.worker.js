@@ -154,14 +154,18 @@ async function readLineCached(L,v,E,ptr,expKey){
 async function preread(m){
   await load();
   const E=String(m.expected||'').trim().split(/\s+/).filter(Boolean),expKey=E.length+':'+String(m.expected||'').length+':'+E.slice(0,4).join(' ');
-  let ptr=0;
+  let ptr=0;const vs=[],lines=[];
   for(const L of m.lines){
     if(checksWaiting)return;                         // the student pressed Check: that goes first
     const v=await encode(L.key,L.blob);
     if(checksWaiting)return;
     const text=await readLineCached(L,v,E,ptr,expKey);
-    ptr=advance(E,ptr,text.split(/\s+/).filter(Boolean));
+    vs.push(v);lines.push(text.split(/\s+/).filter(Boolean));
+    ptr=advance(E,ptr,lines[lines.length-1]);
   }
+  // also run the rescue checks on the finished lines now (they're remembered), so Check only has the newest line to do.
+  // Only the expected words these lines reach are used: words the student hasn't written yet aren't checked early.
+  if(lines.length&&!checksWaiting)await rescue(m.lines,vs,lines,E.slice(0,Math.min(E.length,ptr+2)),{enc:0,read:0,fit:0,fits:0},()=>checksWaiting>0);
 }
 async function readLine(v,guide){
   const {model,tok}=await load();
@@ -227,12 +231,32 @@ async function check(m){
     ptr=advance(E,ptr,lines[lines.length-1]);
     postMessage({type:'line',id:m.id,i,text,ok:null});
   }
-  // 2. rescue misreads: where what was read differs from the expected words, check whether the expected words fit
-  //    the ink. Accept them only if they do (RESCUE); a different word the student actually wrote fits very poorly.
+  // 2. rescue misreads (mostly already done in the background while writing)
+  const repl=await rescue(m.lines,vs,lines,E,perf);
+  const out=lines.map(ws=>ws.slice());
+  const texts=[],oks=[];
+  for(let li=0;li<out.length;li++){
+    let ws=out[li];for(const [s,n,with_] of repl[li].sort((a,b)=>b[0]-a[0]))ws.splice(s,n,...with_);
+    texts.push(ws.join(' '));
+  }
+  // a line is "ok" when, after rescue, every word on it matches the answer
+  const W=texts.join(' ').split(/\s+/).filter(Boolean),lineOf=[];texts.forEach((t,li)=>t.split(/\s+/).filter(Boolean).forEach(()=>lineOf.push(li)));
+  const bad=new Set();
+  for(const [a,b] of alignWords(W,E))if(a>=0&&(b<0||norm(W[a])!==norm(E[b])))bad.add(lineOf[a]);
+  texts.forEach((t,i)=>{oks.push(!bad.has(i));postMessage({type:'line',id:m.id,i,text:t,ok:!bad.has(i)})});
+  for(const k in perf)perf[k]=Math.round(perf[k]);
+  return {texts,oks,ms:Math.round(performance.now()-t0),perf};
+}
+/* Rescue misreads: where what was read differs from the expected words, check whether the expected words fit the ink.
+   Accept them only if they do (RESCUE); a different word the student actually wrote fits very poorly. Every fit is
+   remembered per line, so running this in the background while writing makes Check's own pass nearly free.
+   Returns, per line, the replacements [start, count, words]. stop() lets background work give way to Check. */
+async function rescue(mlines,vs,lines,E,perf,stop){
   const G=[],at=[];lines.forEach((ws,li)=>ws.forEach((w,wi)=>{G.push(w);at.push([li,wi])}));
   const pairs=alignWords(G,E);
-  const out=lines.map(ws=>ws.slice()),repl=lines.map(()=>[]);
+  const repl=lines.map(()=>[]);
   for(let p=0;p<pairs.length;){
+    if(stop&&stop())break;
     if(pairs[p][0]>=0&&pairs[p][1]>=0&&norm(G[pairs[p][0]])===norm(E[pairs[p][1]])){p++;continue}
     // a run of mismatches; keep it within one line
     let q=p;const li=pairs.find((x,k)=>k>=p&&x[0]>=0)?at[pairs.find((x,k)=>k>=p&&x[0]>=0)[0]][0]:-1;
@@ -248,31 +272,20 @@ async function check(m){
       else{let k=p-1;while(k>=0&&pairs[k][0]<0)k--;if(k>=0){L=at[pairs[k][0]][0];first=at[pairs[k][0]][1]+1}else{L=0;first=0}}
       if(L>=0&&L<lines.length){
         const before=lines[L].slice(0,first).join(' '),want=es.map(j=>E[j]).join(' '),seen=gs.map(g=>G[g]).join(' ');
-        const tf=performance.now();const f_=await fit(vs[L],before,want,m.lines[L].key);perf.fit+=performance.now()-tf;perf.fits++;
+        const tf=performance.now();const f_=await fit(vs[L],before,want,mlines[L].key);perf.fit+=performance.now()-tf;perf.fits++;
         // messy handwriting: accept the expected words when they fit the ink well, or fit it somewhat and look like
         // what was read (e.g. "place" read as "slave"). A genuinely different word fits ~0.0001 and looks different.
         let ok=gs.length?(f_>=RESCUE||(f_>=RESCUE_LOOKALIKE&&similar(seen,want)>=0.58)):f_>=RESCUE_DROPPED;
         // cursive and very messy writing: compare the expected words with the reader's own guess on the same ink.
         // If the expected words are nearly as believable (within NEAR per token), the writing gets the benefit of the
         // doubt. A clearly different word is thousands of times less likely, so real mistakes still fail.
-        if(!ok&&gs.length){const fs_=await fit(vs[L],before,seen,m.lines[L].key);perf.fits++;if(fs_>0&&f_>0&&Math.log(f_)>=Math.log(fs_)-NEAR)ok=true}
+        if(!ok&&gs.length){const fs_=await fit(vs[L],before,seen,mlines[L].key);perf.fits++;if(fs_>0&&f_>0&&Math.log(f_)>=Math.log(fs_)-NEAR)ok=true}
         if(ok)repl[L].push([first,gs.length,es.map(j=>E[j])]);
       }
     }
     p=q;
   }
-  const texts=[],oks=[];
-  for(let li=0;li<out.length;li++){
-    let ws=out[li];for(const [s,n,with_] of repl[li].sort((a,b)=>b[0]-a[0]))ws.splice(s,n,...with_);
-    texts.push(ws.join(' '));
-  }
-  // a line is "ok" when, after rescue, every word on it matches the answer
-  const W=texts.join(' ').split(/\s+/).filter(Boolean),lineOf=[];texts.forEach((t,li)=>t.split(/\s+/).filter(Boolean).forEach(()=>lineOf.push(li)));
-  const bad=new Set();
-  for(const [a,b] of alignWords(W,E))if(a>=0&&(b<0||norm(W[a])!==norm(E[b])))bad.add(lineOf[a]);
-  texts.forEach((t,i)=>{oks.push(!bad.has(i));postMessage({type:'line',id:m.id,i,text:t,ok:!bad.has(i)})});
-  for(const k in perf)perf[k]=Math.round(perf[k]);
-  return {texts,oks,ms:Math.round(performance.now()-t0),perf};
+  return repl;
 }
 
 onmessage=e=>{
