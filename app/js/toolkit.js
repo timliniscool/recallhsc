@@ -5,7 +5,7 @@
    (or until the password is changed). */
 (function(){
 'use strict';
-const KEY='essayRecall2.toolkitKey';
+const KEY='essayRecall2m.toolkitKey';
 const TTL=24*60*60*1000; // an unlock lasts 24 hours on a device, then the password is needed again
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const tob64=u=>{let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};

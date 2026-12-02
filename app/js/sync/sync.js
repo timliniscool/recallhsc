@@ -146,7 +146,7 @@ function createSyncEngine(d){
 if(typeof document==='undefined'){if(typeof module!=='undefined'&&module.exports)module.exports={createSyncEngine,SYNC_PREFS};return}
 
 const cfg=root.RECALL_CLOUD||{};
-const configured=typeof cfg.url==='string'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url.replace(/\/+$/,''))&&typeof cfg.anonKey==='string'&&cfg.anonKey.length>20;
+const configured=cfg.sync!==false&&typeof cfg.url==='string'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url.replace(/\/+$/,''))&&typeof cfg.anonKey==='string'&&cfg.anonKey.length>20;
 const $=id=>document.getElementById(id);
 const store={get:k=>ls.get(k),set:(k,v)=>lsTry(k,v)};
 const deviceId=()=>{let d=ls.get('device');if(typeof d!=='string'||!/^[a-z0-9]{8,24}$/.test(d)){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsTry('device',d)}return d};
@@ -208,7 +208,7 @@ function loadClient(){
   return loading||(loading=new Promise((res,rej)=>{
     const s=document.createElement('script');s.src='js/vendor/supabase-2.117.3.js';
     s.onload=()=>{try{
-      sb=root.supabase.createClient(cfg.url.replace(/\/+$/,''),cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'essayRecall2.auth'}});
+      sb=root.supabase.createClient(cfg.url.replace(/\/+$/,''),cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'essayRecall2m.auth'}});
       sb.auth.onAuthStateChange((ev,session)=>{user=session&&session.user||null;onAuth(ev)});
       res(sb)}catch(e){rej(e)}};
     s.onerror=()=>{loading=null;rej(new Error('Couldn’t load the sync library (offline?)'))};
@@ -257,7 +257,7 @@ setInterval(()=>{if(engine)engine.schedule(0)},5*60*1000);
 const STATUS={local:'Local only',syncing:'Syncing…',ok:'Up to date',offline:'Offline: changes are saved on this device and will sync later',error:'Sync problem: your work is safe on this device. Retrying.'};
 const html=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const PRIVACY='<details class="snote"><summary>What’s stored and how to remove it</summary><ul><li>Sync is optional. Without an account, everything stays in this browser.</li><li>When sync is on, your essays (title, text, type), progress (which sentences you’ve learnt, where you’re up to), per-device stats and study settings are stored in this site’s Supabase database, which only your account can read (row-level security), sent over HTTPS.</li><li>Keystroke timings and live typing are never uploaded.</li><li>Turn sync off at any time; your essays stay on this device. “Delete cloud data” removes everything stored online; “Delete account” also removes the account.</li><li>You can always export a backup from Essays → Back up.</li></ul></details>';
-const PEND='essayRecall2.syPending',RESEND=60e3; // Supabase allows one code per address a minute
+const PEND='essayRecall2m.syPending',RESEND=60e3; // Supabase allows one code per address a minute
 async function sendCode(email){
   const msg=$('syMsg'),btn=$('sySend')||$('syResend');if(btn)btn.disabled=true;if(msg)msg.textContent='Sending…';
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
@@ -337,7 +337,7 @@ async function signOut(){
 root.RecallSyncUI={render,configured};
 root.RecallCloud={displayStats:(id,own)=>engine&&(ls.get('cloud')||{}).enabled?engine.displayStats(id,own):own,get status(){return engine?engine.status:'local'}};
 // resume a session (or finish a magic-link sign-in) without loading anything for local-only users
-if(configured&&((ls.get('cloud')||{}).enabled||/[?&]code=|access_token=/.test(location.search+location.hash)||localStorage.getItem('essayRecall2.auth')))
+if(configured&&((ls.get('cloud')||{}).enabled||/[?&]code=|access_token=/.test(location.search+location.hash)||localStorage.getItem('essayRecall2m.auth')))
   loadClient().then(c=>c.auth.getSession()).then(r=>{user=r.data.session&&r.data.session.user||null;
     if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname); // tidy the URL after sign-in
     onAuth('INITIAL')}).catch(()=>{});

@@ -53,7 +53,9 @@ function similar(a,b){
   return 1-D[n][m]/Math.max(n,m);
 }
 env.allowLocalModels=!ORIGINAL;env.allowRemoteModels=ORIGINAL;
-env.localModelPath=new URL('../../models/',import.meta.url).pathname; // a path, not a full URL: the library only checks local files given as a path
+// the music beta lives inside the beta site (/recallhsc/beta/music/) and shares the beta's model (/recallhsc/beta/models/)
+// instead of shipping a copy: one ~107 MB download for both, served from one cache by the service workers (see sw.js)
+env.localModelPath=new URL('../../../models/',import.meta.url).pathname; // a path, not a full URL: the library only checks local files given as a path
 env.useBrowserCache=true;
 env.backends.onnx.wasm.wasmPaths=new URL('../vendor/transformers/',import.meta.url).href; // our own copy, not a CDN
 env.backends.onnx.wasm.numThreads=1; // GitHub Pages can't enable cross-origin isolation, so no threads

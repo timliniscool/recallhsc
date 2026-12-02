@@ -9,4 +9,7 @@ self.RECALL_CLOUD={
   anonKey:'sb_publishable_YLDb1WPZSDEAeE5LlKs86g_yF-Du1py',
   // true once supabase/migrations/20261128000000_recallhsc_feedback.sql has been applied (shows Report marking)
   feedback:true,
+  // the music beta keeps cloud sync off: the cloud tables (essays, progress, prefs) have one slot per account with no
+  // site column, so music essays and settings would mix with, and could overwrite, the main site's on the next sync
+  sync:false,
 };

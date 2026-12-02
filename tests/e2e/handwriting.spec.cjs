@@ -180,7 +180,7 @@ test('handwriting counts towards progress, but only its own statistics change (t
   await page.evaluate(()=>advance());
   expect(await page.evaluate(()=>[S.g,S.ti])).not.toEqual(g0);        // progress moved on
   // and it is saved
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.state.sample')).hw.att)).toBe(1);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.state.sample')).hw.att)).toBe(1);
 });
 
 test('a letter with a tail (p, g, y) stays on its own line; a scribble is ignored with the word under it',async({page})=>{
@@ -247,7 +247,7 @@ test('reports from handwriting include pictures of the lines; samples go signed 
   expect(posts.filter(p=>p.kind==='hw_sample')[1]._auth).toBe('Bearer token');
   expect(posts.find(p=>p.kind==='hw_sample').app_version).toMatch(/^(beta|main) · reader r\d+$/);
   // switched off in Settings: none
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','off');retry()});
+  await page.evaluate(()=>{localStorage.setItem('essayRecall2m.hwSamples','off');retry()});
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForTimeout(800);
   expect(posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
@@ -290,7 +290,7 @@ test('the download bar shows only the first time; later loads are silent',async(
   await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
     const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
   await openApp(page);
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwModelCached.r8','1');HW.setOn(true)});
+  await page.evaluate(()=>{localStorage.setItem('essayRecall2m.hwModelCached.r8','1');HW.setOn(true)});
   await page.waitForTimeout(400);
   await expect(page.locator('#hwLoad')).toBeHidden();
 });
@@ -315,7 +315,7 @@ test('a cloud sync or another tab never wipes what is written on the sheet',asyn
   await page.evaluate(()=>{const st=__syncApp.getState(ACTIVE);__syncApp.setState(ACTIVE,{...st,rev:(st.rev|0)+1})});
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(2);
   // another tab moved on: the answer being written stays
-  await page.evaluate(()=>{const k='essayRecall2.state.'+ACTIVE,v=JSON.parse(localStorage.getItem(k)||'{}');
+  await page.evaluate(()=>{const k='essayRecall2m.state.'+ACTIVE,v=JSON.parse(localStorage.getItem(k)||'{}');
     dispatchEvent(new StorageEvent('storage',{key:k,newValue:JSON.stringify({...S,...v,ti:S.ti+1,posAt:Date.now()+5000})}))});
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(2);
   // with an empty sheet a merge may still refresh the step

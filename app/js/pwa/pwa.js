@@ -50,7 +50,7 @@ function showUpdate(w){
   bar.hidden=false;
   if(self.announce)announce('An update to RecallHSC is available. Use the Update button when you’re ready.');
 }
-const STASH='essayRecall2.updateStash';
+const STASH='essayRecall2m.updateStash';
 function applyUpdate(){
   if(!waiting)return;
   try{
@@ -91,8 +91,8 @@ function showVersion(){
 async function register(){
   if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
   // development: ?nosw turns the service worker off for this tab session (and removes it) so edits show immediately
-  if(/[?&]nosw/.test(location.search))sessionStorage.setItem('essayRecall2.nosw','1');
-  if(sessionStorage.getItem('essayRecall2.nosw')){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-'))await caches.delete(k);return}
+  if(/[?&]nosw/.test(location.search))sessionStorage.setItem('essayRecall2m.nosw','1');
+  if(sessionStorage.getItem('essayRecall2m.nosw')){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-'))await caches.delete(k);return}
   try{
     reg=await navigator.serviceWorker.register('sw.js',{scope:'./'});
     // Opening the site: a newer version found now (or within the first few seconds, before any typing) is switched to

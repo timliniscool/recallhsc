@@ -27,7 +27,7 @@ test('a long recall stays quick to type into',async({page})=>{
 test('Lighter visuals in Settings: no glass blur, still background; Auto clears it',async({page})=>{
   await openApp(page);
   await page.evaluate(()=>document.querySelector('#sLite [data-v="on"]').click());
-  const st=await page.evaluate(()=>({lite:document.body.classList.contains('lite'),motion:motionOn(),saved:JSON.parse(localStorage.getItem('essayRecall2.settings')).lite,
+  const st=await page.evaluate(()=>({lite:document.body.classList.contains('lite'),motion:motionOn(),saved:JSON.parse(localStorage.getItem('essayRecall2m.settings')).lite,
     blurred:[...document.querySelectorAll('*')].filter(e=>{const c=getComputedStyle(e);return (c.backdropFilter&&c.backdropFilter!=='none')||(c.webkitBackdropFilter&&c.webkitBackdropFilter!=='none')}).length}));
   expect(st).toEqual({lite:true,motion:false,saved:true,blurred:0});
   await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
@@ -43,7 +43,7 @@ test('Auto: slow keystrokes switch lighter visuals on for this device',async({pa
   await page.locator('#ta').focus();
   for(const ch of 'abcdefgh')await page.keyboard.type(ch,{delay:30});
   await expect.poll(()=>page.evaluate(()=>document.body.classList.contains('lite'))).toBe(true);
-  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.autoLite'))).toBe('1');
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2m.autoLite'))).toBe('1');
   await expect(page.locator('#toast')).toContainText('lighter visuals');
 });
 

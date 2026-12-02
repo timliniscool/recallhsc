@@ -93,8 +93,8 @@ const TIPS=['did you know you can sync? sign in (Settings › Sync) and your ess
 'did you know you can keep several essays? switch between them with the essay button at the top',
 'did you know “Lighter visuals” (Settings › Display) makes typing smoother on older devices',
 'did you know Z (or ←) steps back one task if you skipped ahead too fast'];
-let tipAt=0;try{tipAt=+localStorage.getItem('essayRecall2.donTip')||0}catch(_){}
-function nextTip(){const t=TIPS[tipAt%TIPS.length];tipAt++;try{localStorage.setItem('essayRecall2.donTip',String(tipAt%TIPS.length))}catch(_){}return t}
+let tipAt=0;try{tipAt=+localStorage.getItem('essayRecall2m.donTip')||0}catch(_){}
+function nextTip(){const t=TIPS[tipAt%TIPS.length];tipAt++;try{localStorage.setItem('essayRecall2m.donTip',String(tipAt%TIPS.length))}catch(_){}return t}
 let sessionStart=performance.now(),longSaid=0;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 /* Pacing: one line every 20–30s at most. Lines are weighted towards pauses: mid-typing (a key in the last

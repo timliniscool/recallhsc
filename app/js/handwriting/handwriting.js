@@ -16,20 +16,20 @@ const flag=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 // iPadOS browsers (Safari, Chrome, Edge…) usually present as a Mac; a Mac with touch is an iPad (real Macs report none).
 // Some hide even that, so the first Apple Pencil touch on an Apple device also marks it as an iPad (remembered).
 const IPAD=/iPad/.test(UA)||navigator.platform==='iPad'||
-  (/Macintosh|Mac OS X/.test(UA)&&(navigator.maxTouchPoints>0||'ontouchend' in document))||flag('essayRecall2.ipad')==='1';
+  (/Macintosh|Mac OS X/.test(UA)&&(navigator.maxTouchPoints>0||'ontouchend' in document))||flag('essayRecall2m.ipad')==='1';
 function status(text,enabled){const row=$('hwRow'),s=$('sHw');if(!row)return;row.hidden=false;const sm=row.querySelector('small');if(sm)sm.textContent=text;if(s)s.disabled=!enabled}
 if(!IPAD&&!self.__HW_TEST){
   // Settings says why it isn't offered, so a device that should qualify can be checked
   status(`(iPad with Apple Pencil only. This device reports: ${navigator.platform||'unknown platform'}, ${navigator.maxTouchPoints|0} touch points)`,false);
   if(/Mac|iPad|iPhone/.test(UA))document.addEventListener('pointerdown',function pen(e){
     if(e.pointerType!=='pen')return;document.removeEventListener('pointerdown',pen,true);
-    try{localStorage.setItem('essayRecall2.ipad','1')}catch(_){}location.reload();
+    try{localStorage.setItem('essayRecall2m.ipad','1')}catch(_){}location.reload();
   },true);
   return;
 }
 status('(practise writing answers by hand, like the exam)',true);
 const SRC=(document.currentScript&&document.currentScript.src)||location.href; // to find hw.worker.js next to this file
-const KEY='essayRecall2.hw',SEEN='essayRecall2.penSeen',PAPER='essayRecall2.hwPaper',OFFER='essayRecall2.hwOffer';
+const KEY='essayRecall2m.hw',SEEN='essayRecall2m.penSeen',PAPER='essayRecall2m.hwPaper',OFFER='essayRecall2m.hwOffer';
 const get=k=>{try{return localStorage.getItem(k)}catch(_){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}};
 let on=get(KEY)==='1',penSeen=get(SEEN)==='1',paper=get(PAPER)==='blank'?'blank':'lined';
 let erasing=false,strokes=[],cur=null,busy=false,tStart=0,prevFocus=null,sid=0,preT=0;const sent=new Set(); // line keys already encoded in the background
@@ -246,7 +246,7 @@ function markLine(i,state,text){
 
 /* ---------- the on-device reader (Web Worker) ---------- */
 const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
-const CACHED='essayRecall2.hwModelCached.'+MODEL_VERSION;
+const CACHED='essayRecall2m.hwModelCached.'+MODEL_VERSION;
 let slowT=0;
 let W=null,ready=false,seq=0;const waiting=new Map();
 function reader(){
@@ -350,7 +350,7 @@ async function read(){
    Sends the line pictures, what was read and marked, and the expected words, write-only to the feedback table. */
 let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
-const SAMPLES='essayRecall2.hwSamples';
+const SAMPLES='essayRecall2m.hwSamples';
 const samplesOn=()=>get(SAMPLES)!=='off';
 async function sendSample(s){
   try{
@@ -358,8 +358,8 @@ async function sendSample(s){
     const c=self.RECALL_CLOUD;if(!c||!c.url||!c.anonKey||!c.feedback)return;
     // signed in: the sample is linked to the account (so it's deleted with it); signed out: sent anonymously
     const t=(self.RecallCloudAuth?await self.RecallCloudAuth():null)||c.anonKey;
-    const day=new Date().toISOString().slice(0,10),n=JSON.parse(get('essayRecall2.hwSampleDay')||'{}');
-    if(n.d===day&&n.c>=120)return;put('essayRecall2.hwSampleDay',JSON.stringify({d:day,c:(n.d===day?n.c:0)+1}));
+    const day=new Date().toISOString().slice(0,10),n=JSON.parse(get('essayRecall2m.hwSampleDay')||'{}');
+    if(n.d===day&&n.c>=120)return;put('essayRecall2m.hwSampleDay',JSON.stringify({d:day,c:(n.d===day?n.c:0)+1}));
     await fetch(c.url.replace(/\/$/,'')+'/rest/v1/feedback',{method:'POST',headers:{'apikey':c.anonKey,'Authorization':'Bearer '+t,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify({kind:'hw_sample',mode:typeof attemptMode!=='undefined'?String(attemptMode).slice(0,20):null,task_type:task?String(task.type).slice(0,20):null,
         expected:String(task?task.text:'').slice(0,20000),answer:String(s.final||'').slice(0,20000),read_text:String(s.read||'').slice(0,20000),ok:!!s.ok,

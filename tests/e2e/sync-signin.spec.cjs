@@ -3,6 +3,8 @@
    browser). Supabase's auth endpoints are stubbed here: nothing is sent and no account is touched. */
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
+// the music beta keeps cloud sync off (js/sync/config.js, docs/MUSIC_MODE.md): sign-in is tested on the main and beta sites
+test.skip(true,'cloud sync is off on the music beta');
 
 const USER={id:'00000000-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'student@example.com',
   app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-11-29T00:00:00Z'};

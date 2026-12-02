@@ -7,7 +7,7 @@ const UA=navigator.userAgent||'';
 // iPadOS browsers (Safari, Chrome, Edge…) usually present as a Mac; a Mac with touch is an iPad (real Macs report none)
 const IPAD=/iPad/.test(UA)||navigator.platform==='iPad'||(/Macintosh|Mac OS X/.test(UA)&&(navigator.maxTouchPoints>0||'ontouchend' in document));
 if(!IPAD)return;
-const KEY='essayRecall2.betaInvite';
+const KEY='essayRecall2m.betaInvite';
 try{if(localStorage.getItem(KEY)==='no')return}catch(_){}
 const el=document.createElement('div');
 el.className='betainvite';el.id='betaInvite';el.setAttribute('role','dialog');el.setAttribute('aria-label','Try handwriting with Apple Pencil');

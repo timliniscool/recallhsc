@@ -1,6 +1,6 @@
 /* Shared browser-test helpers. */
 'use strict';
-const NS='essayRecall2.';
+const NS='essayRecall2m.';
 // open the app as a returning visitor (no first-visit popups), optionally with seeded storage
 async function openApp(page,{seed,raw}={}){
   const errors=[];

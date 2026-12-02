@@ -52,7 +52,7 @@ test('an unlock lasts 24 hours, then the password is needed again',async({page})
   await page.locator('#tkPw').fill('test-pass-123');await page.locator('#tkGo').click();
   await expect(page.locator('#gmain')).toContainText('TIPS-SENTINEL');
   // pretend the unlock happened 25 hours ago
-  await page.evaluate(()=>{const k='essayRecall2.toolkitKey',p=localStorage.getItem(k).split('.');p[2]=String(Date.now()-25*3600*1000);localStorage.setItem(k,p.join('.'))});
+  await page.evaluate(()=>{const k='essayRecall2m.toolkitKey',p=localStorage.getItem(k).split('.');p[2]=String(Date.now()-25*3600*1000);localStorage.setItem(k,p.join('.'))});
   await page.reload();await page.locator('#gnav [data-g="tips"]').click();
   await expect(page.locator('#tkForm')).toBeVisible();
 });

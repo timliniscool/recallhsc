@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 const CODE='timliniscool';           // GoatCounter site code: https://timliniscool.goatcounter.com
-const OPT='essayRecall2.noStats';    // '1' = the student turned usage stats off
+const OPT='essayRecall2m.noStats';    // '1' = the student turned usage stats off
 const off=()=>{try{return localStorage.getItem(OPT)==='1'}catch(_){return false}};
 const blocked=()=>!CODE||/^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(location.hostname)||
   navigator.webdriver||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||off();

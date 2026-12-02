@@ -48,5 +48,5 @@ test('Don gives tips with his monocle, a different one each time',async({page})=
   const a=await page.evaluate(()=>Pet._tip()),b=await page.evaluate(()=>Pet._tip());
   expect(a).toMatch(/did you know/);expect(b).toMatch(/did you know/);expect(a).not.toBe(b);
   // next session carries on with the next tip, rather than starting over
-  const at=await page.evaluate(()=>localStorage.getItem('essayRecall2.donTip'));expect(at).toBe('2');
+  const at=await page.evaluate(()=>localStorage.getItem('essayRecall2m.donTip'));expect(at).toBe('2');
 });
