@@ -36,7 +36,7 @@ th{color:var(--ink);font-weight:600}
 <div class="top"><a class="brand" href="./">Recall<b>HSC</b></a><a class="back" href="./">← Back to RecallHSC</a></div>
 <article class="card">
 <h1>Privacy policy</h1>
-<p class="date">Last updated 28 November 2026</p>
+<p class="date">Last updated 3 December 2026</p>
 
 <div class="summary"><ul>
 <li><b>Your essays stay on your device</b> unless you sign in and turn on cloud sync.</li>
@@ -68,6 +68,10 @@ th{color:var(--ink);font-weight:600}
 <tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (e.g. iPad)</td><td>Your name or email (if you're signed in, samples are linked to your account only so they can be deleted with it; if you're not, they're anonymous)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
 </table>
 <p>Samples are private: only the RecallHSC developer can see them, and they're used only to test and improve handwriting reading. If you're signed in, they're deleted when you delete your account, or open an issue on GitHub to have them removed without deleting it. Samples sent while signed out aren't linked to anyone, so they can't be found or removed individually: switch sharing off first if you'd rather not send any.</p>
+
+<h2>Reading handwritten music (music beta)</h2>
+<p>When you check a figure you wrote by hand, a small music-symbol reader runs on your device to help read your notes. Its model (about 1 MB) is downloaded from this site the first time you press Check and kept for offline use. Your writing isn't sent anywhere.</p>
+<p><b>Credits.</b> The music-symbol model was trained with these datasets and fonts: HOMUS (Calvo-Zaragoza &amp; Oncina 2014); MUSCIMA++ (Hajič &amp; Pecina 2017) / CVC-MUSCIMA (Fornés et al. 2012); Fornés et al. 2008 music symbols (“We acknowledge the Document Analysis Group of the Computer Vision Center”); Rebelo et al. 2010; Calvo-Zaragoza, Rizo &amp; Iñesta 2016 (bimodal); Bravura/Petaluma (Steinberg, OFL), Leland (MuseScore, OFL). Because some of this data is licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>, the model's weights are shared under the same licence, for non-commercial use only. It runs with ONNX Runtime Web (MIT licence).</p>
 
 <h2>Reporting a marking mistake</h2>
 <p>If you think a check was marked wrongly, <b>⚑ Report marking</b> under the result lets you tell us. A report contains the expected words, your answer, the marking mode, the kind of step, your optional note, and for handwriting, pictures of the written lines. It doesn't include your name or email. If you're signed in, the report is linked to your account so it's deleted with it. Reports are private, seen only by the RecallHSC developer, and used only to improve the marking.</p>

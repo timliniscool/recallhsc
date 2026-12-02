@@ -114,7 +114,65 @@ is judged until Check.
 A trained symbol classifier can replace steps 1–2 without touching the rest:
 `RecallMusic.setClassifier({groupStrokes(strokes, ctx), classify(group, ctx)})`, where `classify` returns
 `{label, prob, heads:[{x,y}]}` using the labels above (`head-filled`, `head-hollow`, `vline`, `hline`, `dot`, `zigzag`,
-`block`, `curve`, `longcurve`). Returning `null` falls back to the heuristics for that group.
+`block`, `curve`, `longcurve`). Returning `null` falls back to the heuristics for that group. A classifier may also
+return `acc`, `rest` or `mark` with `model:{acc, rest, stemFlags}` (an accidental it read, a rest and its length, a
+symbol that is neither a note nor a rest, a stem with its flags drawn in); groups without `model` are read exactly as
+before.
+
+### Symbol classifier (`js/music/symnet.js`)
+
+A small trained CNN helps the guided reader; it never replaces it. It classifies a group of strokes into one of 54
+symbol classes (noteheads, whole/half/quarter/eighth/sixteenth notes, stems, flags, beams, dots, sharp/flat/natural/
+double sharp, rests, ties, barlines, clefs, time signatures and digits, ledger lines, accent, fermata, dynamics,
+hairpins, text, other) and marks notehead centres on a heat map. It was trained on handwritten-symbol datasets and
+synthetic pencil strokes (see Credits); on held-out writers it gets the top-1 class right 88% of the time and has the
+right class in its top 3 98% of the time, but it confidently mislabels fragments, so its answers are always checked
+against geometry and the expected figure.
+
+* **Files**: `js/music/model/music-symbols.onnx` (fp32, ~1 MB) and `labels.json` (classes, temperature 0.75,
+  notehead threshold, input and rendering spec). Not in `models/`: the Pages workflow removes this site's `models/`.
+* **Runtime**: ONNX Runtime Web (`js/vendor/ort/ort.webgpu.min.mjs`, the same version transformers.js bundles) with
+  the wasm files already in `js/vendor/transformers/`, so the handwriting reader and the symbol reader share one
+  runtime download. One thread, on the page.
+* **When**: nothing loads with the page. The first handwritten **Check** starts loading the model and waits for it
+  (up to 8 s); later checks reuse it. If it can't load (offline before the first download, no wasm, an error), or
+  fails while reading, the rule-based reader is used and the result is exactly what it was without the model.
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s1`, not
+  `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
+  `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
+
+How it is combined with the rules (all after Check, never per stroke):
+
+1. **Group** the strokes spatially with the model's own grouping (a stem touching its head becomes one note; beams
+   never join stems), then **classify each stave in one batch** and re-rank stem/barline and beam/ledger line with the
+   stave's geometry. Groups in the clef/key/time area are not classified (the reader ignores them anyway).
+2. **Choose a label** for each group against the expected figure: top-1 probability below 0.3 → the rules decide;
+   top-1 0.8 or more (about 95% right on held-out writers) → that label, even if unexpected (a real mistake stays a
+   mistake); otherwise the most likely class in the top 3 (probability 0.1 or more) that the expected stave can
+   contain (from its durations, rests, printed accidentals, dots and dynamics); none → the rules decide. Clefs, time
+   signatures and digits are never "expected" out in the bars, so a quaver rest that looks like a 7 is not read as one.
+3. **Translate** into the reader's vocabulary. Notes are split back into parts by geometry (recog's own stroke
+   segmentation): the head ink (filled or hollow from the class) with the heat-map centre as its height (at most as
+   many heads as the biggest expected chord), the stem as a `vline` (which still has to meet its head to count), and
+   flag ink as a `curve` the rules attach and count; a flag drawn in one go with the stem is counted from the class.
+   Ink that is none of these (a neighbour swept into the group), a group with two stems (two notes joined by a short
+   beam), or a note whose stem the geometry can't find goes back to the rules. Accidentals, rests, dots and flags
+   become one group each (a long upright swept in with them, such as a barline crossed by a sharp, goes back to the
+   rules); clefs, time signatures, digits, dynamics, accents and fermatas become `mark` (never a note or a rest; under
+   a stave still a dynamic). Beams, ledger lines, barlines, ties, hairpins, text and `other` are left to the rules,
+   which decide them by position.
+4. The reader then **assembles, pitches and settles** exactly as before (steps 3–5 above). Groups go to it in stroke
+   order, as the rules' own grouping does.
+
+Speed: one stave of 11 symbols takes about 30 ms in desktop Edge (3 symbols: about 8 ms) once loaded; loading the
+model and runtime the first time took about 0.5 s from a local server. Older iPads are several times slower per core;
+not yet measured on one.
+
+Tests: `tests/unit/music-symnet.test.cjs` runs the real model in Node (ONNX Runtime Web's wasm backend, from
+`node_modules`; skipped if it isn't installed): the class mapping, the fallbacks (no model, a failing model: identical
+to the rules), a bar written heads-first with stems drawn separately, a sharp and a beamed quaver pair, wrong notes
+staying wrong, hint levels b and c, and the test figures reading at least as well as without the model. The browser
+tests check that it loads only on the first Check and that a blocked model gives exactly the rule-based reading.
 
 ### Limits (be honest with students)
 
@@ -127,6 +185,11 @@ A trained symbol classifier can replace steps 1–2 without touching the rest:
 * Only one voice per stave. Chords must share a stem (or be stacked at the same place).
 * Accuracy has been tested on synthetic ink (tests/unit/music-recog.test.cjs) and by hand on screen, not on a large
   set of real students' writing.
+* The symbol classifier was trained without any iPad or student writing (tablet-stylus strokes, scanned manuscripts
+  turned into strokes, synthetic strokes), so expect a gap on real Apple Pencil writing. It is weakest on messy
+  writing, loose filled heads read as hollow, multiple flags (often read as one), crotchet rests vs 3 and quaver rests
+  vs 7, and rarely seen dynamics; the guided choice and the geometry checks above are there because of this.
+  Collecting (anonymised) strokes with the expected answers from the trial would allow a fine-tune.
 
 ## Isolation from the other sites
 
@@ -143,3 +206,17 @@ A trained symbol classifier can replace steps 1–2 without touching the rest:
   `tools/serve.cjs` serves `/models/` from `RECALL_MODELS` (or a sibling beta checkout); the browser tests use a
   stand-in reader.
 * Installable as its own home-screen app: manifest name "RecallHSC Music (beta)", relative `id`/`scope`/`start_url`.
+
+## Credits and licences (symbol classifier)
+
+The symbol classifier's training data came from these datasets and fonts; please keep this attribution with the model:
+HOMUS (Calvo-Zaragoza & Oncina 2014); MUSCIMA++ (Hajič & Pecina 2017) / CVC-MUSCIMA (Fornés et al. 2012); Fornés et
+al. 2008 music symbols ("We acknowledge the Document Analysis Group of the Computer Vision Center"); Rebelo et al.
+2010; Calvo-Zaragoza, Rizo & Iñesta 2016 (bimodal); Bravura/Petaluma (Steinberg, OFL), Leland (MuseScore, OFL).
+
+**Licence of the weights.** MUSCIMA++ and CVC-MUSCIMA are CC BY-NC-SA 4.0 (non-commercial, share-alike); HOMUS, the
+Fornés symbols and the Calvo-Zaragoza bimodal set are made available for research, with a request to cite them. The
+trained weights (`js/music/model/music-symbols.onnx`) are derived from this data, so they are shared under CC BY-NC-SA
+4.0, for non-commercial use only, with the attribution above. RecallHSC is free and non-commercial; any commercial or
+wider use needs a model retrained without those datasets (or the authors' permission). The fonts are SIL OFL 1.1 and
+Rebelo dataset 1 is CC BY-SA 4.0. ONNX Runtime Web is MIT (`js/vendor/ort/LICENSE-onnxruntime`).
