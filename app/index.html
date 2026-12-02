@@ -9,9 +9,8 @@
 <meta property="og:title" content="RecallHSC">
 <meta property="og:description" content="Memorise HSC English essays by typing them, chunk by chunk. NESA rubrics, trial-question stats and exam tips included.">
 <meta property="og:type" content="website">
-<title>RecallHSC · Memorise HSC English essays</title>
-<link rel="canonical" href="https://timliniscool.github.io/recallhsc/">
-<meta name="robots" content="index,follow">
+<title>RecallHSC Music (beta) · Memorise music essays and their figures</title>
+<meta name="robots" content="noindex">
 <meta name="google-site-verification" content="A9e9j8mlibif_cH4qNYoMWyMVRV0dvFziZwS0zQpunI">
 <meta property="og:url" content="https://timliniscool.github.io/recallhsc/">
 <meta property="og:site_name" content="RecallHSC">
@@ -24,7 +23,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="RecallHSC">
+<meta name="apple-mobile-web-app-title" content="RecallHSC Music">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@500&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -327,6 +326,7 @@ label.set{cursor:pointer}
 .sw:focus-visible{outline:2px solid var(--sky2);outline-offset:2px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--track);border-radius:10px;padding:3px;gap:3px}
 .seg button{border:0;background:none;border-radius:8px;padding:6px 8px;font-size:12px;color:var(--muted);transition:all .15s}
+.seg.sfig3{grid-template-columns:1fr 1fr 1fr}
 .seg button.on{background:var(--surface);color:var(--skyink);font-weight:600;box-shadow:0 1px 4px rgba(14,116,190,.15)}
 
 /* ---------- modals ---------- */
@@ -1295,6 +1295,97 @@ body.gamify .mrow.on{border-color:#a3e635;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
 body.gamify .mk2{font-family:var(--px);font-size:7px;letter-spacing:0}
 body.gamify .mgcount{font-family:var(--px);font-size:8px;background:#a3e635;color:#0b1324}
 body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
+/* ---------- music: figures (js/music/) ---------- */
+.betatag.music{background:linear-gradient(135deg,#7c3aed,#0ea5e9);color:#fff;border:0}
+.drop .figed{display:block;width:100%;min-height:210px;max-height:46vh;overflow:auto;padding:14px 16px;font-family:var(--serif);font-size:15.5px;line-height:1.75;color:var(--ink);outline:none;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text}
+.drop .figed:empty::before{content:""}
+.drop:focus-within{border-color:var(--sky2)}
+.figchip,.figref{display:inline-flex;align-items:center;gap:4px;vertical-align:baseline;padding:0 8px;margin:0 1px;border-radius:999px;background:linear-gradient(135deg,#ede9fe,#e0f2fe);border:1px solid #c4b5fd;color:#5b21b6;font-family:var(--sans);font-size:.8em;font-weight:600;line-height:1.7;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
+.figchip i{font-style:normal;font-weight:500;color:#b45309}
+.figref{cursor:default}
+.figbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
+.figbar .btn{min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.figtip{font-size:12px;color:var(--muted);flex:1 1 220px}
+/* figure editor window */
+.figmodal{z-index:60}
+.sheet.figsheet{max-width:min(1200px,98vw);width:98vw;max-height:96vh;display:flex;flex-direction:column;padding:14px 16px}
+.figsheet .sheet-head{flex-wrap:wrap;gap:8px}
+.figsheet .sheet-head h2{margin:0}
+.figlabel{max-width:170px;margin:0}
+.figimp{position:relative;min-height:40px;display:inline-flex;align-items:center}
+.figbody{overflow:auto;flex:1 1 auto;min-height:0}
+.figsheet .btn{min-height:40px}
+/* notation editor */
+.med{display:flex;flex-direction:column;gap:8px}
+.med-setup{border:1px solid var(--line2);border-radius:12px;background:var(--surface2);padding:6px 10px}
+.med-setup summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+.mset-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0;font-size:13px;color:var(--ink2)}
+.mset-row label{display:flex;align-items:center;gap:6px}
+.med select,.med input{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line2);border-radius:9px;background:var(--surface);color:var(--ink);padding:4px 8px}
+.mset-staves{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.mset-st{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mset-st input{flex:1 1 160px;min-width:120px}
+.msn{width:20px;text-align:center;font-size:12px;color:var(--muted)}
+.med-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;position:sticky;top:0;z-index:2;background:var(--surface);padding:4px 0}
+.med-grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mb{min-width:44px;height:44px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-size:20px;line-height:1;touch-action:manipulation}
+.mb.t{font-size:19px}.mb.sm{font-size:16px}
+.mb.on{background:var(--skysoft);border-color:var(--sky);color:var(--skyink);box-shadow:inset 0 0 0 1px var(--sky)}
+.mb:disabled{opacity:.4}
+.mdot{font-size:26px;line-height:0}
+.msel{max-width:120px}
+.med-score{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:4px;overflow-x:auto;outline:none;touch-action:pan-y;min-height:120px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.med-score.pen{touch-action:none}
+.med-score:focus-visible{box-shadow:0 0 0 3px var(--tint2)}
+.med-score svg{display:block}
+.med-score.nope{animation:mnope .3s}
+@keyframes mnope{30%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+.med-status{min-height:18px;font-size:12.5px;color:var(--muted)}
+.mscore text{-webkit-user-select:none;user-select:none}
+/* figure recall in the card */
+body.figtask #typebox,body.figtask #choices,body.figtask .meter,body.figtask #hwPad,body.figtask .hwbar,body.figtask #hwToggle,body.figtask #btnHint,body.figtask .peekb,body.figtask #hud,body.figtask .fblink{display:none!important}
+body.figtask .prompt{min-height:0}
+.frec{display:flex;flex-direction:column;gap:8px;font-family:var(--sans)}
+.frec-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.frec-n{font-size:20px;color:#5b21b6;font-family:var(--serif)}
+.frec-cue{font-family:var(--serif);font-size:15px;color:var(--muted);font-style:italic;flex:1 1 200px}
+.frec-mode,.frec-hint{min-width:220px}
+.frec-hint{grid-template-columns:repeat(3,1fr)}
+.frec .seg button{min-height:40px;font-size:13px}
+.frec-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-l{font-size:12.5px;color:var(--muted)}
+.frec-area{position:relative}
+.frec-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-foot .btn{min-height:44px}
+.frec-note{font-size:12.5px;color:var(--muted)}
+.frec-empty{font-size:14px;color:var(--ink2)}
+.frec-res{display:flex;flex-direction:column;gap:10px}
+.frec-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.frec-sum b{font-size:22px}.frec-sum b.ok{color:#059669}.frec-sum b.bad{color:#dc2626}
+.fk{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.fk.pitch{background:#fef3c7;color:#92400e}.fk.rhythm{background:#ede9fe;color:#5b21b6}.fk.missing{background:#fee2e2;color:#991b1b}.fk.extra{background:#e2e8f0;color:#334155}.fk.soft{background:#f1f5f9;color:#475569;font-weight:500}
+.frec-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.frec-cmp.stack{grid-template-columns:1fr}
+.frec-cmp.stack svg{max-width:100%!important;height:auto}
+.frec-cmp figure{margin:0;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-width:0;overflow:auto}
+.frec-cmp figcaption{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px 4px}
+.frec-ink{display:block;width:100%;height:auto}
+.frec-readnote{font-size:12px;color:var(--muted);margin:0}
+@media(max-width:900px){.frec-cmp{grid-template-columns:1fr}}
+/* writing pad */
+.mpad{position:relative;margin:0 auto;max-width:100%;border:1px solid var(--line2);border-radius:14px;background:#fffef9;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mpad.pen{touch-action:none}
+.mpad svg{display:block;pointer-events:none}
+.mpad canvas{position:absolute;inset:0;width:100%;height:100%}
+body.gamify .med-score,body.gamify .frec-cmp figure,body.gamify .mpad{background:#f8fafc}
+.mxmodal{z-index:70}
+.sheet.mxsheet{max-width:min(900px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.mxparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}
+.mxp{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.mxp input{width:22px;height:22px}
+.mxerr{color:#b91c1c;font-size:13px;min-height:16px;margin:4px 0}
+.mxprev{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-height:60px}
+.mxsheet input[type=number]{width:80px;min-height:40px;font:inherit;font-size:15px;border:1px solid var(--line2);border-radius:9px;padding:4px 8px}
 </style>
 </head>
 <body>
@@ -1302,7 +1393,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div id="sr" class="sr-only" aria-live="polite" aria-atomic="true"></div><div id="srAlert" class="sr-only" role="alert"></div>
 
 <header class="top">
-<div class="brand"><span class="logo"></span>Recall<b class="hsc">HSC</b><span class="betatag" title="Beta: new features being tested">BETA</span></div>
+<div class="brand"><span class="logo"></span>Recall<b class="hsc">HSC</b><span class="betatag music" title="Music beta: essays with notated figures">Music beta</span></div>
 <div class="tabs"><button class="tab on" data-view="mem">Memorise</button><button class="tab" data-view="guide">Rubric guide</button></div>
 <button class="btn ibtn" id="btnHelp" aria-label="How it works" title="How it works"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.6-3 4.6"/><path d="M12 18.2h.01"/></svg></button>
 <div class="mem-only"><div class="topbar"><div class="tb-fill" id="tbFill"></div></div><div class="toppct" id="topPct">0% memorised</div></div>
@@ -1322,6 +1413,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <button class="mitem mem-item" data-more="upload">Upload essay</button>
 <button class="mitem mem-item" data-more="choice" id="mChoice">Tap-to-pick words</button>
 <button class="mitem mem-item" data-more="game" id="mGameItem">Game mode</button>
+<button class="mitem mem-item" data-more="figdrill" id="mFigDrill">Figures only (drill)</button>
 <hr class="mem-item">
 <button class="mitem" data-more="settings">Settings</button>
 <button class="mitem" data-more="install" id="mInstall" hidden>Install app</button>
@@ -1443,6 +1535,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div class="set"><span class="sl"><span class="st">Answer by</span><small>Typing, or tapping each next word. Tap words is the default on phones</small></span><div class="seg sopt2" id="sChoice" role="radiogroup" aria-label="Answer by"><button type="button" data-v="off" role="radio">Type</button><button type="button" data-v="on" role="radio">Tap words</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
+<div class="set"><span class="sl"><span class="st">Figures: what’s given</span><small>When you write a figure from memory. Each figure can change it too</small></span><div class="seg sfig3" id="sFigHint" role="radiogroup" aria-label="Figures: what is given"><button type="button" data-v="a" role="radio">Staves + clefs</button><button type="button" data-v="b" role="radio">Lines only</button><button type="button" data-v="c" role="radio">Blank</button></div></div>
 <div class="set"><span class="sl"><span class="st">Hint shows</span><small>The next word, or just its first letter</small></span><div class="seg sopt2" id="sHintFirst" role="radiogroup" aria-label="Hint shows"><button type="button" data-v="off" role="radio">Whole word</button><button type="button" data-v="on" role="radio">First letter</button></div></div>
 </section>
 <section class="scard dz" aria-labelledby="sgProg"><h3 id="sgProg">Progress</h3>
@@ -1478,7 +1571,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 <div class="spanel" role="tabpanel" id="sp-sync" aria-labelledby="tab-sync" hidden>
 <section class="scard" aria-labelledby="sgSync" id="syncGroup"><h3 id="sgSync">Cloud sync <small>(optional)</small></h3>
-<div id="syncBox"><p class="snote">Everything is saved in this browser. Cloud sync isn’t set up on this copy of RecallHSC, so nothing leaves your device.</p></div>
+<div id="syncBox"><p class="snote">Everything is saved in this browser. Cloud sync is off on the music beta, so it can never mix with (or overwrite) the essays you sync on the main RecallHSC site. Use <b>Back up</b> under Manage essays to move your music essays (figures included) to another device.</p></div>
 </section>
 </div>
 <div class="spanel" role="tabpanel" id="sp-app" aria-labelledby="tab-app" hidden>
@@ -1524,6 +1617,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <li>Every so often you’ll recall the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
 <li>Spelling and punctuation don’t count. Check the marking, then <kbd>Enter</kbd> to keep going.</li>
 <li>Hold <kbd class="k-ctl">Ctrl</kbd><kbd>P</kbd> to glance at the paragraph, <kbd class="k-ctl">Ctrl</kbd><kbd>O</kbd> for the whole essay. <kbd class="k-ctl">Ctrl</kbd><kbd>Z</kbd> on an empty box steps back.</li>
+<li><b>Music figures:</b> when editing an essay, put the cursor after the words that quote a passage and tap <b>Insert figure</b>. Enter the notes by tapping (or import MusicXML). When you reach a figure, write it on the staves with Apple Pencil (or tap it in), then <b>Check</b>. <b>Figures only</b> in the ⋯ menu drills just the figures.</li>
 <li><b>Handwriting (beta):</b> on an iPad with Apple Pencil, switch on <b>Handwriting with Apple Pencil</b> in Settings to write your answers by hand on lined paper, like the exam. Press <b>Check</b> when you’re done: it’s read and marked right on your iPad.</li>
 </ol>
 <p class="sub" style="margin:10px 0 16px">It all saves in this browser. Rubrics and exam tips are in the <b>Rubric guide</b> tab.</p>
@@ -1538,7 +1632,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <input id="upTitle" class="etitle" placeholder="e.g. Mod A · Hamlet + Dickinson" maxlength="60" autocomplete="off">
 <div class="uplab">Text</div>
 <div class="drop" id="upDrop">
-<textarea id="upText" placeholder="Paste your essay here…"></textarea>
+<div id="upText" class="figed" role="textbox" aria-multiline="true" aria-label="Essay text" data-placeholder="Paste your essay here…"></div>
 <div class="drophint" id="upHint"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>Paste text, or drop a .txt / .md file</b><span>or <label class="link">browse<input type="file" id="upFile" accept=".txt,.md,text/plain" hidden></label></span></div>
 </div>
 <div class="uplab">Type</div>
@@ -1562,7 +1656,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <label class="uplab" for="mgTitle">Title</label>
 <input id="mgTitle" class="etitle" maxlength="60" autocomplete="off">
 <div class="uplab">Text</div>
-<div class="drop has"><textarea id="mgText"></textarea></div>
+<div class="drop has"><div id="mgText" class="figed" role="textbox" aria-multiline="true" aria-label="Essay text"></div></div>
 <div class="uplab">Type</div>
 <div class="seg up-seg" id="mgKind"><button data-v="essay">Essay</button><button data-v="creative">Creative / discursive</button></div>
 <p class="uphelp" id="mgWarn"></p>
@@ -1584,7 +1678,12 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <script src="js/workers/worker-manager.js"></script>
 <script src="js/engine/recall.js"></script>
 <script src="js/toolkit.js"></script>
+<script src="js/music/figure.js"></script>
+<script src="js/music/render.js"></script>
+<script src="js/music/match.js"></script>
+<script src="js/music/editor.js"></script>
 <script src="js/app.js"></script>
+<script src="js/music/music-app.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/game.js"></script>
 <script src="js/boot.js"></script>

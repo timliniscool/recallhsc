@@ -93,7 +93,7 @@ test('marking modes: chosen in Settings, applied from the next attempt, progress
   const res=await answer(page,t=>t.replace(/([a-z]{4,})/i,m=>m.slice(0,-1)+'x'));
   expect(res).toBe('fail'); // one misspelt word in a short chunk fails under Exact
   expect(await page.evaluate(()=>[S.g,S.ti,S.learned.length])).toEqual(g0);
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')).mode)).toBe('exact');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.settings')).mode)).toBe('exact');
   const hist=await page.evaluate(()=>S.stats.hist.slice(-1)[0]);expect(hist[2]).toBe('exact');
 });
 
@@ -152,7 +152,7 @@ test('settings dialog: keyboard only, focus trapped, Escape closes and focus ret
   await openApp(page);
   await page.locator('#btnSettings').focus();await page.keyboard.press('Enter');
   await expect(page.locator('#setModal')).toBeVisible();
-  expect(await page.evaluate(()=>document.querySelector('#setModal .sheet').contains(document.activeElement))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>document.querySelector('#setModal .sheet').contains(document.activeElement))).toBe(true); // focus moves in on the next frame
   for(let i=0;i<60;i++)await page.keyboard.press('Tab');
   expect(await page.evaluate(()=>document.querySelector('#setModal .sheet').contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
@@ -277,7 +277,7 @@ test('beta: Focus is on by default, without changing the main site’s saved set
   await openApp(page);
   expect(await page.evaluate(()=>[SET.focus,document.body.classList.contains('focus')])).toEqual([true,true]);
   await page.evaluate(()=>save());
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')).focus)).toBe(false);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.settings')).focus)).toBe(false);
 });
 
 test('footer links to the privacy policy and the open-source code',async({page})=>{
@@ -327,7 +327,7 @@ test('hint: first letter only (Settings > Study > Hints) gives just the start of
   await expect(page.locator('#toast')).toContainText('Next word: Leadership');
   await page.evaluate(()=>openSettings('study'));
   await page.locator('#sHintFirst button[data-v="on"]').click();await page.keyboard.press('Escape');
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')).hintFirst)).toBe(true);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.settings')).hintFirst)).toBe(true);
   await page.locator('#ta').fill('Leadership');
   await page.evaluate(()=>hint());
   await expect(page.locator('#toast')).toHaveText('Next word starts with i…');
