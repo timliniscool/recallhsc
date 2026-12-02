@@ -9,6 +9,9 @@
      ../models/ (/recallhsc/beta/models/), cache-first from the same cache name as the beta (MODEL below), so the
      ~107 MB download is shared. That path is outside this worker's scope, but it still sees every request its pages
      and workers make.
+   - Music symbol model (js/music/model/, ~1 MB): this site's own, fetched only after the first handwritten Check, then
+     served cache-first from its own cache (MUSICSYM below), kept across app updates and replaced only when the model
+     changes. Its runtime (js/vendor/ort/ + the wasm in js/vendor/transformers/) is cached with the shell when first used.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
@@ -23,12 +26,16 @@ const FONTS='recallhsc-fonts-v1';
 // the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
 const MODEL='recallhsc-model-r8';
 const MODELS_PATH=new URL('../models/',self.registration.scope).pathname; // the parent site's models/
+// the music symbol classifier (js/music/model/). Not 'recallhsc-model-…': the main and beta workers delete every
+// model cache but their own by that prefix. Bump with MODEL_REV in js/music/symnet.js.
+const MUSICSYM='recallhsc-musicsym-s1';
+const MUSICSYM_PATH=new URL('js/music/model/',self.registration.scope).pathname;
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
   'js/workers/worker-manager.js','js/workers/compute.worker.js',
   'js/app.js','js/pet.js','js/game.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
-  'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/pad.js','js/music/music-app.js',
+  'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -50,7 +57,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-')&&k!==MODEL))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-')&&k!==MODEL)||(k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -69,6 +76,7 @@ self.addEventListener('fetch',e=>{
   if(url.href.startsWith(FONT_FILES)){e.respondWith(cacheFirst(req,FONTS));return}
   if(url.origin===scope.origin&&url.pathname.startsWith(MODELS_PATH)){e.respondWith(cacheFirst(req,MODEL));return} // shared handwriting model
   if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return; // outside our scope: browser handles it
+  if(url.pathname.startsWith(MUSICSYM_PATH)){e.respondWith(cacheFirst(req,MUSICSYM));return} // music symbol model
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;

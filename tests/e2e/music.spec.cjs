@@ -54,6 +54,39 @@ test('write the figure by hand: read, marked and shown over the writing',async({
   expect(await page.locator('.frec-cmp figure').nth(1).locator('circle[stroke]').count()).toBeGreaterThanOrEqual(3);
 });
 
+test('the symbol classifier loads on the first Check (not with the page) and helps read the writing',async({page})=>{
+  const errors=await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
+  await expect(page.locator('.mpad svg')).toBeVisible();
+  expect(await page.evaluate(()=>MusicSymNet.status())).toBe('idle');
+  const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
+  await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('.frec-sum')).toContainText('3 of 3 right');
+  const last=await page.evaluate(()=>[MusicSymNet.status(),MusicSymNet.last]);
+  expect(last[0]).toBe('ready');expect(last[1].model).toBe(true);expect(last[1].timing.length).toBe(1);
+  console.log(`symnet in the browser: model load ${last[1].loadMs} ms, per-stave batch ${last[1].timing.map(t=>t.ms+' ms ('+t.groups+' groups)').join(', ')}`);
+  // a second check reuses the loaded session: time a few more stave batches
+  const more=await page.evaluate(async s=>{const R=MusicApp._R(),out=[];for(let i=0;i<5;i++){const r=await MusicSymNet.readInk(s,R.pad.layout,R.fig,{hint:'a'});out.push(...r.model.timing.map(t=>t.ms))}return out},ink(M,fig,L,{seed:3}));
+  console.log('symnet per-stave batch, warm: '+more.join(', ')+' ms');
+  expect(errors).toEqual([]);
+});
+
+test.describe('without the symbol model',()=>{
+test.use({serviceWorkers:'block'}); // so the route below sees the model requests
+test('(blocked or offline) the writing is read exactly as by the rules alone',async({page})=>{
+  await page.route('**/js/music/model/**',r=>r.abort());
+  await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
+  await expect(page.locator('.mpad svg')).toBeVisible();
+  const L=await page.evaluate(()=>MusicApp._R().pad.layout);
+  const fig=M.normalise(FIGS.fa1),w=JSON.parse(JSON.stringify(fig));w.staves[0].bars[0][1].notes[0]=n('F',4);
+  const strokes=ink(M,w,L,{seed:4}),rules=M.match(fig,M.readInk(strokes,L,fig,{hint:'a'}).fig);
+  await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),strokes);
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('.frec-sum b')).toHaveText(rules.pct+'%');
+  expect(await page.evaluate(()=>[MusicSymNet.status(),MusicSymNet.last.model,JSON.stringify(MusicApp._R().read.fig)])).toEqual(['failed',false,JSON.stringify(M.readInk(strokes,L,fig,{hint:'a'}).fig)]);
+});
+});
+
 test('pencil strokes on the pad: a real pointer stroke is recorded; fingers are ignored once a pencil is used',async({page})=>{
   await openApp(page,{seed:seed(1),raw:{figMode:'"write"',penSeen:'1'}});
   const box=await page.locator('.mpad').boundingBox();

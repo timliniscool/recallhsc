@@ -61,6 +61,8 @@ function create(host,fig,o){
   return{
     hasInk:()=>strokes.length>0,
     read(){return M.readInk(strokes,L,fig,{hint})},
+    // the same, with the trained symbol classifier's help when it can be loaded (js/music/symnet.js)
+    readAsync(){return self.MusicSymNet?MusicSymNet.readInk(strokes,L,fig,{hint}):Promise.resolve(M.readInk(strokes,L,fig,{hint}))},
     // the student's writing as an SVG (their ink over the same staves), for the result
     snapshot(over){
       const r=M.padLayout(fig,{hint:hint==='c'?'b':hint,maxW:mw*10,sp:10});

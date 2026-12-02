@@ -20,7 +20,9 @@
        0.3 staff spaces of the expected line/space takes the expected pitch, and an accidental that is clearly there but
        hard to read takes the expected one
    A trained symbol classifier can replace steps 1–2: setClassifier({groupStrokes(strokes,ctx), classify(group,ctx)})
-   where classify returns {label, prob, heads:[{x,y}]} with the labels above. */
+   where classify returns {label, prob, heads:[{x,y}]} with the labels above (null: the heuristics decide). It may also
+   return the labels acc, rest and mark with model:{acc, rest, stemFlags} (see js/music/symnet.js); groups
+   without model are read exactly as before. */
 (function(M){
 'use strict';
 const {ticks,barTicks,posOf,fromDn,CLEFS,keyMap,durOfTicks,splitTicks}=M;
@@ -140,7 +142,7 @@ function read(strokes,L,exp,opts){
   if(hint==='c'){own=ownStaves(strokes,L,exp.staves.length);if(own)strokes=own.strokes;else notes.push('Couldn’t find your stave lines (draw five long lines for each stave), so the notes were read against where the staves would be.')}
   const ctx={L,exp,hint};
   const groups=(CLASSIFIER&&CLASSIFIER.groupStrokes?CLASSIFIER.groupStrokes(strokes,ctx):defaultGroup(strokes)).map(g=>g.bb?g:Object.assign(g,{bb:bbox(g.pts)}));
-  for(const g of groups){const c=(CLASSIFIER?CLASSIFIER.classify(g,ctx):null)||defaultClassify(g);Object.assign(g,{label:c.label,prob:c.prob,heads:c.heads||null,slope:c.slope});g.used=false}
+  for(const g of groups){const c=(CLASSIFIER?CLASSIFIER.classify(g,ctx):null)||defaultClassify(g);Object.assign(g,{label:c.label,prob:c.prob,heads:c.heads||null,slope:c.slope,model:c.model||null});g.used=false}
   // the stave each group belongs to, and drop anything in the clef/key/time area
   const prefixX=sy=>sy.prefix-.2;
   for(const g of groups){const f=staffOf(L,g.bb.cx,g.bb.cy);g.st=f;if(!f||g.bb.cx<prefixX(f.sy)||f.d>6)g.ignore=true}
@@ -163,6 +165,7 @@ function read(strokes,L,exp,opts){
       for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem)h.stem=v;}
   }
   const stems=vlines.filter(v=>v.stem);
+  for(const s of stems)if(s.model&&s.model.stemFlags)s.flags=s.model.stemFlags; // a stem the classifier read with its flag(s)
   // beams: lines (or flat scribbles) that reach the free ends of stems; flags: curves from a free end
   for(const g of live){
     if(g.used)continue;
@@ -185,11 +188,13 @@ function read(strokes,L,exp,opts){
     if(best){g.used=true;if(best.k==='dot')best.h.dots++;else best.h.art='staccato'}}
   // accidentals: what's left just left of a head
   for(const h of heads){
-    const zone=live.filter(g=>!g.used&&g.st&&g.st.si===h.st.si&&g.label!=='zigzag'&&g.label!=='block'&&g.bb.x1<=h.x-h.w/2+.35&&g.bb.x1>=h.x-h.w/2-1.7&&g.bb.cy>=h.y-2.2&&g.bb.cy<=h.y+2.2&&g.bb.h<=3.8);
+    const zone=live.filter(g=>!g.used&&g.st&&g.st.si===h.st.si&&g.label!=='zigzag'&&g.label!=='block'&&g.label!=='rest'&&g.label!=='mark'&&g.bb.x1<=h.x-h.w/2+.35&&g.bb.x1>=h.x-h.w/2-1.7&&g.bb.cy>=h.y-2.2&&g.bb.cy<=h.y+2.2&&g.bb.h<=3.8);
     if(!zone.length)continue;
     // only the nearest cluster (the bars of one accidental)
     zone.sort((a,b)=>b.bb.x1-a.bb.x1);const cl=[zone[0]];let grew=true;while(grew){grew=false;for(const z of zone)if(!cl.includes(z)&&cl.some(c=>inter(c.bb,z.bb,.35))){cl.push(z);grew=true}}
-    const bb=bbox(cl.flatMap(c=>c.pts));if(bb.h<1.1)continue;
+    const bb=bbox(cl.flatMap(c=>c.pts)),ma=cl.find(c=>c.label==='acc');
+    if(ma){h.acc=ma.model.acc;h.accBox=bb;cl.forEach(c=>c.used=true);continue} // the classifier read the accidental
+    if(bb.h<1.1)continue;
     const v=cl.reduce((a,c)=>a+c.pieces.filter(p=>p.bb.h>=1&&p.bb.w<=.7&&straightness(p.pts)>.8).length,0);
     const hz=cl.reduce((a,c)=>a+c.pieces.filter(p=>p.bb.w>=.45&&p.bb.h<=Math.max(.7,p.bb.w*.8)&&straightness(p.pts)>.8).length,0);
     const curvy=cl.reduce((a,c)=>a+c.pieces.filter(p=>straightness(p.pts)<.75&&p.bb.h<1.6).length,0);
@@ -208,7 +213,8 @@ function read(strokes,L,exp,opts){
   const rests=[];
   for(const g of live){if(g.used||!g.st)continue;const t=g.st.top,inStave=g.bb.cy>t-.6&&g.bb.cy<t+4.6;if(!inStave)continue;
     let r=null;
-    if(g.label==='block')r={dur:g.bb.cy<t+1.55?'w':'h'};
+    if(g.model){if(g.label==='rest'){const d=g.model.rest;r={dur:d==='wh'?(g.bb.cy<t+1.55?'w':'h'):d}}} // classifier-read groups: only its rests
+    else if(g.label==='block')r={dur:g.bb.cy<t+1.55?'w':'h'};
     else if(g.label==='zigzag'||(g.bb.h>=1.9&&g.bb.h<=3.8&&g.bb.w<=1.8&&reversals(g.pts,0)>=2))r={dur:'q'};
     else if((g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h>=.9&&g.bb.h<=3&&g.bb.w<=1.8){const hooks=g.pieces.filter(p=>Math.max(p.bb.w,p.bb.h)<.8).length;r={dur:hooks>=2||g.bb.h>2.2?'16':'8'}}
     if(r){g.used=true;rests.push({x:g.bb.cx,y:g.bb.cy,dur:r.dur,dots:0,st:g.st,rest:true,g})}}
@@ -301,6 +307,6 @@ function padLayout(fig,o){
   o=o||{};let most=1;for(let b=0;b<fig.bars;b++)for(const st of fig.staves)most=Math.max(most,(st.bars[b]||[]).length);
   return M.render(M.blankOf(fig),{hint:o.hint||'a',minBarW:Math.max(12,most*3.4+4),gap:9.5,maxW:o.maxW,stretch:o.maxW,sp:o.sp||10,fixed:o.fixed,top:1,label:'Writing area'});
 }
-Object.assign(M,{padLayout,readInk:read,setClassifier,_recog:{defaultGroup,defaultClassify,segment,bbox,innerInk}});
+Object.assign(M,{padLayout,readInk:read,setClassifier,_recog:{defaultGroup,defaultClassify,segment,bbox,innerInk,straightness,staffOf,ownStaves,getClassifier:()=>CLASSIFIER}});
 })(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallMusic;

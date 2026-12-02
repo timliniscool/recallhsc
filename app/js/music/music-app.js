@@ -175,11 +175,17 @@ function contextText(task){
   const g=task.a,x=SENTS[g];if(!x)return'';let k=g-1;while(k>=0&&SENTS[k].role==='figure')k--;
   if(k<0||SENTS[k].p!==x.p)return'';const w=SENTS[k].text.split(/\s+/);return w.slice(-8).join(' ');
 }
-function check(){
-  if(!R||!R.fig)return;
-  let got,ink=null;
+let reading=false;
+async function check(){
+  if(!R||!R.fig||reading)return;
+  let got,ink=null;const r0=R;
   if(R.mode==='tap')got=R.ed.fig;
-  else{if(!R.pad||!R.pad.hasInk()){toast('Write the figure first');return}const rd=R.pad.read();got=rd.fig;R.read=rd}
+  else{if(!R.pad||!R.pad.hasInk()){toast('Write the figure first');return}
+    // handwriting: read after Check (never while writing). The first Check also loads the symbol classifier.
+    const b=$('frecCheck'),label=b&&b.textContent;reading=true;if(b){b.disabled=true;b.textContent='Reading…'}
+    let rd;try{rd=await R.pad.readAsync()}catch(e){rd=R.pad.read()}finally{reading=false;if(b&&b.isConnected){b.disabled=false;b.textContent=label}}
+    if(R!==r0)return; // moved on while reading
+    got=rd.fig;R.read=rd}
   const res=M.match(R.fig,got);R.result=res;R.got=got;
   if(R.mode!=='tap'){const am=M.attemptMarks(R.fig,got);ink=R.pad.snapshot(R.read.overlay.map(o=>Object.assign({},o,{status:am[o.s+':'+o.b+':'+o.i]||'extra'})))}
   showResult(res,got,ink);
