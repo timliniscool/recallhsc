@@ -14,7 +14,15 @@ return out.map(a=>a.join(' ')).join('\n\n');
 }
 function buildQueue(ctx,g){
 const {SENTS,PARAS,PSTART,S,SET}=ctx,rangeText=(a,b)=>rangeTextCtx(ctx,a,b);
-const x=SENTS[g],q=[],halves=splitSentence(x.text);
+const x=SENTS[g];
+/* a figure (music essays: a notated quotation) is its own recall unit: write it from memory; at the end of its
+   paragraph the full paragraph follows (its text only: figures are never marked as words) */
+if(x.role==='figure'){
+  const fq=[{type:'figure',fig:x.fig,text:x.text,a:g,b:g}];
+  if(x.s===PARAS[x.p].length-1&&PARAS[x.p].length>1){const fa=PSTART[x.p],ft=rangeText(fa,g);if(tokens(ft).length)fq.push({type:'para',rep:1,text:ft,a:fa,b:g})}
+  fq.forEach(t=>t.T=tokens(t.text));return fq;
+}
+const q=[],halves=splitSentence(x.text);
 if(halves){
 // half 1 chunk by chunk, half 2 chunk by chunk, then the whole sentence from memory
 let off=0;
@@ -48,16 +56,19 @@ else if(g-pa>=2&&rnd()<.2)fresh.push({type:'para',text:pt,a:pa,b:g}); // now and
 // the last two IQTVEs together, at the end of one
 if(x.unitEnd&&us>pa){let ps=us-1;while(ps>pa&&!SENTS[ps-1].unitEnd)ps--;if(rnd()<.5)fresh.push({type:'mix',kind:'units',text:rangeText(ps,g),a:ps,b:g})}
 // this sentence with the one before it
-if(g-1>=floor&&SENTS[g-1].p===x.p&&g-1>=us&&rnd()<.25)fresh.push({type:'mix',kind:'pair',text:rangeText(g-1,g),a:g-1,b:g});
+if(g-1>=floor&&SENTS[g-1].p===x.p&&SENTS[g-1].role!=='figure'&&g-1>=us&&rnd()<.25)fresh.push({type:'mix',kind:'pair',text:rangeText(g-1,g),a:g-1,b:g});
 // the hand-over between paragraphs: the end of the last one into the start of this one
 if(x.s===0&&x.p>0&&PSTART[x.p]-1>=floor&&rnd()<.6)fresh.push({type:'mix',kind:'bridge',text:rangeText(PSTART[x.p]-1,g),a:PSTART[x.p]-1,b:g});
 // carry on from a random earlier sentence (shown), recalling what comes next
 if(g-floor>=3&&rnd()<.3){const k=floor+Math.floor(rnd()*(g-1-floor)),e=Math.min(g-1,k+(SENTS[k+1].wc<12?2:1));
-  if(k+1<=e)fresh.push({type:'mix',kind:'cont',cue:SENTS[k].text,text:rangeText(k+1,e),a:k+1,b:e})}
+  if(k+1<=e&&SENTS[k].role!=='figure')fresh.push({type:'mix',kind:'cont',cue:SENTS[k].text,text:rangeText(k+1,e),a:k+1,b:e})}
 // an earlier paragraph in full, at a topic sentence or the end of a paragraph
 if((x.role==='ts'||last)&&x.p>SENTS[floor].p&&rnd()<.3){const pp=SENTS[floor].p+Math.floor(rnd()*(x.p-SENTS[floor].p)),a0=Math.max(PSTART[pp],floor),b0=PSTART[pp]+PARAS[pp].length-1;
   if(b0>a0)fresh.push({type:'mix',kind:'oldpara',text:rangeText(a0,b0),a:a0,b:b0})}
 for(const t of fresh.sort(()=>rnd()-.5).slice(0,2))q.push(t);
+// spaced practice for figures: at the end of a paragraph, now and then write an earlier figure again
+if(last){const figs=[];for(let k=0;k<g;k++)if(SENTS[k].role==='figure'&&(S.learned[k]||k>=floor))figs.push(k);
+  if(figs.length&&rnd()<.6){const f=figs[Math.floor(rnd()*figs.length)];q.push({type:'figure',fig:SENTS[f].fig,text:SENTS[f].text,a:f,b:f,review:true})}}
 // discursive motif drill: this sentence echoes a phrase from an earlier paragraph; recall where it first came up
 if(x.echo&&SENTS[x.echo.first]&&(S.learned[x.echo.first]||x.echo.first>=floor)){const f=x.echo.first;q.push({type:'motif',text:SENTS[f].text,a:f,b:f,phrase:origPhrase(SENTS[f].text,x.echo.k)})}
 if(SET.essay&&g>floor){
@@ -72,6 +83,7 @@ if(prev&&!t.rep&&prev.text===t.text)continue;
 if((t.type==='essay'||t.type==='mix')&&out.some(o=>(o.type==='para'||o.type==='unit'||o.type==='sent'||o.type==='mix')&&o.text===t.text))continue;
 if((t.type==='unit'||(t.type==='para'&&!t.rep))&&out.some(o=>o.type==='sent'&&o.text===t.text))continue;
 if(t.type==='para'&&!t.rep&&out.some(o=>o.type==='unit'&&o.text===t.text))continue;
+if(t.type!=='figure'&&!tokens(t.text).length)continue; // a recall that would hold only figures: nothing to type
 out.push(t);
 }
 out.forEach(t=>t.T=tokens(t.text));
