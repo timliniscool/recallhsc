@@ -5,6 +5,9 @@
      sw.js, installs the new set alongside the old one, and waits. The page shows "An update is available";
      nothing reloads until the student taps Update. Old and new files are never mixed.
    - Google Fonts: stylesheet stale-while-revalidate, font files cache-first (open-licence fonts).
+   - Handwriting model (models/): never precached. Cache-first, on first use only, in its own cache that survives app
+     updates (named by model version). The handwriting runtime (js/vendor/) isn't precached either: it is fetched,
+     and kept with the shell, only when a student first writes by hand.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
@@ -15,11 +18,14 @@ const ASSET_HASH='b6e327b425e9';
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
 const SHELL='recallhsc-shell-'+SITE+'@'+VERSION+'-'+ASSET_HASH; // '@' ends the site name, so 'recallhsc@' never matches 'recallhsc-beta@'
 const FONTS='recallhsc-fonts-v1';
+// the handwriting reader's model (~107 MB, models/): its own cache, kept across app updates and replaced only when
+// the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
+const MODEL='recallhsc-model-'+SITE+'@r8'; // per site, like the shell: one site's update never deletes another's model
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
   'js/workers/worker-manager.js','js/workers/compute.worker.js',
-  'js/app.js','js/pet.js','js/game.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
+  'js/app.js','js/pet.js','js/game.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -41,7 +47,8 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if(((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))await caches.delete(k);
+    // (and this site's older handwriting models)
+    for(const k of await caches.keys())if(((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -62,6 +69,7 @@ self.addEventListener('fetch',e=>{
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
+  if(url.pathname.startsWith(scope.pathname+'models/')){e.respondWith(cacheFirst(req,MODEL));return}
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
 });

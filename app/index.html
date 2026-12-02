@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0ea5e9">
 <meta property="og:title" content="RecallHSC">
@@ -1094,6 +1094,77 @@ body.gamify .focustile[aria-pressed="true"] .fi{background:#ede9fe;color:#7c3aed
   body.gamify .card-head{display:none}
   body.gamify .card{min-height:0!important;height:auto}
 }
+/* handwriting (tablets by default; computers can switch it on) */
+.hwtoggle{margin:0 0 8px auto;display:flex}
+.hwoffer{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:79;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid rgba(99,102,241,.25);background:linear-gradient(115deg,#eef2ff,#fdf2f8 45%,#ecfeff);box-shadow:0 14px 40px rgba(15,23,42,.18);animation:hwUp .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes hwUp{from{opacity:0;transform:translate(-50%,16px)}}
+body:has(.updbar:not([hidden])) .hwoffer{bottom:86px} /* stack above the update bar if both show */
+body.reduce .hwoffer{animation:none}
+.hwoffer[hidden]{display:none}
+.hwo-ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:18px;box-shadow:0 2px 10px rgba(79,70,229,.18);flex:none}
+.hwo-t{display:flex;flex-direction:column;flex:1 1 220px;min-width:0;line-height:1.35}.hwo-t b{font-size:14px;color:#312e81}.hwo-t small{font-size:12.5px;color:var(--ink2)}
+body.hw #typebox,body.hw #choices,body.hw .hwtoggle{display:none!important}
+body.hw.hwmarked #typebox{display:block!important} /* after Check: the marked answer shows under the ink */
+body.hw .center{max-width:1180px;position:static} /* handwriting takes more room; side panels are closed */
+.hwpad{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.hwpad[hidden]{display:none}
+.hwsheet{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border:1.5px solid var(--line2);border-radius:18px;background:#fff;box-shadow:0 10px 40px rgba(14,116,190,.10)}
+.hwpage{position:relative;min-height:100%}
+.hwsheet{--rule:52px;--rule0:24px;--margin:56px}
+.hwsheet.lined .hwpage{background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rule) - 1px),rgba(14,116,190,.20) calc(var(--rule) - 1px) var(--rule));background-position:0 var(--rule0)}
+/* a margin line, like an exam booklet (you can still write in it) */
+.hwpage::before{content:'';position:absolute;top:0;bottom:0;left:var(--margin);width:1.5px;background:rgba(239,68,68,.35);pointer-events:none}
+body.hw .card{padding-left:clamp(10px,2vw,32px);padding-right:clamp(10px,2vw,32px)}
+/* handwriting: the toolbar (with Check) stays pinned under the top bar while the page scrolls down the paper */
+body.hw .card-head{position:sticky;top:var(--toph,64px);z-index:8;margin:-8px -6px 10px;padding:8px 6px;border-radius:14px;background:var(--glass2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+body.hw:not(.hwmarked) #foot{display:none} /* word count and keyboard hints mean nothing while writing */
+body.hw .center{max-width:1320px}
+/* one finger scrolls the paper; Apple Pencil writes (its touches are claimed by the page, so they never scroll) */
+#hwCanvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+/* first-time download of the reader: a bar across the top of everything */
+.hwload{position:fixed;left:0;right:0;top:0;z-index:200;height:30px;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#312e81;font-size:12.5px;font-weight:600;box-shadow:0 4px 14px rgba(15,23,42,.12);overflow:hidden}
+.hwload[hidden]{display:none}
+.hwload i{position:absolute;left:0;top:0;bottom:0;width:4%;background:linear-gradient(90deg,#c7d2fe,#fbcfe8,#bae6fd);transition:width .3s}
+.hwload span{position:relative;padding:0 12px;text-align:center}
+.hwscan{position:absolute;inset:0;pointer-events:none}
+.hwl{position:absolute;border-radius:10px;transition:background .25s,box-shadow .25s}
+.hwl i{position:absolute;inset:0;border-radius:10px;overflow:hidden}
+.hwl.wait{background:rgba(148,163,184,.07)}
+.hwl.now{background:rgba(56,189,248,.10);box-shadow:inset 0 0 0 1.5px rgba(56,189,248,.45)}
+.hwl.now i::after{content:"";position:absolute;top:0;bottom:0;width:38%;left:-40%;background:linear-gradient(90deg,transparent,rgba(56,189,248,.35),rgba(167,139,250,.35),transparent);animation:hwBeam 1s ease-in-out infinite}
+.hwl.read{background:rgba(99,102,241,.06);box-shadow:inset 0 0 0 1px rgba(99,102,241,.3)}
+.hwl.read .hwread{opacity:1;transform:none;color:#4338ca}
+.hwl.done{background:rgba(16,185,129,.07);box-shadow:inset 0 0 0 1px rgba(16,185,129,.35)}
+.hwl.fix{background:rgba(245,158,11,.08);box-shadow:inset 0 0 0 1px rgba(245,158,11,.45)}
+.hwread{position:absolute;left:8px;top:100%;margin-top:1px;font-size:12px;line-height:1.3;white-space:nowrap;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;padding:1px 7px;border-radius:6px;background:rgba(255,255,255,.95);opacity:0;transform:translateY(-3px);transition:opacity .25s,transform .25s}
+.hwl.done .hwread,.hwl.fix .hwread{opacity:1;transform:none}
+.hwl.done .hwread{color:#047857}.hwl.done .hwread::before{content:"✓ "}
+.hwl.fix .hwread{color:#b45309}
+@keyframes hwBeam{to{left:100%}}
+.hwpad.busy #hwCanvas{cursor:progress}
+.hwsheet.erasing #hwCanvas{cursor:cell}
+/* after marking: red marking pen (annotations only) */
+.hwsheet.redpen{box-shadow:0 0 0 2px rgba(220,38,38,.18),0 10px 40px rgba(14,116,190,.10)}
+/* fading Pencil markup on the sentence being memorised */
+.hwmarkup{position:absolute;z-index:4;pointer-events:none} /* shows ink only: pen-down is caught over the sentence, never on the paper */
+.hwnote.red{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.hwsheet.erasing{box-shadow:0 0 0 3px rgba(239,68,68,.25),0 10px 40px rgba(14,116,190,.10)}
+#hwErase.on{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.hwbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+.hwpad{position:relative}
+/* status: a small label in the sheet's top-right corner (no extra row) */
+.hwnote{position:absolute;top:8px;right:14px;z-index:3;pointer-events:none;font-size:12px;color:var(--muted);background:rgba(255,255,255,.94);border:1px solid var(--line2);border-radius:99px;padding:2px 10px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hwnote:empty{display:none}
+/* the handwriting tools share the card's top row */
+body:not(.hw) .card-head .hwbar{display:none}
+.card-head .hwbar{margin-left:auto;gap:6px}
+.hwbar .btn.small{padding:5px 9px;font-size:12.5px}
+body.hw .card-head{margin-bottom:10px}
+.hwbar #hwDone{min-width:110px;justify-content:center}
+.hwstats{font-size:12.5px;color:#4338ca;background:#eef2ff;border-radius:99px;padding:3px 10px}
+body.reduce .hwl.now i::after{animation:none;left:0;width:100%;opacity:.4}
+/* finger or mouse writing (no pen seen on this device): touches draw, so the browser mustn't pan; two fingers scroll (js) */
+.hwsheet.fingers #hwCanvas{touch-action:none}
 /* iPad invite to the handwriting beta (a popup at the bottom, like the update bar) */
 .betainvite{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:79;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid rgba(99,102,241,.25);background:linear-gradient(115deg,#eef2ff,#fdf2f8 45%,#ecfeff);box-shadow:0 14px 40px rgba(15,23,42,.18);animation:biUp .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes biUp{from{opacity:0;transform:translate(-50%,16px)}}
@@ -1223,18 +1294,6 @@ body.gamify .mrow.on{border-color:#a3e635;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
 body.gamify .mk2{font-family:var(--px);font-size:7px;letter-spacing:0}
 body.gamify .mgcount{font-family:var(--px);font-size:8px;background:#a3e635;color:#0b1324}
 body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
-/* "Try the BETA" callout in How RecallHSC works (handwriting on iPad) */
-.betacall{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:12px 14px;border-radius:14px;text-decoration:none;color:var(--ink);position:relative;overflow:hidden;
-  background:linear-gradient(135deg,rgba(99,102,241,.10),rgba(168,85,247,.10) 50%,rgba(236,72,153,.10));border:1px solid rgba(139,92,246,.38);transition:transform .15s,box-shadow .15s}
-.betacall:hover,.betacall:focus-visible{transform:translateY(-1px);box-shadow:0 8px 24px rgba(139,92,246,.20)}
-.betacall::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-100%);animation:betaSweep 3.6s ease-in-out infinite;pointer-events:none}
-.betabadge{flex:none;font-weight:800;font-size:12px;letter-spacing:.14em;color:#fff;padding:6px 10px;border-radius:999px;
-  background:linear-gradient(90deg,#6366f1,#a855f7,#ec4899,#a855f7,#6366f1);background-size:300% 100%;animation:betaShine 5s linear infinite;box-shadow:0 2px 12px rgba(168,85,247,.45)}
-.betacall b{display:block;font-size:14.5px}.betacall small{display:block;color:var(--ink2);font-size:13px;line-height:1.4;margin-top:1px}
-.betacall .arr{margin-left:auto;font-size:18px;color:#7c3aed}
-@keyframes betaShine{to{background-position:300% 0}}
-@keyframes betaSweep{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-@media (prefers-reduced-motion:reduce){.betabadge,.betacall::after{animation:none}.betacall::after{display:none}}
 </style>
 </head>
 <body>
@@ -1379,7 +1438,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div class="set"><span class="sl"><span class="st">Clear delay</span><small>Pause after a passed chunk before the next one</small></span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
 <div class="set"><span class="sl"><span class="st">Max chunk</span><small>Most words in one chunk while building a sentence</small></span><span class="rng"><input type="range" id="sPhrase" min="2" max="7" step="1" aria-label="Max chunk (words)"><output id="oPhrase"></output></span></div>
 <div class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><div class="seg sopt2" id="sEssay" role="radiogroup" aria-label="Essay checkpoints"><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
-<div class="set"><span class="sl"><span class="st">Hide the prompt as I type</span><small>The sentence fades once you start typing</small></span><div class="seg sopt2" id="sHide" role="radiogroup" aria-label="Hide the prompt"><button type="button" data-v="on" role="radio">Hide</button><button type="button" data-v="off" role="radio">Show</button></div></div>
+<div class="set"><span class="sl"><span class="st">Hide the prompt as I answer</span><small>The sentence fades once you start typing or writing</small></span><div class="seg sopt2" id="sHide" role="radiogroup" aria-label="Hide the prompt"><button type="button" data-v="on" role="radio">Hide</button><button type="button" data-v="off" role="radio">Show</button></div></div>
 <div class="set"><span class="sl"><span class="st">Answer by</span><small>Typing, or tapping each next word. Tap words is the default on phones</small></span><div class="seg sopt2" id="sChoice" role="radiogroup" aria-label="Answer by"><button type="button" data-v="off" role="radio">Type</button><button type="button" data-v="on" role="radio">Tap words</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
@@ -1427,6 +1486,10 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <p class="snote" id="installHelp" hidden></p>
 <p class="snote" id="offlineNote"></p>
 </section>
+<section class="scard" aria-labelledby="sgHw"><h3 id="sgHw">Handwriting</h3>
+<label class="set" id="hwRow" hidden><span class="sl"><span class="st">Write answers by hand</span><small>(practise writing answers by hand, like the exam)</small></span><input type="checkbox" class="sw" id="sHw"></label>
+<label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>Pictures of your writing and what it should say, to improve the reader. Anonymous unless you’re signed in. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
+</section>
 <section class="scard" aria-labelledby="sgPriv"><h3 id="sgPriv">Privacy</h3>
 <label class="set" id="statsRow"><span class="sl"><span class="st">Anonymous usage stats</span><small>Page visits and features used. No cookies, never your essays</small></span><input type="checkbox" class="sw" id="sStats"></label>
 </section>
@@ -1456,12 +1519,12 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <h2>How RecallHSC works</h2>
 <ol class="steps">
 <li><b>Pick an essay</b> up top, or <b>+ Upload</b> your own.</li>
-<li><b>Type the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
-<li>Every so often you’ll type the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
+<li><b>Type (or write) the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
+<li>Every so often you’ll recall the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
 <li>Spelling and punctuation don’t count. Check the marking, then <kbd>Enter</kbd> to keep going.</li>
 <li>Hold <kbd class="k-ctl">Ctrl</kbd><kbd>P</kbd> to glance at the paragraph, <kbd class="k-ctl">Ctrl</kbd><kbd>O</kbd> for the whole essay. <kbd class="k-ctl">Ctrl</kbd><kbd>Z</kbd> on an empty box steps back.</li>
+<li><b>Handwriting:</b> on a tablet you write your answers by hand on lined paper, like the exam (with a pen, Apple Pencil or your finger). On a computer, switch on <b>Write answers by hand</b> in Settings. Press <b>Check</b> when you’re done: it’s read and marked right on your device.</li>
 </ol>
-<a class="betacall" href="beta/"><span class="betabadge">BETA</span><span><b>Try the BETA on iPad: handwriting</b><small>Write your answers with Apple Pencil on lined paper, like the exam. Read and marked right on your iPad.</small></span><span class="arr" aria-hidden="true">→</span></a>
 <p class="sub" style="margin:10px 0 16px">It all saves in this browser. Rubrics and exam tips are in the <b>Rubric guide</b> tab.</p>
 <button class="btn primary" id="bHowto" style="width:100%;justify-content:center;padding:10px">Got it, let’s go</button>
 </div>
@@ -1530,6 +1593,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <script src="js/sync/sync.js"></script>
 <script src="js/pwa/pwa.js"></script>
 <script src="js/analytics.js"></script>
+<script src="js/handwriting/handwriting.js"></script>
 <script src="js/beta-invite.js"></script>
 <script src="js/feedback.js"></script>
 </body>

@@ -63,7 +63,9 @@ o.taskMs={};for(const t of['build','para','essay']){const v=s.taskMs&&s.taskMs[t
 const g=st.game&&typeof st.game==='object'?{level:Math.max(0,num(st.game.level)|0),coins:Math.max(0,num(st.game.coins)|0),marks:{}}:undefined;
 if(g&&st.game.marks&&typeof st.game.marks==='object')for(const[k,v]of Object.entries(st.game.marks))if(/^\d+$/.test(k)&&['step','flag','castle'].includes(v))g.marks[k]=v;
 return{startG:Math.max(0,num(st.startG)|0),g:Math.max(0,num(st.g)|0),ti:Math.max(0,num(st.ti)|0),learned:(Array.isArray(st.learned)?st.learned:[]).map(Boolean),
-started:!!st.started,nS:num(st.nS),stats:o,game:g,resetAt:num(st.resetAt),epoch:Math.max(0,num(st.epoch)|0),rev:typeof st.rev==='string'&&/^r[0-9a-f]{1,32}$/.test(st.rev)?st.rev:undefined,part:st.part&&typeof st.part==='object'?{g:Math.max(0,num(st.part.g)|0),w:Math.max(0,num(st.part.w)|0)}:null,posAt:Math.max(0,num(st.posAt))};
+started:!!st.started,nS:num(st.nS),stats:o,game:g,resetAt:num(st.resetAt),epoch:Math.max(0,num(st.epoch)|0),rev:typeof st.rev==='string'&&/^r[0-9a-f]{1,32}$/.test(st.rev)?st.rev:undefined,part:st.part&&typeof st.part==='object'?{g:Math.max(0,num(st.part.g)|0),w:Math.max(0,num(st.part.w)|0)}:null,posAt:Math.max(0,num(st.posAt)),
+// handwriting keeps its own statistics; it never changes the typing ones
+hw:(()=>{const h=st.hw&&typeof st.hw==='object'?st.hw:{};return{att:Math.max(0,num(h.att)|0),pass:Math.max(0,num(h.pass)|0),words:Math.max(0,num(h.words)),secs:Math.max(0,num(h.secs)),strokes:Math.max(0,num(h.strokes)|0),bestWpm:Math.max(0,num(h.bestWpm))}})()};
 }
 /* settings from storage or a backup file are untrusted: whitelist, type-check and clamp every field (idempotent) */
 function cleanSettings(raw){
@@ -107,7 +109,7 @@ if((inc.resetAt||0)>(S.resetAt||0)){S=inc;loadTask();return}   // a reset in the
 inc.learned.forEach((v,g)=>{if(v)S.learned[g]=true});
 // position: the most recent move wins (so going back in one tab sticks); older saves without a move time: furthest wins
 const newer=(inc.posAt||S.posAt)?(inc.posAt||0)>(S.posAt||0):(inc.g>S.g||(inc.g===S.g&&inc.ti>S.ti));
-if(newer&&(inc.g!==S.g||inc.ti!==S.ti)){S.g=inc.g;S.ti=inc.ti;S.posAt=inc.posAt||0;S.started=true;adoptPos();if(phase==='type'&&!typed)loadTask()}
+if(newer&&(inc.g!==S.g||inc.ti!==S.ti)){S.g=inc.g;S.ti=inc.ti;S.posAt=inc.posAt||0;S.started=true;adoptPos();if(phase==='type'&&!answering())loadTask()}
 if(inc.part&&(!S.part||inc.part.g>S.part.g||(inc.part.g===S.part.g&&inc.part.w>S.part.w)))S.part=inc.part;
 renderSide();
 });
@@ -159,6 +161,9 @@ adoptPos();
 /* ---------- task flow ---------- */
 let queue=[],task=null,phase='type',typed='',t0=0,tries=0,lastKey=0,idleT=0,autoT=0;
 let L=null; // live telemetry for the current attempt
+/* The student is in the middle of something that a background reload of the step (cloud sync, another tab, an update)
+   must not throw away: a typed or HANDWRITTEN answer in progress, marking, or the marked result on screen. */
+function answering(){if(phase==='type')return!!((typeof typed==='string'&&typed.trim())||(self.HW&&HW.hasInk&&HW.hasInk()));return phase!=='done'}
 const newLive=()=>({keys:0,bs:0,ins:[],gaps:[],hes:0,longest:0,samples:[],peak:0,acc:null,accAt:0});
 const $=id=>document.getElementById(id);
 const ta=$('ta'),typebox=$('typebox'),typedEl=$('typed'),mark=$('mark'),caret=$('caret'),prompt=$('prompt'),foot=$('foot');
@@ -169,11 +174,12 @@ const CTRL=IS_APPLE?'⌃':'Ctrl';
 let passT=0,rep1Pct=null,retain=false; // retain: a pass being retried for retention (no cue)
 // the scattered recalls (see engine/recall.js): short labels and titles
 const MIX={units:['Last two','the last two sections'],pair:['Two sentences','these two sentences'],bridge:['Hand-over','the hand-over between paragraphs'],cont:['Carry on','what comes next'],oldpara:['Earlier ¶','an earlier paragraph']};
-function mixTitle(t){const k=t.kind;if(k==='units')return `Type the last two ${FORMULAIC&&essayKind(ACTIVE)!=='creative'?'IQTVEs':'sections'}`;if(k==='cont')return 'Carry on from here: what comes next?';if(k==='oldpara')return `Type an earlier paragraph again`;if(k==='bridge')return `Type the hand-over between paragraphs`;return `Type these two sentences together`} // pending auto-advance after a passed build chunk
+function mixTitle(t){const k=t.kind;if(k==='units')return `${VERB()} the last two ${FORMULAIC&&essayKind(ACTIVE)!=='creative'?'IQTVEs':'sections'}`;if(k==='cont')return 'Carry on from here: what comes next?';if(k==='oldpara')return `${VERB()} an earlier paragraph again`;if(k==='bridge')return `${VERB()} the hand-over between paragraphs`;return `${VERB()} these two sentences together`} // pending auto-advance after a passed build chunk
 const ROLE={ts:'Topic sentence',quote:'Quote',analysis:'Analysis',lead:'Lead-in',context:'Point',heading:'Heading',line:'Line',prose:'Prose',anecdote:'Narrative',reflect:'Reflection',question:'Question',turn:'Turn'};
 const RCLS={ts:'ts',quote:'quote',analysis:'an',lead:'lead',context:'context',heading:'ts',line:'lead',prose:'context',anecdote:'lead',reflect:'context',question:'quote',turn:'ts'};
 
 function loadTask(fresh=true){retain=false;
+if(self.HW)HW.task();
 if(!SENTS.length){showEmpty();return}
 if(S.g>=SENTS.length){showDone();return}
 queue=buildQueue(S.g);
@@ -188,7 +194,8 @@ ta.setAttribute('aria-label','Your answer · '+$('chip').textContent);
 announce($('chip').textContent+'. '+(task.type==='build'?'Type: '+task.text:(prompt.querySelector('h3')||{}).textContent||''));
 focusTa();save();
 }
-function focusTa(){if(typeof choiceOn==='function'&&choiceOn())return;if($('setModal').hidden&&$('upModal').hidden&&$('modal').hidden&&$('essayModal').hidden&&$('howto').hidden&&SET.view==='mem')ta.focus({preventScroll:true})}
+function focusTa(){if(typeof choiceOn==='function'&&choiceOn())return;if(document.body.classList.contains('hw'))return; // handwriting: no on-screen keyboard
+if($('setModal').hidden&&$('upModal').hidden&&$('modal').hidden&&$('essayModal').hidden&&$('howto').hidden&&SET.view==='mem')ta.focus({preventScroll:true})}
 function renderHead(){
 gbHud();
 const mb=$('modeBadge');if(mb)mb.textContent=attemptMode!=='standard'?MODES[attemptMode].label:'';
@@ -199,19 +206,21 @@ $('ctx').innerHTML=`¶${x.p+1} · Sentence ${x.s+1} of ${PARAS[x.p].length} <spa
 $('tools').style.display='';
 $('btnBack').disabled=S.g===0&&S.ti===0;$('btnHint').disabled=false;
 }
+// the verb for answering: 'Write' while handwriting, otherwise 'Type'
+const WRITING=()=>document.body.classList.contains('hw'),VERB=()=>WRITING()?'Write':'Type';
 // "IQTVE" for quote + evaluation units in essays; neutral wording for intros, conclusions and creative pieces
 function unitLabel(t,short){
 const kind=essayKind(ACTIVE);
 if(kind==='creative'){
 let a=0,r=0;for(let g=t.a;g<=t.b;g++){const ro=SENTS[g].role;if(ro==='anecdote')a++;else if(['reflect','question','turn','line'].includes(ro))r++}
 const nm=a&&r?'narrative + reflection':a?'narrative':r?'reflection':'passage';
-return short?nm[0].toUpperCase()+nm.slice(1)+(t.done?'':' so far'):`Type the ${nm}${t.done?'':' so far'}`;
+return short?nm[0].toUpperCase()+nm.slice(1)+(t.done?'':' so far'):`${VERB()} the ${nm}${t.done?'':' so far'}`;
 }
 const creative=kind==='creative';
 const iq=t.iq&&!creative&&FORMULAIC,ev=t.iq&&!creative&&!FORMULAIC;
 const name=creative?'passage':iq?'IQTVE':ev?'quote + analysis':'section';
 if(short)return (creative?'Passage':iq?'IQTVE':ev?'Quote + analysis':'Section')+(t.done?'':' so far');
-return `Type the ${name}${t.done?'':' so far'}`;
+return `${VERB()} the ${name}${t.done?'':' so far'}`;
 }
 function describeRange(t){
 const A=SENTS[t.a],B=SENTS[t.b];
@@ -227,7 +236,7 @@ prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}<
 (task.half===2&&task.k===1?`<div class="phint">…after “${esc(task.pre.split(/\s+/).slice(-3).join(' '))}”</div>`:'');
 }else{
 const first=items(task.text).filter(i=>i.norm).slice(0,2).map(i=>i.orig).join(' ');
-const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='mix'?mixTitle(task):task.type==='sent'?'Type the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?'Type the whole piece so far':'Type the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?'Type the full paragraph':task.rep===2?'Once more, no cue':'Type the paragraph so far';
+const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='mix'?mixTitle(task):task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':VERB()+' the paragraph so far';
 prompt.innerHTML=`<div class="recall"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
 <div><h3>${title}</h3><p>From memory · ${describeRange(task)} · ${task.T.length} words</p>${task.kind==='cont'?`<p class="contcue">“${esc(task.cue)}”</p>`:retain?`<p>Retry for retention: no cue this time.${rep1Pct!=null?` Last go: <b>${rep1Pct}%</b>.`:''}</p>`:`<p>Starts with <span class="cue">${esc(first)}…</span></p>`}</div></div>`;
 }
@@ -436,7 +445,7 @@ if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
 const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
 const s=L.samples;
 x.strokeStyle='#e3edf8';x.lineWidth=1;x.setLineDash([3,4]);x.beginPath();x.moveTo(0,h-1);x.lineTo(w,h-1);x.stroke();x.setLineDash([]);
-if(s.length<2){x.fillStyle='#94a3b8';x.font='11px Inter';x.fillText('your speed shows up here as you type',4,h/2+4);return}
+if(s.length<2){x.fillStyle='#94a3b8';x.font='11px Inter';x.fillText('your speed shows up here as you '+(WRITING()?'write':'type'),4,h/2+4);return}
 const mx=Math.max(40,...s.map(v=>v.b),...s.map(v=>v.w))*1.1,N=Math.max(s.length,30),px=i=>i/(N-1)*w,py=v=>h-3-(v/mx)*(h-8);
 x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.b)):x.moveTo(px(i),py(v.b)));
 x.strokeStyle='rgba(124,58,237,.45)';x.lineWidth=1.2;x.stroke();
@@ -544,7 +553,7 @@ let html='',ptr=0;
 const plain=it=>it.br?'<span class="br"></span>':`<span class="w">${esc(it.orig)}</span> `;
 const flush=k=>{while(ptr<k){html+=plain(its[ptr]);ptr++}};
 for(const o of r.ops){
-if(o.op==='ins'){const ahead=r.ops.indexOf(o)>=r.ops.length-r.trail;html+=`<span class="w ${ahead?'ahead':'ins'}"${ahead?' title="Typed ahead: not counted"':''}>${esc(U[o.u])}<span class="sr-only"> (${ahead?'typed ahead':'extra'})</span></span> `;continue}
+if(o.op==='ins'){const ahead=r.ops.indexOf(o)>=r.ops.length-r.trail;html+=`<span class="w ${ahead?'ahead':'ins'}"${ahead?` title="${WRITING()?'Written':'Typed'} ahead: not counted"`:''}>${esc(U[o.u])}<span class="sr-only"> (${ahead?(WRITING()?'written ahead':'typed ahead'):'extra'})</span></span> `;continue}
 const ii=cmp[o.t];flush(ii);
 const it=its[ii];
 if(o.op==='ok')html+=`<span class="w">${esc(it.orig)}</span> `;
@@ -555,7 +564,7 @@ ptr=ii+1;
 flush(its.length);
 prompt.classList.remove('veil');
 const has=k=>r.ops.some((o,i)=>o.op===k&&(k!=='ins'||i<r.ops.length-r.trail));
-const keys=[has('sub')&&'<span><i style="background:#fde68a"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i style="background:#fecaca"></i>missed</span>',has('ins')&&'<span><i style="background:#e2e8f0"></i>extra</span>',r.trail&&'<span><i class="lg-ahead"></i>typed ahead (doesn’t count)</span>',qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
+const keys=[has('sub')&&'<span><i style="background:#fde68a"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i style="background:#fecaca"></i>missed</span>',has('ins')&&'<span><i style="background:#e2e8f0"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
 const note=passed?(keys?'Passed. Have a quick look at what slipped.':'Nailed it.'):'Have a read, then go again.';
 prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<span>${note}</span></div>`;
 }
@@ -572,7 +581,7 @@ loadTask();
 const t=$('toast');t.textContent='Back to: '+$('chip').textContent;t.classList.add('show');
 clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1400);
 }
-function retry(keep){retain=keep===true;clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
+function retry(keep){retain=keep===true;if(self.HW)HW.task();clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
 function skip(){clearTimeout(passT);passT=0;next()}
 function next(){clearTimeout(passT);passT=0;S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}const fin=S.g>=SENTS.length&&SENTS.length>0;loadTask();
 if(fin){confetti(true);Pet.event('finish');if(self.track)track('essay-finished')}}
@@ -822,19 +831,23 @@ function jumpTo(g){if(g<S.startG)S.startG=g;S.g=g;S.ti=0;S.started=true;closeMod
 
 /* ---------- panels / focus ---------- */
 const PANELS=[...document.querySelectorAll('.panel[data-panel]')];
+/* While handwriting is on, the page uses the Focus layout (side panels hidden, more room for the paper) without
+   changing the saved Focus setting. Turning Focus off, or a panel on, brings the panels back for this visit. */
+let hwPanels=false;
+const focusOn=()=>!!SET.focus||(!!(self.HW&&HW.on&&HW.on())&&!hwPanels);
 function applyPanels(){
 PANELS.forEach(p=>p.classList.toggle('hide',SET.hidden.includes(p.dataset.panel)));
 let cols='';
-['colL','colR'].forEach(id=>{const vis=[...$(id).querySelectorAll('.panel')].some(p=>!p.classList.contains('hide'));$(id).classList.toggle('empty',!vis);if(vis&&!SET.focus)cols+=id.slice(-1)});
+['colL','colR'].forEach(id=>{const vis=[...$(id).querySelectorAll('.panel')].some(p=>!p.classList.contains('hide'));$(id).classList.toggle('empty',!vis);if(vis&&!focusOn())cols+=id.slice(-1)});
 document.querySelector('.mem').dataset.cols=cols;
-document.body.classList.toggle('focus',!!SET.focus);
+document.body.classList.toggle('focus',focusOn());
 $('pet').classList.toggle('hidden',SET.hidden.includes('pet'));
 Game.set(!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
-$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z\"/></svg></span><span class="ft"><b>Focus</b><small>${SET.focus?'On · panels hidden':'Off'}</small></span></button><div class="ehead">Panels</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.name)).join('')+
+$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${focusOn()}"><span class="fi"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z\"/></svg></span><span class="ft"><b>Focus</b><small>${focusOn()?'On · panels hidden':'Off'}</small></span></button><div class="ehead">Panels</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.name)).join('')+
 T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
-`<hr><div class="ehead">Modes</div>`+T('id="mGame"',SET.gamify,'Gamify (retro platformer)');
+`<hr><div class="ehead">Modes</div>`+T('id="mGame"',SET.gamify,'Gamify (retro platformer)')+(self.HW?T('id="mHwT"',HW.on(),'Write by hand'):'');
 requestAnimationFrame(()=>{placeCaret();drawSpark()});
 save();
 }
@@ -860,7 +873,7 @@ addEventListener('resize',()=>['panelMenu','moreMenu','essPop'].forEach(id=>fitP
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.menu'))return;for(const id of ['panelMenu','moreMenu','essPop','keysPop'])$(id).hidden=true;$('essBtn').classList.remove('open');$('btnKeys').setAttribute('aria-expanded',false);document.body.classList.remove('kpop')},true);
 $('btnPanels').onclick=e=>{e.stopPropagation();const p=$('panelMenu');p.hidden=!p.hidden;$('moreMenu').hidden=true;$('essPop').hidden=true;fitPop(p)};
 $('panelMenu').addEventListener('pointermove',e=>{const t=e.target.closest('.focustile');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')});
-$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){const tile=e.target.closest('#mFocusBtn').getBoundingClientRect();SET.focus=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus){lockInRipple(tile.left+28,tile.top+tile.height/2);self.track&&track('focus')}announce(SET.focus?'Focus on. Locked in.':'Focus off.')}});
+$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){const tile=e.target.closest('#mFocusBtn').getBoundingClientRect();SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus){lockInRipple(tile.left+28,tile.top+tile.height/2);self.track&&track('focus')}announce(SET.focus?'Focus on. Locked in.':'Focus off.')}});
 /* Focus on: pearlescent ripple out of the tile, plus a brief "Locked in" tag. Skipped with reduced motion. */
 function lockInRipple(x,y){
 if(document.body.classList.contains('reduce')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -874,11 +887,13 @@ document.body.appendChild(o);setTimeout(()=>o.remove(),2100);
 $('panelMenu').addEventListener('change',e=>{
 const t=e.target;
 if(t.id==='mGame'){setGame(t.checked);return}
-else{const id=t.dataset.p;SET.hidden=SET.hidden.filter(x=>x!==id);if(!t.checked)SET.hidden.push(id);if(t.checked)SET.focus=false}
+if(t.id==='mHwT'){HW.setOn(t.checked);return} // handwriting on/off (its own module redraws this menu)
+else{const id=t.dataset.p;SET.hidden=SET.hidden.filter(x=>x!==id);if(!t.checked)SET.hidden.push(id);if(t.checked){SET.focus=false;hwPanels=true}}
 applyPanels();
 });
 /* game mode on/off: from the Panels menu (desktop) or the ⋯ menu (phones) */
 function setGame(on){
+if(on&&document.body.classList.contains('hw')){toast('Handwriting works in normal mode. Switch to typing to play game mode.');return}
 on=!!on;if(on===!!SET.gamify)return;
 SET.gamify=on;if(on&&self.track)track('game-mode');
 if(on){SET.preGame=[...SET.hidden];SET.hidden=[...PANELS.map(p=>p.dataset.panel),'pet']}
