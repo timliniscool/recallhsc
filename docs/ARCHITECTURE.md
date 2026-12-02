@@ -126,7 +126,7 @@ The current task reloads only if the student is not in the middle of an answer (
 | App shell (35 files on beta, 34 on main) | precached as one versioned set, in a cache named after the site (`recallhsc-shell-<site>@<version>-<hash>`), and served cache-first |
 | Page navigations | cached `index.html`. Other `.html` pages such as the privacy page are served as themselves. Offline with nothing cached: a short notice |
 | Google Fonts | stylesheet stale-while-revalidate, font files cache-first |
-| `models/` (beta) | cache-first in a separate **`recallhsc-model-<version>`** cache that survives app updates |
+| `models/` (beta) | cache-first in a separate **`recallhsc-model-<site>@<version>`** (one per site) cache that survives app updates |
 | Supabase, GoatCounter, other sites | not intercepted, never cached |
 | `/beta/…` from the main site's worker | passed through to the network, so each site has its own worker |
 

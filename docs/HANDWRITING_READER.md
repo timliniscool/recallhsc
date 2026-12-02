@@ -27,7 +27,7 @@ This page covers what the reader is, how a page of ink becomes text, and how the
 | **Model** | TrOCR-small (vision Transformer encoder + text decoder), fine-tuned in seven rounds |
 | **Runs** | On the iPad, in a Web Worker, with [Transformers.js](https://github.com/huggingface/transformers.js) + ONNX Runtime Web (both bundled in the repo, not loaded from a CDN) |
 | **Hardware** | Image encoder in fp16 on **WebGPU** when available; text decoder quantised to **8-bit** on the CPU. Falls back to CPU for everything if WebGPU is missing |
-| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-r8`) that survives app updates |
+| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-<site>@r8`) that survives app updates |
 | **Current version** | **r8**, live on the beta |
 | **Accuracy** | 10.2% marked-word errors on writers the model never saw (round 7: 13.7%, round 6: 14.2%, round 5: 15.7% on the same lines), before guidance |
 | **Privacy** | Reading is fully on-device. Optional writing samples are write-only and can be switched off |
