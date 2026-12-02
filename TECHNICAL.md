@@ -2,12 +2,12 @@
 
 *The technical companion to the [README](README.md). The README covers what RecallHSC does and how to use it. This document covers how it works and why it was built this way.*
 
-RecallHSC looks like a typing app. Underneath, it combines classical algorithms, rule-based natural-language processing, local statistics, educational design and, in the beta, a fine-tuned vision-language model that runs on the iPad. Everything here was checked against the source code, and each section links to the files it describes.
+RecallHSC looks like a typing app. Underneath, it combines classical algorithms, rule-based natural-language processing, local statistics, educational design and a fine-tuned handwriting-reading model that runs on the student's device. Everything here was checked against the source code, and each section links to the files it describes.
 
 | Deep dive | What it covers |
 |---|---|
 | [docs/ALGORITHMS.md](docs/ALGORITHMS.md) | Essay parsing, dynamic-programming chunking, the recall engine, fuzzy marking and sequence alignment, statistics, tap-to-pick, complexity |
-| [docs/HANDWRITING_AI.md](docs/HANDWRITING_AI.md) | The beta handwriting reader: TrOCR, Pencil capture, guided decoding, probability-based rescue, on-device performance, training |
+| [docs/HANDWRITING_AI.md](docs/HANDWRITING_AI.md) | The handwriting reader: TrOCR, pen capture and palm rejection, guided decoding, probability-based rescue, on-device performance, training |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, persistence, service worker, cloud sync and conflict resolution, deployment, game rendering, known limitations |
 | [docs/CLOUD_SYNC.md](docs/CLOUD_SYNC.md) · [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | Sync setup, accessibility notes |
 
@@ -22,7 +22,7 @@ flowchart LR
     subgraph Device["Student's device"]
         UI["UI and task flow<br/>app.js"] --> ENG["Deterministic engine<br/>parse · chunk · queue · mark"]
         UI --> W["Web Worker<br/>long marking jobs"]
-        UI --> HW["Handwriting (beta)<br/>TrOCR in a worker"]
+        UI --> HW["Handwriting<br/>TrOCR in a worker"]
         UI <--> LS[("localStorage")]
         SW["Service worker<br/>offline cache"]
     end
@@ -109,9 +109,9 @@ Words typed past the end of the target are free, except in Verbatim. There are f
 
 See [ALGORITHMS.md §4](docs/ALGORITHMS.md#4-fuzzy-marking-and-sequence-alignment).
 
-## 6. The handwriting AI (beta)
+## 6. The handwriting AI
 
-On the [beta](https://timliniscool.github.io/recallhsc/beta/), iPad students write answers with Apple Pencil. The writing is read **on the iPad**, and nothing is uploaded for recognition. The pipeline is described in [HANDWRITING_AI.md](docs/HANDWRITING_AI.md).
+On tablets (on by default) and on any device where the student switches it on, students write answers by hand with a pen or a finger. The writing is read **on the device**, and nothing is uploaded for recognition. The model downloads only when handwriting is first used. The pipeline is described in [HANDWRITING_AI.md](docs/HANDWRITING_AI.md).
 
 **The model.** It is [TrOCR-small handwritten](https://huggingface.co/microsoft/trocr-small-handwritten) (Li et al., 2021):
 
@@ -236,13 +236,13 @@ Measured in Node: aligning a 5,000-word answer takes about 147 ms in the current
 
 ## 13. What is experimental, and what's next
 
-- **Production (main):** everything except handwriting.
-- **Experimental (beta):** handwriting with Apple Pencil, including sample collection and the fine-tuned reader. The model is evaluated on small, single-writer test sets, so its accuracy figures are indications, not benchmarks.
+- **Production (main):** everything, including handwriting (on by default on tablets) with sample collection and the fine-tuned reader. The model is evaluated on small test sets, so its accuracy figures are indications, not benchmarks.
+- **Beta:** new reader versions and features are tried there first.
 - **Known limitations:** listed in [ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-known-limitations).
 - **Possible future work (not implemented):**
   - incremental sync pulls;
   - spaced-repetition review scheduling;
-  - more writers in the handwriting training data before handwriting comes to the main site.
+  - more writers in the handwriting training data.
 
 ## References
 

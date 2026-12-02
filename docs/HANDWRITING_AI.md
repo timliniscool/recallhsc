@@ -1,8 +1,8 @@
-# RecallHSC handwriting AI (beta)
+# RecallHSC handwriting AI
 
-> **Status: experimental, iPad + Apple Pencil only, on the [beta site](https://timliniscool.github.io/recallhsc/beta/).** The code lives on the [`beta` branch](https://github.com/timliniscool/recallhsc/tree/beta). Files that exist only there are linked to that branch.
+> **Status: on the [main site](https://timliniscool.github.io/recallhsc/), on by default on tablets** (iPad, Android tablets, Windows or Chromebook tablets in tablet use, or any device a pen has been used on). Phones and computers start in typing and can switch handwriting on in Settings or the Panels menu (⋯ on small screens). The student's own choice always wins. New reader versions are tried on the [beta site](https://timliniscool.github.io/recallhsc/beta/) first.
 
-In the exam, HSC students write by hand. The beta lets them practise that way: they write each answer with Apple Pencil on lined paper, press **Check**, and the writing is read **on the iPad** and then marked by the same engine as typed answers ([ALGORITHMS.md §4](ALGORITHMS.md#4-fuzzy-marking-and-sequence-alignment)).
+In the exam, HSC students write by hand. RecallHSC lets them practise that way: they write each answer with a pen (or a finger) on lined paper, press **Check**, and the writing is read **on the device** and then marked by the same engine as typed answers ([ALGORITHMS.md §4](ALGORITHMS.md#4-fuzzy-marking-and-sequence-alignment)).
 
 The system has three layers, and this document keeps them separate:
 
@@ -12,9 +12,9 @@ The system has three layers, and this document keeps them separate:
 
 Main files:
 
-- [`app/js/handwriting/handwriting.js`](https://github.com/timliniscool/recallhsc/blob/beta/app/js/handwriting/handwriting.js): the page side (capture, lines, images, user interface).
-- [`app/js/handwriting/hw.worker.js`](https://github.com/timliniscool/recallhsc/blob/beta/app/js/handwriting/hw.worker.js): the model worker (inference, guidance, rescue).
-- [`app/models/recallhsc-trocr/`](https://github.com/timliniscool/recallhsc/tree/beta/app/models/recallhsc-trocr): the model files.
+- [`app/js/handwriting/handwriting.js`](https://github.com/timliniscool/recallhsc/blob/main/app/js/handwriting/handwriting.js): the page side (capture, lines, images, user interface).
+- [`app/js/handwriting/hw.worker.js`](https://github.com/timliniscool/recallhsc/blob/main/app/js/handwriting/hw.worker.js): the model worker (inference, guidance, rescue).
+- [`app/models/recallhsc-trocr/`](https://github.com/timliniscool/recallhsc/tree/main/app/models/recallhsc-trocr): the model files.
 
 ## Contents
 
@@ -66,7 +66,7 @@ A device downloads only one encoder: about 84 MB on the WebGPU path and about 63
 
 Inference runs in a Web Worker using [Transformers.js](https://github.com/huggingface/transformers.js) **4.3.2** with **ONNX Runtime Web 1.30.0**. Both are bundled in the repository (`js/vendor/transformers/`) and not loaded from a CDN. They run single-threaded (`numThreads = 1`), because GitHub Pages cannot send the headers that cross-origin isolation (and so multi-threaded WebAssembly) would need.
 
-**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r5`, with cache `recallhsc-model-r5`. Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records which model read it (`app_version: "beta · reader r5"`).
+**Versioning.** `MODEL_VERSION` in `handwriting.js` and `MODEL` in `sw.js` name the deployed model. It is currently `r8`, with cache `recallhsc-model-<site>@r8` (one per site, so main, beta and the music trial never delete each other's copy). Changing the model means bumping both. The service worker then keeps the new model in its own cache that survives app updates, and deletes the old one. Every marking report and handwriting sample records the site and which model read it (`app_version: "main · reader r8"`).
 
 A debug switch, `?m=xenova` on the worker URL, loads the original upstream weights for side-by-side comparison.
 
@@ -76,7 +76,7 @@ A debug switch, `?m=xenova` on the worker URL, loads the original upstream weigh
 
 ### 2.1 Capture
 
-- **Pencil only.** Only `pointerType === 'pen'` events draw, so palms and fingers resting on the screen are ignored.
+- **Pens, and palm rejection.** A `pointerType === 'pen'` event always draws. Until a pen has been seen on the device (in this visit, or remembered in `localStorage` from an earlier one), `touch` and `mouse` draw too, so a laptop or a tablet without a pen works; two fingers scroll the page. Once a pen is seen, `touch` pointers never draw (a hand resting on the screen) and a finger scrolls the page instead. A touch whose contact area is larger than about 30 CSS px (`PointerEvent.width/height`), a second finger, or a pen arriving mid-stroke discards the touch stroke.
 - **Every sample point.** Each `pointermove` contributes its coalesced events (`getCoalescedEvents()`), which keeps the full Pencil sampling rate even when the page renders slower.
 - **Point format.** Each point is stored as `[x, y, pressure]` in CSS pixels relative to the canvas. Pressure defaults to 0.5 when the device reports none.
 - **Rendering.** Each segment is drawn with width $(1.1 + 2.6\,\bar p)\cdot DPR$, where $\bar p$ is the mean pressure of its two ends, so harder pressure gives darker, thicker ink, as with a pen. $DPR$ is capped at 1.5 to keep canvas memory reasonable.
@@ -350,7 +350,8 @@ The upstream model was trained on scanned and printed handwriting. iPad ink look
 | 2 | round 1 | + synthetic essay-style lines | r2 |
 | 3 | round 2 | 157 hand-labelled real iPad lines (repeated 25×) mixed with 12,000 general lines | r3 |
 | 4 | round 2 (same recipe as round 3) | 279 hand-labelled real iPad lines, including a new passage | r4 |
-| 5 | round 4 recipe, init from the round-2 best | 533 hand-checked real iPad lines from three students | **r5 (current)** |
+| 5 | round 4 recipe, init from the round-2 best | 533 hand-checked real iPad lines from three students | r5 |
+| 6 | same recipe | 1,133 hand-checked real lines (600 new) | **r6 (current)** |
 
 **Results from the training logs.** These numbers come from small evaluation sets drawn from a single writer, so read them as indications, not benchmarks:
 
@@ -360,10 +361,10 @@ The upstream model was trained on scanned and printed handwriting. iPad ink look
 - *Round 4*, a passage no model had seen in training (41 lines): marked-word errors 20.6% (round 3) → 18.0% (round 4 recipe). General iPad-style CER 7.0%.
 - **Rejected:** 1,412 lines recovered from sideways-scanned SMHD pages, which did not improve results.
 
-**Sample collection (implemented).** On the beta, students contribute their handwriting unless they switch it off:
+**Sample collection (implemented).** Students using handwriting contribute samples unless they switch it off:
 
 - **What is sent:** line images (PNG), the expected text, what the reader read, the final answer, whether it passed, and the model version.
-- **Controls:** on by default for everyone using handwriting on the beta, with a switch in Settings; capped at 120 samples per device per day. Signed-in samples are linked to the account (so they're deleted with it); signed-out samples are sent anonymously, with no account attached.
+- **Controls:** on by default for everyone using handwriting, with a switch in Settings; capped at 120 samples per device per day. Signed-in samples are linked to the account (so they're deleted with it); signed-out samples are sent anonymously, with no account attached.
 - **Storage:** an insert-only Supabase table that no client can read back.
 - **Reports:** a student can also report a wrong marking ("misread"), which sends the same data.
 

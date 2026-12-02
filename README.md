@@ -7,7 +7,6 @@
 Free, in the browser, works offline.
 
 [![Open RecallHSC](https://img.shields.io/badge/Open-RecallHSC-0284c7?style=for-the-badge)](https://timliniscool.github.io/recallhsc/)
-[![Try the beta](https://img.shields.io/badge/iPad_beta-Handwriting-a855f7?style=for-the-badge)](https://timliniscool.github.io/recallhsc/beta/)
 
 ![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=000)
 ![No build step](https://img.shields.io/badge/build-none-22c55e)
@@ -24,7 +23,7 @@ Free, in the browser, works offline.
 Rereading a 1,000-word essay doesn't make it stick. RecallHSC has you **recall it from memory in small pieces, then join them into bigger ones**: a few words, a sentence, a quote and its analysis, a paragraph, the whole essay. Every attempt is marked, so you see exactly what you missed.
 
 - **Main site:** <https://timliniscool.github.io/recallhsc/>
-- **Beta (iPad handwriting):** <https://timliniscool.github.io/recallhsc/beta/>
+- **Beta (new features tried first):** <https://timliniscool.github.io/recallhsc/beta/>
 
 ## Features
 
@@ -34,15 +33,18 @@ Rereading a 1,000-word essay doesn't make it stick. RecallHSC has you **recall i
 - **Study tools.** Next-word hints, peek, a sentence map to jump anywhere, skip/retry/back, tap-to-pick words on phones, and start from any point in the essay.
 - **Stats.** Live typing telemetry and a memory profile: nemesis word, signature typo, slip point, hardest sentence, progress by word, sentence and paragraph.
 - **Rubric guide.** NESA rubrics, trial-question stats, exam tips, Module C exemplars and a writing booklet.
+- **Handwriting.** Write your answers by hand on lined paper, like the exam, read and marked on your device. On by default on tablets; one switch on computers and phones.
 - **Game mode.** A retro platformer powered by your recall, plus Don the falcon.
 - **Offline and installable.** Runs without a connection after the first visit and updates itself (never mid-answer).
 - **Optional cloud sync.** Sign in with an emailed code to sync essays, progress and settings. Everything works without an account.
 - **Accessible.** Keyboard-operable with shortcuts, screen-reader announcements, a plain text box mode, reduced motion, high contrast and adjustable text size.
 - **Private.** Essays stay in your browser. No cookies, no ads; anonymous usage counts can be switched off. See the [privacy policy](https://timliniscool.github.io/recallhsc/privacy.html).
 
-## iPad beta: write it by hand
+## Write it by hand
 
-HSC exams are handwritten, so the [beta](https://timliniscool.github.io/recallhsc/beta/) lets you practise with **Apple Pencil** on lined or blank paper. Press **Check** and your writing is read **on the iPad itself** by a custom handwriting reader (a fine-tuned TrOCR-small), then marked like a typed answer. Nothing is sent to a server to be read, and it works offline after a one-time download.
+HSC exams are handwritten, so RecallHSC lets you practise by hand on lined or blank paper. On a **tablet** (iPad, Android, or a Windows or Chromebook tablet) it's on by default: write with a pen, Apple Pencil or your finger. On a **computer or phone** you start in typing; switch handwriting on in **Settings** or the **Panels** menu (**⋯** on small screens). Your choice is remembered. When a pen is used, a hand resting on the screen is ignored (palm rejection).
+
+Press **Check** and your writing is read **on your device** by a custom handwriting reader (a fine-tuned TrOCR-small), then marked like a typed answer. Nothing is sent to a server to be read. The reader downloads once (about 107 MB on the server, less per device), only when you first write by hand, never if you only type, and then works offline.
 
 **[How the handwriting reader works and how it was trained →](docs/HANDWRITING_READER.md)**
 
@@ -76,10 +78,10 @@ app/                  the website (published to GitHub Pages)
   js/app.js           UI, state, storage, settings
   js/engine/          parsing, chunking and marking (shared by page, worker and tests)
   js/workers/         background marking worker
-  js/handwriting/     Apple Pencil capture and the on-device reader (beta)
+  js/handwriting/     pen and finger capture, palm rejection and the on-device reader
   js/sync/            optional cloud sync
   js/vendor/          bundled supabase-js, Transformers.js and ONNX Runtime
-  models/             the fine-tuned handwriting model (beta)
+  models/             the fine-tuned handwriting model (downloaded only when handwriting is used)
 docs/                 technical documentation
 supabase/             database schema and Row Level Security
 tests/                unit (node:test), end-to-end and accessibility (Playwright, axe-core)

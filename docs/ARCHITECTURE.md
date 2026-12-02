@@ -35,8 +35,8 @@ flowchart TB
         ENG["Engine (pure functions)<br/>text · parser · chunker · recall · marking · policies"]
         WM["worker-manager.js"]
         CW["compute.worker.js<br/>(marking, live accuracy, parsing)"]
-        HW["handwriting.js<br/>(beta: Pencil capture)"]
-        HWW["hw.worker.js<br/>(beta: TrOCR via Transformers.js / ONNX Runtime)"]
+        HW["handwriting.js<br/>(pen and finger capture)"]
+        HWW["hw.worker.js<br/>(TrOCR via Transformers.js / ONNX Runtime)"]
         LS[("localStorage<br/>essayRecall2.*")]
         SW["sw.js service worker<br/>shell, fonts, model caches"]
         SYNC["sync.js + conflict.js<br/>(optional)"]
@@ -67,7 +67,7 @@ Every script is a classic `<script>` loaded in this order ([`app/index.html`](..
 2. `worker-manager`, then `recall`
 3. `toolkit`, `app`, `pet`, `game`, `boot`, `a11y/dialogs`
 4. **Sync:** `sync/config` → `sync/conflict` → `sync/sync`
-5. `pwa`, `analytics`, `handwriting` (beta only), `beta-invite`, `feedback`
+5. `pwa`, `analytics`, `handwriting`, `beta-invite`, `feedback`
 
 | Module | Responsibility |
 |---|---|
@@ -84,7 +84,7 @@ Every script is a classic `<script>` loaded in this order ([`app/index.html`](..
 
 Modules communicate through shared globals and a few named singletons (`Game`, `Pet`, `RecallSync`, `HW`, `Toolkit`, `RecallFeedback`) rather than through an event bus. This is a deliberate choice: there is no bundler, so this is the simplest structure that works. The pure engine and merge code is kept separate from the stateful UI code, so the parts that most need testing can be tested in Node.
 
-The **Content Security Policy** restricts scripts to the site itself, and network connections to the site, Supabase and GoatCounter. Beta also allows `'wasm-unsafe-eval'` for ONNX Runtime, plus the Hugging Face hosts used by the `?m=xenova` comparison switch.
+The **Content Security Policy** restricts scripts to the site itself, and network connections to the site, Supabase and GoatCounter. It also allows `'wasm-unsafe-eval'` for ONNX Runtime (the handwriting reader). The beta additionally allows the Hugging Face hosts used by its `?m=xenova` comparison switch.
 
 ## 3. State and local persistence
 
@@ -94,8 +94,9 @@ Everything is stored under the prefix `essayRecall2.` in `localStorage`.
 |---|---|
 | `settings` | `SET`: marking mode, pass mark (`strict`, 60–100, default 88), chunk size (`phrase`, 2–7, default 4), reveal delay, accessibility options, view |
 | `lib` | uploaded essays `{id, title ≤ 60, text ≤ 200 000, kind, src, updated}`, at most 200 |
-| `state.<essayId>` | progress `S`: `g` (sentence), `ti` (task), `startG`, `learned[]`, `part`, `posAt`, `epoch`, `resetAt`, `rev`, `stats`, `game`, plus `hw` on beta |
+| `state.<essayId>` | progress `S`: `g` (sentence), `ti` (task), `startG`, `learned[]`, `part`, `posAt`, `epoch`, `resetAt`, `rev`, `stats`, `game`, `hw` (handwriting statistics, kept apart from the typing ones) |
 | `active` | the open essay |
+| `hw`, `penSeen`, `hwPaper`, `hwSamples`, `hwModelCached.<version>` | handwriting: the student's own on/off choice (`'1'`/`'0'`; absent means the device default), whether a pen has ever been used on this device, paper style, sample sharing, and whether the model is already downloaded |
 | `cloud`, `syncQueue`, `cloudStats`, `device`, `auth` | sync bookkeeping (§5) |
 
 **Validation.** Every value read from storage, a backup or the cloud passes through a sanitiser (`cleanSettings`, `cleanState`, `cleanLib`):
@@ -115,7 +116,7 @@ Corrupted or hostile data therefore cannot crash the app or bloat storage. An en
 - the most recent *move* wins the position (`posAt`, the time of a deliberate move);
 - partial progress takes the furthest value.
 
-The current task reloads only if the student is not in the middle of an answer (on beta that includes handwriting on the sheet). Statistics and game state are not merged between tabs: the tab that saves last wins.
+The current task reloads only if the student is not in the middle of an answer (that includes handwriting on the sheet). Statistics and game state are not merged between tabs: the tab that saves last wins.
 
 ## 4. Offline: the service worker
 
@@ -123,10 +124,11 @@ The current task reloads only if the student is not in the middle of an answer (
 
 | Request | Strategy |
 |---|---|
-| App shell (35 files on beta, 34 on main) | precached as one versioned set, in a cache named after the site (`recallhsc-shell-<site>@<version>-<hash>`), and served cache-first |
+| App shell (36 files) | precached as one versioned set, in a cache named after the site (`recallhsc-shell-<site>@<version>-<hash>`), and served cache-first |
 | Page navigations | cached `index.html`. Other `.html` pages such as the privacy page are served as themselves. Offline with nothing cached: a short notice |
 | Google Fonts | stylesheet stale-while-revalidate, font files cache-first |
-| `models/` (beta) | cache-first in a separate **`recallhsc-model-<version>`** cache that survives app updates |
+| `models/` | never precached. Cache-first on first use, in a separate **`recallhsc-model-<site>@<version>`** (one per site) cache that survives app updates |
+| `js/vendor/transformers/` (handwriting runtime and its `.wasm`) | never precached; fetched (and kept with the shell) only when a student first writes by hand |
 | Supabase, GoatCounter, other sites | not intercepted, never cached |
 | `/beta/…` from the main site's worker | passed through to the network, so each site has its own worker |
 
@@ -242,12 +244,13 @@ Tests, tools, docs and database files are excluded from the published site.
 
 | | main | beta |
 |---|---|---|
-| Handwriting (Pencil, TrOCR, model files, Transformers.js and ONNX Runtime) | none | yes |
-| CSP | `script-src 'self'` | adds `'wasm-unsafe-eval'` and the Hugging Face hosts |
-| Service worker | shell + fonts | adds the versioned model cache |
-| "Answer in progress" | text typed so far | text **or ink on the sheet** (sync, other tabs and auto-update never wipe handwriting) |
-| Don the falcon | normal chatter | mostly quiet while writing (chance-based) |
-| Reports | `main` | `beta · reader r4` |
+| Handwriting (TrOCR, model files, Transformers.js and ONNX Runtime) | yes: on by default on tablets, a switch on phones and computers | yes (new reader versions are tried here first) |
+| CSP | `script-src 'self' 'wasm-unsafe-eval'` | also the Hugging Face hosts (`?m=xenova`) |
+| Service worker | shell + fonts + the versioned model cache | the same, plus it leaves `/beta/music/` to its own worker |
+| Focus | as saved | on by default (kept separately from main's setting) |
+| Reports | `main · reader r8` (handwriting) or `main` | `beta · reader r8` or `beta` |
+
+**Who gets handwriting by default** (`deviceClass()` in `handwriting.js`): a tablet means an iPad (including iPadOS presenting as a Mac with more than one touch point), an Android device without "Mobile" in its user agent, or any device with a coarse primary pointer, no hovering pointer and a screen at least 600 CSS px on its short side (Windows and Chromebook tablets in tablet use). A pen once seen on the device (`penSeen`) also counts, unless the screen is phone-sized. Tablets start in handwriting; phones, laptops and desktops (touch screens included) start in typing. The student's own choice is stored and always wins. The model downloads only when handwriting is first really used.
 
 ## 9. Gamification and rendering
 
@@ -273,11 +276,11 @@ Game mode is a **retro canvas platformer driven entirely by recall**. It uses no
 A 32 × 24 pixel sprite on a canvas, updated every **110 ms**. Don has a small **state machine** of activities: idle, study, eat, scroll, fly, swim and sleep.
 
 - Transitions are timed. For example, Don falls asleep after 45 s with no activity, and from idle picks a random activity with cumulative weights .30/.55/.72/.86/1.
-- Typing or Pencil input wakes him into "study".
+- Typing or pen input wakes him into "study".
 - **Speech pacing:**
   - at most one line every 20–30 s;
   - while typing, only 25% of chances are taken;
-  - on the beta, while handwriting, 2% while the Pencil is moving and 6% in pauses;
+  - while handwriting, 2% while the pen is moving and 6% in pauses;
   - clicking Don always gets a reply.
 - With reduced motion he redraws about once a second.
 
@@ -293,4 +296,4 @@ Fixed since this document was first written (each with a regression test):
 - **Offline caches across sites.** Main and beta share one origin. Each site's shell cache is now named after its own scope (`recallhsc-shell-recallhsc@…`, `recallhsc-shell-recallhsc-beta@…`), so updating one site no longer deletes the other's offline copy ([`tests/unit/sw-caches.test.cjs`](../tests/unit/sw-caches.test.cjs)).
 - **Essay version counter.** The essay sanitiser now keeps the sync revision and version (`rev`, `ver`) across reloads, and renaming an essay bumps its version, so a newer title no longer loses to an older one from the cloud.
 - **Library edits sync straight away.** Adding, editing, copying or deleting an essay now notifies sync immediately.
-- **Handwriting hint** (beta). The hint's reading no longer turns runs of the letter "s" into spaces.
+- **Handwriting hint**. The hint's reading no longer turns runs of the letter "s" into spaces.
