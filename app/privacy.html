@@ -36,12 +36,12 @@ th{color:var(--ink);font-weight:600}
 <div class="top"><a class="brand" href="./">Recall<b>HSC</b></a><a class="back" href="./">← Back to RecallHSC</a></div>
 <article class="card">
 <h1>Privacy policy</h1>
-<p class="date">Last updated 28 November 2026</p>
+<p class="date">Last updated 2 December 2026</p>
 
 <div class="summary"><ul>
 <li><b>Your essays stay on your device</b> unless you sign in and turn on cloud sync.</li>
 <li><b>No cookies, no ads, no selling data.</b> Usage stats are anonymous and can be turned off.</li>
-<li><b>Handwriting is read on your iPad.</b> In the beta, signed-in users also share writing samples to improve the reader, unless they turn it off.</li>
+<li><b>Handwriting is read on your device.</b> When you write by hand, writing samples are also shared to improve the reader, unless you turn it off.</li>
 <li>Reporting a marking mistake is up to you, and sends only what's needed to check it.</li>
 <li>You can delete everything stored online from <b>Settings</b> at any time.</li>
 </ul></div>
@@ -60,14 +60,14 @@ th{color:var(--ink);font-weight:600}
 </ul>
 <p>Only your account can read your data: the database enforces this for every row. You can stop syncing, delete your online data, or delete your account in <b>Settings → Cloud sync</b>. Deleting your account removes everything stored online. Essays on your device are kept.</p>
 
-<h2>Handwriting (beta, iPad with Apple Pencil)</h2>
-<p>The handwriting reader runs entirely on your iPad. Its model is downloaded once from Hugging Face and then works offline. Reading your writing doesn't send it anywhere.</p>
-<p><b>Writing samples (beta only).</b> To make the reader better at real handwriting, the beta collects samples from <b>signed-in</b> users. This is on by default and you can turn it off at any time in <b>Settings → App → Share handwriting samples</b>. For each check, a sample contains:</p>
+<h2>Handwriting</h2>
+<p>On tablets you can write your answers by hand (it's on by default there; on computers and phones it's off until you switch it on). The handwriting reader runs entirely on your device. Its model (about 107 MB) is downloaded from this site the first time you write by hand, never if you only type, and then works offline. Reading your writing doesn't send it anywhere.</p>
+<p><b>Writing samples.</b> To make the reader better at real handwriting, RecallHSC collects samples of handwriting. This is on by default for everyone using handwriting and you can turn it off at any time in <b>Settings → App → Share handwriting samples</b>. Nothing is collected while you type. For each check, a sample contains:</p>
 <table>
 <tr><th>Included</th><th>Not included</th></tr>
-<tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (e.g. iPad)</td><td>Your name or email (samples are linked to your account only so they can be deleted with it)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
+<tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (tablet, phone or computer, or iPad)</td><td>Your name or email (if you're signed in, samples are linked to your account only so they can be deleted with it; if you're not, they're anonymous)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
 </table>
-<p>Samples are private: only the RecallHSC developer can see them, and they're used only to test and improve handwriting reading. They're deleted if you delete your account. To have your samples removed without deleting your account, open an issue on GitHub.</p>
+<p>Samples are private: only the RecallHSC developer can see them, and they're used only to test and improve handwriting reading. If you're signed in, they're deleted when you delete your account, or open an issue on GitHub to have them removed without deleting it. Samples sent while signed out aren't linked to anyone, so they can't be found or removed individually: switch sharing off first if you'd rather not send any.</p>
 
 <h2>Reporting a marking mistake</h2>
 <p>If you think a check was marked wrongly, <b>⚑ Report marking</b> under the result lets you tell us. A report contains the expected words, your answer, the marking mode, the kind of step, your optional note, and for handwriting, pictures of the written lines. It doesn't include your name or email. If you're signed in, the report is linked to your account so it's deleted with it. Reports are private, seen only by the RecallHSC developer, and used only to improve the marking.</p>
@@ -80,7 +80,6 @@ th{color:var(--ink);font-weight:600}
 <li><b>GitHub Pages</b> hosts the site. Like any web host, it may log basic request details such as IP addresses.</li>
 <li><b>Google Fonts</b> provides the typefaces.</li>
 <li><b>Supabase</b> stores cloud sync data (only if you sign in).</li>
-<li><b>Hugging Face</b> serves the handwriting model download (beta, iPad only).</li>
 <li><b>GoatCounter</b> counts anonymous visits (unless turned off).</li>
 </ul>
 
