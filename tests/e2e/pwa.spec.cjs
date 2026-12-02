@@ -8,7 +8,7 @@ test('manifest is valid and scoped to /recallhsc/; icons load',async({page,reque
   const res=await request.get(href);expect(res.status()).toBe(200);
   const m=await res.json();
   for(const k of ['id','name','short_name','start_url','scope','display','theme_color','background_color','icons'])expect(m[k],k).toBeTruthy();
-  expect(m.name).toBe('RecallHSC');expect(m.start_url).toBe('./');expect(m.scope).toBe('./');
+  expect(m.name).toBe('RecallHSC Music (beta)');expect(m.id).toBe('./');expect(m.start_url).toBe('./'); // its own installable app, wherever it is hostedexpect(m.scope).toBe('./');
   const sizes=m.icons.map(i=>i.sizes);expect(sizes).toContain('192x192');expect(sizes).toContain('512x512');
   expect(m.icons.some(i=>i.purpose==='maskable')).toBe(true);
   for(const i of m.icons){const r=await request.get(i.src);expect(r.status(),i.src).toBe(200)}

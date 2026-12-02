@@ -24,7 +24,7 @@ at exactly that point.
 * `buildQueue()` gives a figure one task, `{type:'figure', fig}`; at the end of its paragraph the full-paragraph recall
   follows. Text recalls that span a figure show it as a chip but only mark the words. At paragraph ends an earlier
   figure is sometimes asked again (`review:true`), so figures get spaced practice like sentences.
-* Progress: a learnt figure counts as 12 words towards "% memorised". **⋯ → Figures only (drill)** cycles through every
+* Progress: a learnt figure counts as 12 words towards "% memorised". **Figures only** (essay menu at the top, or ⋯ on phones) cycles through every
   figure in the essay.
 
 ## Figure data format (`js/music/figure.js`)

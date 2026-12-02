@@ -25,11 +25,11 @@ test('the figure is its own step, right after the words that cite it',async({pag
 test('tap the figure in and check: right notes pass, a wrong one is marked',async({page})=>{
   const errors=await openApp(page,{seed:seed(1),raw:{figMode:'"tap"'}});
   await expect(page.locator('.med-score svg')).toBeVisible();
-  // enter C D F (F instead of E) with the keyboard
+  // enter C F G (D and E wrong) with the keyboard: 67%, not a pass
   await page.locator('.med-score').focus();
-  for(const k of ['c','d','f'])await page.keyboard.press(k);
+  for(const k of ['c','f','g'])await page.keyboard.press(k);
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-sum')).toContainText('1 wrong pitch');
+  await expect(page.locator('.frec-sum')).toContainText('2 wrong pitch');
   await expect(page.locator('#bRetry')).toBeVisible();
   await page.locator('#bRetry').click();
   await page.locator('.med-score').focus();
@@ -65,7 +65,7 @@ test('pencil strokes on the pad: a real pointer stroke is recorded; fingers are 
 
 test('figures only: the drill cycles through every figure',async({page})=>{
   await openApp(page,{seed:seed(0),raw:{figMode:'"tap"'}});
-  await page.locator('#btnMore').click();await page.locator('#mFigDrill').click();
+  await page.locator('#essBtn').click();await page.locator('#essFigs').click();
   await expect(page.locator('#chip')).toHaveText('Fig. 1 · drill 1/2');
   await page.locator('#btnSkip').click();
   await expect(page.locator('#chip')).toHaveText('Fig. 2 · drill 2/2');

@@ -1001,13 +1001,13 @@ function renderSwitcher(){
 $('essName').textContent=essayTitle(ACTIVE);
 $('essPop').innerHTML=`<div class="ehead">Your essays</div>`+allEssays().map((e,i)=>{const p=pctOf(e.id);
 return `<button class="eitem ${e.id===ACTIVE?'on':''}" data-sw="${e.id}"${i<9?` title="Shortcut: ${IS_APPLE?'⌥':'Alt + '}${i+1}"`:''}><span class="edot"></span><span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">creative</span>':''}<span class="bar"><i style="width:${p}%"></i></span><span class="p">${p}%</span></button>`}).join('')+
-`<hr><div class="act"><button class="btn small primary" data-act="up">+ Upload</button><button class="btn small" data-act="manage">Manage</button><button class="btn small" data-act="start">Choose start</button></div>`;
+`<hr><div class="act"><button class="btn small primary" data-act="up">+ Upload</button><button class="btn small" data-act="manage">Manage</button><button class="btn small" data-act="start">Choose start</button>${SENTS.some(x=>x.role==='figure')?`<button class="btn small" data-act="figs" id="essFigs">${DRILL?'Leave figures only':'Figures only'}</button>`:''}</div>`;
 }
 $('essBtn').onclick=e=>{e.stopPropagation();renderSwitcher();const p=$('essPop');p.hidden=!p.hidden;$('essBtn').classList.toggle('open',!p.hidden);$('panelMenu').hidden=true;$('moreMenu').hidden=true;fitPop(p);if(!p.hidden)(p.querySelector('.eitem.on')||p.querySelector('.eitem')).focus()};
 $('essPop').addEventListener('click',e=>{
 e.stopPropagation();const b=e.target.closest('[data-sw],[data-act]');if(!b)return;
 $('essPop').hidden=true;$('essBtn').classList.remove('open');
-if(b.dataset.sw)switchEssay(b.dataset.sw);else if(b.dataset.act==='up')openUpload();else if(b.dataset.act==='start')openModal();else openEssay();
+if(b.dataset.sw)switchEssay(b.dataset.sw);else if(b.dataset.act==='up')openUpload();else if(b.dataset.act==='start')openModal();else if(b.dataset.act==='figs')DRILL?stopDrill():startDrill();else openEssay();
 });
 $('essPop').addEventListener('keydown',e=>{
 const it=[...$('essPop').querySelectorAll('.eitem')],i=it.indexOf(document.activeElement);
