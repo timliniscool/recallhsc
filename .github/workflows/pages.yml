@@ -84,8 +84,7 @@ jobs:
             publish beta-music _site/beta/music
             rm -rf _site/beta/music/models   # it uses the beta's model files
             sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/beta/music/index.html
-            grep -q 'content="noindex"' _site/beta/music/index.html || sed -i 's|<head>|<head>
-<meta name="robots" content="noindex">|' _site/beta/music/index.html
+            grep -q 'content="noindex"' _site/beta/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/music/index.html
             rm -f _site/beta/music/robots.txt _site/beta/music/sitemap.xml _site/beta/music/google*.html
           fi
           touch _site/.nojekyll
