@@ -128,7 +128,7 @@ The current task reloads only if the student is not in the middle of an answer (
 | Page navigations | cached `index.html`. Other `.html` pages such as the privacy page are served as themselves. Offline with nothing cached: a short notice |
 | Google Fonts | stylesheet stale-while-revalidate, font files cache-first |
 | `models/` | never precached. Cache-first on first use, in a separate **`recallhsc-model-<site>@<version>`** (one per site) cache that survives app updates |
-| `js/vendor/transformers/` (handwriting runtime and its `.wasm`) | never precached; fetched (and kept with the shell) only when a student first writes by hand |
+| `js/vendor/transformers/` (handwriting runtime, its `.wasm` and loaders) | never precached; cache-first on first use, in the same model cache, so app updates never download it again (rename `MODEL` when the runtime changes) |
 | Supabase, GoatCounter, other sites | not intercepted, never cached |
 | `/beta/…` from the main site's worker | passed through to the network, so each site has its own worker |
 

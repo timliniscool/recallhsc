@@ -56,3 +56,16 @@ test('typing-only visits cost nothing extra: no model, runtime or wasm file is p
   assert.ok(list.includes('js/handwriting/handwriting.js')&&list.includes('js/handwriting/hw.worker.js')); // small scripts only
   for(const u of list)assert.ok(!/^models\/|\.wasm$|\.onnx$|vendor\//.test(u),u);
 });
+
+// which cache a GET for this path is answered from (the fetch handler's routing)
+async function routedTo(path){
+  const sw=boot('https://timliniscool.github.io/recallhsc/',[]);let p=null;
+  sw.handlers.fetch({request:{method:'GET',url:'https://timliniscool.github.io/recallhsc/'+path,mode:'no-cors'},respondWith:x=>{p=x}});
+  if(!p)return null;await p;return sw.opened[0];
+}
+test('the handwriting model and its runtime (wasm, loaders) come from the model cache, so app updates never re-download them',async()=>{
+  for(const f of ['models/recallhsc-trocr/onnx/encoder_model_quantized.onnx','js/vendor/transformers/ort-wasm-simd-threaded.wasm','js/vendor/transformers/ort-wasm-simd-threaded.jsep.wasm','js/vendor/transformers/ort-wasm-simd-threaded.mjs','js/vendor/transformers/transformers.min.js'])
+    assert.equal(await routedTo(f),'recallhsc-model-recallhsc@r8',f);
+  assert.match(await routedTo('js/app.js'),/^recallhsc-shell-recallhsc@/); // the app itself stays in the versioned shell
+  assert.match(await routedTo('js/handwriting/hw.worker.js'),/^recallhsc-shell-recallhsc@/);
+});
