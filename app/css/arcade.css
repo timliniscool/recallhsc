@@ -69,7 +69,7 @@ body.gamify .rail .dot.l .st{background:var(--accent);border-color:var(--accent)
 .gbled,.gblabel,.gbhud{display:none}
 .gbextras{display:none}
 @media (max-width:640px){
-  body.gamify .card{min-height:0;margin:12px 0;padding-bottom:12px;background:#151a21;border-radius:12px 12px 32px 12px;box-shadow:0 0 0 2px var(--accent)}
+  body.gamify .card{flex:none;min-height:0;margin:12px 0;padding-bottom:12px;background:#151a21;border-radius:12px 12px 32px 12px;box-shadow:0 0 0 2px var(--accent)}
   body.gamify .prompt{order:-3;margin:12px 12px 8px;padding:9px 11px;font-size:10.5px;line-height:1.9}
   body.gamify .gbscreen{display:block;position:relative;order:-2;margin:0 12px 4px;padding:8px 8px 22px;background:#2a3140;border-radius:8px 8px 24px 8px}
   body.gamify .gbscreen #game{position:relative;inset:auto;display:block;width:100%;height:min(22vh,180px);border:2px solid #0b0f14;background:#7dd3fc}

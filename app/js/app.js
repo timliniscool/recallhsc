@@ -845,6 +845,7 @@ const deep=[
 ['Booklet pages',(st.words/250).toFixed(1)+' <small>written</small>'],
 ['Study time',fmtTime(st.time)],
 ];
+$('progKv').innerHTML=[['Study time',fmtTime(st.time)],['Attempts',st.att.toLocaleString()],['Passed',st.att?Math.round(st.pass/st.att*100)+'%':'—'],['Avg match',st.att?Math.round(st.accSum/st.att*100)+'%':'—'],['Best speed',st.bestWpm?st.bestWpm+' <small>wpm</small>':'—'],['Done by',eta?fmtTime(eta):'—']].map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
 $('deepKv').innerHTML=deep.map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
 $('hist').innerHTML=st.hist.map(([a,p])=>`<i class="${p?'':'f'}" style="height:${Math.max(4,a)}%" title="${a}%"></i>`).join('');
 $('histN').textContent=st.att?`${st.att} total`:'';
@@ -1282,7 +1283,8 @@ const tabs=[...$('setTabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(b=>
 const j={ArrowRight:i+1,ArrowDown:i+1,ArrowLeft:i-1,ArrowUp:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
 setTab(tabs[(j+tabs.length)%tabs.length].dataset.tab,true);
 });
-function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
+function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;
+requestAnimationFrame(()=>{const b=$('setTabs').querySelector('[aria-selected=true]');if(b&&!$('setModal').hidden)b.focus({preventScroll:true})}); /* start on the open section */if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
 function closeSettings(){$('setModal').hidden=true}
 $('setX').onclick=closeSettings;
 $('setModal').addEventListener('click',e=>{if(e.target.id==='setModal')closeSettings()});

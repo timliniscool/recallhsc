@@ -68,7 +68,7 @@ a{color:var(--accent-ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:focus:not(:focus-visible){outline:none}
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:500 var(--t1)/1 var(--sans);color:var(--muted);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r1)}
-.layer{position:relative;z-index:1}
+.layer{position:relative}
 #bg{position:fixed;left:0;top:-25vh;width:100vw;height:150vh;z-index:0;pointer-events:none;display:block}
 ::selection{background:var(--accent-soft);color:var(--ink)}
 /* scrollbars: slim and quiet */
@@ -164,7 +164,7 @@ a.btn{text-decoration:none}
 /* sidebar states: docked (wide), hidden (wide, toggled off), slide-over (narrow) */
 body.side-off .side{transform:translateX(-100%)}
 body.side-off{--sx:0px}
-.shell{position:relative;z-index:1;margin-left:var(--sx);min-height:100vh;min-height:100lvh}
+.shell{position:relative;margin-left:var(--sx);min-height:100vh;min-height:100lvh}
 /* handwriting wants every millimetre of paper: the sidebar becomes a slide-over and the rail closes */
 body.hw{--sx:0px}
 body.hw .side{transform:translateX(-100%)}
@@ -262,7 +262,7 @@ body.view-mem #viewMem,body.view-guide #viewGuide,body.view-stats #viewStats{dis
 body.rail-off .mem{grid-template-columns:minmax(0,1fr)}
 body.rail-off{--rx:0px}
 .center{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 32px}
-.card{position:relative;flex:1;width:100%;max-width:var(--canvas);margin:0 auto;padding:40px 0 32px;zoom:var(--fs,1)}
+.card{position:relative;flex:1;width:100%;max-width:var(--canvas);margin:0 auto;padding:clamp(24px,6vh,64px) 0 32px;zoom:var(--fs,1)}
 .card-head{display:flex;align-items:center;gap:8px;min-height:24px;margin-bottom:12px}
 .chip{display:inline-flex;align-items:center;gap:8px;font:600 var(--t2)/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);white-space:nowrap}
 .chip::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--accent)}
@@ -275,9 +275,11 @@ body.rail-off{--rx:0px}
 .queue{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 24px}
 .queue:empty{display:none}
 .queue .lbl{font:500 var(--t2)/1 var(--sans);color:var(--faint);margin-right:6px}
+@media (max-width:1279px){.queue .lbl{display:none}}
 .q{height:26px;min-width:26px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);font:500 var(--t2)/1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;transition:background-color var(--fast),color var(--fast),border-color var(--fast)}
 .q.done{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)}
 .q.cur{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+body.dark .q.cur{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
 @media (hover:hover){.q:not(.cur):hover{border-color:var(--line-2);color:var(--ink)}}
 @media (pointer:coarse){.q{height:36px;min-width:36px}}
 /* the prompt */
@@ -486,7 +488,7 @@ body.choice .foot:has(.wc)>*{display:none}
   body{--rx:0px}
   .mem{display:flex;flex-direction:column}
   .center{flex:1}
-  body:not(.rail-open) .rail{order:-1;align-self:stretch;position:relative;height:auto;overflow:visible;padding:8px 32px 0;background:none;border-left:0}
+  body:not(.rail-open) .rail{order:-1;align-self:stretch;position:relative;top:auto;height:auto;overflow:visible;padding:8px 32px 0;background:none;border-left:0}
   body:not(.rail-open) .rail .panel.mini{display:none}
   body:not(.rail-open) .rail .panel{padding:0;border:0;position:relative}
   body:not(.rail-open) .rail .ph,body:not(.rail-open) .maphint{display:none}
@@ -503,7 +505,8 @@ body.choice .foot:has(.wc)>*{display:none}
   body:not(.rail-open) .dot.ts::before{background:var(--line-2)}
   body:not(.rail-open) .dot.l.ts::before{background:var(--accent)}
   body:not(.rail-open) .dot.cur::before{background:var(--ink);transform:scaleY(2)}
-  body.rail-open .rail{position:fixed;top:0;right:0;bottom:0;z-index:31;width:min(340px,90vw);height:auto;padding:8px 12px calc(24px + env(safe-area-inset-bottom));box-shadow:var(--pop);animation:railIn var(--med) var(--ease)}
+  body.rail-open .rail{position:fixed;top:0;right:0;bottom:0;z-index:31;width:min(340px,90vw);height:auto;padding:0 12px calc(24px + env(safe-area-inset-bottom));box-shadow:var(--pop);animation:railIn var(--med) var(--ease)}
+  body.rail-open .rail .panel[data-panel=map] .ph{position:sticky;top:0;z-index:2;height:52px;margin:0 -12px;padding:0 4px 0 12px;background:var(--side);border-bottom:1px solid var(--line)}
 }
 @media (pointer:coarse) and (max-width:1099px){body:not(.rail-open) #map{height:36px}}
 
@@ -707,7 +710,7 @@ body:not(.hw) .card-head .hwbar{display:none}
   .dock .foot{order:-1;flex-basis:100%;min-height:0}
   .dock .foot:empty{display:none}
   .dock .tools{flex:1}
-  .rail{padding:8px 16px 0}
+  body:not(.rail-open) .rail{padding:8px 16px 0}
   .prompt{font-size:21px;min-height:72px}
   .typebox{font-size:19px;min-height:112px}
   .diff{font-size:18px}
