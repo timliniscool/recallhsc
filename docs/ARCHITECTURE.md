@@ -96,7 +96,7 @@ Everything is stored under the prefix `essayRecall2.` in `localStorage`.
 | `lib` | uploaded essays `{id, title ≤ 60, text ≤ 200 000, kind, src, updated}`, at most 200 |
 | `state.<essayId>` | progress `S`: `g` (sentence), `ti` (task), `startG`, `learned[]`, `part`, `posAt`, `epoch`, `resetAt`, `rev`, `stats`, `game`, `hw` (handwriting statistics, kept apart from the typing ones) |
 | `active` | the open essay |
-| `hw`, `penSeen`, `hwPaper`, `hwSamples`, `hwModelCached.<version>` | handwriting: the student's own on/off choice (`'1'`/`'0'`; absent means the device default), whether a pen has ever been used on this device, paper style, sample sharing, and whether the model is already downloaded |
+| `hw`, `penSeen`, `hwPaper`, `hwSamples`, `hwSampleAsk`, `hwModelCached.<version>` | handwriting: the student's own on/off choice (`'1'`/`'0'`; absent means the device default), whether a pen has ever been used on this device (tablet default only), paper style, sample sharing (`'on'`/`'off'`; absent means off on main, on on beta), whether the sharing invitation was answered, and whether the model is already downloaded |
 | `cloud`, `syncQueue`, `cloudStats`, `device`, `auth` | sync bookkeeping (§5) |
 
 **Validation.** Every value read from storage, a backup or the cloud passes through a sanitiser (`cleanSettings`, `cleanState`, `cleanLib`):

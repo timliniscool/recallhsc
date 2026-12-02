@@ -30,7 +30,7 @@ This page covers what the reader is, how a page of ink becomes text, and how the
 | **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-<site>@r8`) that survives app updates |
 | **Current version** | **r8**, live on the main site and the beta |
 | **Accuracy** | 10.2% marked-word errors on writers the model never saw (round 7: 13.7%, round 6: 14.2%, round 5: 15.7% on the same lines), before guidance |
-| **Privacy** | Reading is fully on-device. Optional writing samples are write-only and can be switched off |
+| **Privacy** | Reading is fully on-device. Writing samples are opt-in on the main site and write-only |
 
 **Model files** ([`app/models/recallhsc-trocr/onnx/`](https://github.com/timliniscool/recallhsc/tree/main/app/models/recallhsc-trocr/onnx)):
 
@@ -188,7 +188,7 @@ In the app, guided reading and the rescue step sit on top of this, so a correct-
 ## 6. Writing samples and privacy
 
 - **Reading is always on-device.** The ink and the line images never leave the device to be read.
-- **Samples are opt-out.** Students using handwriting send writing samples (line images, the expected text, what was read, the final answer and whether it passed) to help train the next round. Switch it off any time in **Settings → App**.
+- **Samples are opt-in.** On the main site nothing is sent unless the student switches sharing on (beta testers share unless they switch it off). Shared samples are writing samples (line images, the expected text, what was read, the final answer and whether it passed) to help train the next round. Switch it on or off any time in **Settings → App**.
 - **Write-only.** Samples go to an insert-only feedback table that no client can read back.
 - **Capped.** At most 120 samples per device per day.
 - **Tied to your account, or to nothing.** Signed in, a sample is linked to the account, so it is deleted along with the account. Signed out, it is sent anonymously with no account attached.

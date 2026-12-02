@@ -361,10 +361,10 @@ The upstream model was trained on scanned and printed handwriting. iPad ink look
 - *Round 4*, a passage no model had seen in training (41 lines): marked-word errors 20.6% (round 3) → 18.0% (round 4 recipe). General iPad-style CER 7.0%.
 - **Rejected:** 1,412 lines recovered from sideways-scanned SMHD pages, which did not improve results.
 
-**Sample collection (implemented).** Students using handwriting contribute samples unless they switch it off:
+**Sample collection (implemented).** On the main site, samples are **opt-in**: nothing is sent unless the student switches sharing on. On the beta, testers share unless they switch it off.
 
 - **What is sent:** line images (PNG), the expected text, what the reader read, the final answer, whether it passed, and the model version.
-- **Controls:** on by default for everyone using handwriting, with a switch in Settings; capped at 120 samples per device per day. Signed-in samples are linked to the account (so they're deleted with it); signed-out samples are sent anonymously, with no account attached.
+- **Controls:** off by default on the main site (a switch in Settings, and after three passed checks a one-line invitation under the result); on by default on the beta; capped at 120 samples per device per day. Signed-in samples are linked to the account (so they're deleted with it); signed-out samples are sent anonymously, with no account attached.
 - **Storage:** an insert-only Supabase table that no client can read back.
 - **Reports:** a student can also report a wrong marking ("misread"), which sends the same data.
 

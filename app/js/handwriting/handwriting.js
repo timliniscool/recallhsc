@@ -387,7 +387,8 @@ async function read(){
     last={images:await Promise.all(blobs.map(toDataURL)),read:rawRead.join(' / '),final:text,ok:phase==='ok'||phase==='review'};
     sendSample(last);
     const f=$('foot');
-    if(f){const s=document.createElement('span');s.className='hwstats';s.textContent=`✍ ${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`;f.insertBefore(s,f.querySelector('.spacer')||null)}
+    if(f){const s=document.createElement('span');s.className='hwstats';s.textContent=`✍ ${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`;f.insertBefore(s,f.querySelector('.spacer')||null);
+      askSamples(f,hs.pass)}
     if(self.announce)announce(`Handwriting: ${wpm} words per minute, ${sps} strokes per second.`);
   }catch(err){
     say('Couldn’t read the writing just now. Your ink is still here: try Check again.');clearReading();
@@ -395,12 +396,28 @@ async function read(){
 }
 
 /* ---------- writing samples: help improve the reader ----------
-   Signed in (linked to the account) or anonymous; on unless switched off in Settings > App. At most 120 a day from one device.
-   Sends the line pictures, what was read and marked, and the expected words, write-only to the feedback table. */
+   Signed in (linked to the account) or anonymous. At most 120 a day from one device. Sends the line pictures, what was
+   read and marked, and the expected words, write-only to the feedback table.
+   OPT-IN on the main site: nothing is sent unless the student switches sharing on (Settings > App, or the one-line
+   invitation under the result after a few passed checks). Beta testers agreed to share by joining the beta, so there it
+   stays on unless switched off. The setting is shared by both sites (one origin): 'on', 'off', or unset (the site's default). */
 let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
 const SAMPLES='essayRecall2.hwSamples';
-const samplesOn=()=>get(SAMPLES)!=='off';
+const BETA=/\/beta(\/|$)/.test(location.pathname);
+const samplesOn=()=>{const v=get(SAMPLES);return v==='on'||(BETA&&v!=='off')};
+function setSamples(v){put(SAMPLES,v?'on':'off');put(ASKED,'1');const ss=$('sHwSamples');if(ss)ss.checked=v}
+/* After a few passed handwriting checks, one unobtrusive line under the result invites the student to share samples.
+   Shown until they answer (either way) or dismiss it; never once they've decided. */
+const ASKED='essayRecall2.hwSampleAsk',ASK_AFTER=3;
+function askSamples(f,passes){
+  if(BETA||get(SAMPLES)!=null||get(ASKED)==='1'||passes<ASK_AFTER||$('hwAsk'))return;
+  const a=document.createElement('span');a.className='hwask';a.id='hwAsk';
+  a.innerHTML='<label><input type="checkbox" class="sw" id="hwAskSw"> <span>Share my handwriting samples to improve the reader</span></label> <a href="privacy.html" target="_blank" rel="noopener">What’s sent?</a> <button type="button" class="hwaskx" id="hwAskNo" aria-label="Not now">✕</button>';
+  f.insertBefore(a,f.querySelector('.spacer')||null);
+  $('hwAskSw').onchange=e=>{setSamples(e.target.checked);if(self.toast)toast(e.target.checked?'Thanks! Samples will be shared. Change this any time in Settings.':'Samples won’t be shared.')};
+  $('hwAskNo').onclick=()=>{put(ASKED,'1');a.remove()};
+}
 async function sendSample(s){
   try{
     if(!samplesOn()||!s||!s.images.length)return;
@@ -471,7 +488,7 @@ try{matchMedia('(any-hover: none)').addEventListener('change',()=>{
   if(choice()!==null||strokes.length||(typeof typed==='string'&&typed.trim())||(typeof phase!=='undefined'&&phase!=='type'))return;
   const d=byDefault();if(d!==on){on=d;apply()}})}catch(_){}
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
- const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>put(SAMPLES,ss.checked?null:'off')}}
+ const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
 /* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that
    fades away after a few seconds. It never touches the answer and is never read or marked. */
 const MARK_HOLD=5000,MARK_FADE=2500;
