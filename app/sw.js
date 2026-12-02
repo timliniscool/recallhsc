@@ -24,7 +24,9 @@ const SHELL='recallhsc-shell-'+SITE+'@'+VERSION+'-'+ASSET_HASH; // '@' ends the 
 const FONTS='recallhsc-fonts-v1';
 // the handwriting reader's model (~107 MB, models/): its own cache, kept across app updates and replaced only when
 // the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
-const MODEL='recallhsc-model-r8';
+// the beta's own model cache (same files, same name as the beta's worker uses), so the 107 MB model is stored once and
+// neither worker deletes it. Keep in step with MODEL in the beta's sw.js.
+const MODEL='recallhsc-model-recallhsc-beta@r8';
 const MODELS_PATH=new URL('../models/',self.registration.scope).pathname; // the parent site's models/
 // the music symbol classifier (js/music/model/). Not 'recallhsc-model-…': the main and beta workers delete every
 // model cache but their own by that prefix. Bump with MODEL_REV in js/music/symnet.js.
@@ -57,7 +59,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-')&&k!==MODEL)||(k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||/^recallhsc-model-r\d/.test(k)||(k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM))await caches.delete(k);
     await self.clients.claim();
   })());
 });

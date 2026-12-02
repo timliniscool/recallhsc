@@ -201,7 +201,7 @@ tests check that it loads only on the first Check and that a blocked model gives
   separate project). Backups move essays and figures between devices meanwhile.
 * The handwriting text reader's model is not shipped here: the worker loads the beta site's copy
   (`../../../models/` from `js/handwriting/` = `/recallhsc/beta/models/`), and this site's service worker serves those
-  requests cache-first from the beta's model cache (`recallhsc-model-r8`), so the ~107 MB download is shared. Keep
+  requests cache-first from the beta's model cache (`recallhsc-model-recallhsc-beta@r8`), so the ~107 MB download is shared. Keep
   `MODEL` in `sw.js` and `MODEL_VERSION` in `js/handwriting/handwriting.js` in step with the beta. Locally,
   `tools/serve.cjs` serves `/models/` from `RECALL_MODELS` (or a sibling beta checkout); the browser tests use a
   stand-in reader.
