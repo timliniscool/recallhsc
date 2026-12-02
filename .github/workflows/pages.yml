@@ -1,12 +1,13 @@
 # Publishes the site to GitHub Pages:
 #   main -> https://timliniscool.github.io/recallhsc/
 #   beta -> https://timliniscool.github.io/recallhsc/beta/   (when the branch exists; not indexed by search engines)
+#   beta-music -> https://timliniscool.github.io/recallhsc/beta/music/   (music-essay trial; same rules as beta)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
 name: Pages
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, beta-music]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +45,19 @@ jobs:
           ref: beta
           path: beta
 
+      - name: Check out beta-music (if it exists)
+        id: music
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" beta-music >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.music.outputs.exists == 'true'
+        with:
+          ref: beta-music
+          path: beta-music
+
       - name: Assemble the site
         run: |
           set -euo pipefail
@@ -64,6 +78,14 @@ jobs:
             sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/beta/index.html
             grep -q 'content="noindex"' _site/beta/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/index.html
             rm -f _site/beta/robots.txt _site/beta/sitemap.xml _site/beta/google*.html
+          fi
+          if [ -d beta-music ] && [ -d _site/beta ]; then
+            rm -rf _site/beta/music
+            publish beta-music _site/beta/music
+            rm -rf _site/beta/music/models   # it uses the beta's model files
+            sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/beta/music/index.html
+            grep -q 'content="noindex"' _site/beta/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/music/index.html
+            rm -f _site/beta/music/robots.txt _site/beta/music/sitemap.xml _site/beta/music/google*.html
           fi
           touch _site/.nojekyll
 
