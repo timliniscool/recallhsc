@@ -33,8 +33,8 @@ const titleOf=t=>{const w=t.trim().split(/\s+/).slice(0,6).join(' ');return w.le
 /* Settings. New fields (v2): mode (marking mode, Standard by default for everyone), reduce (reduced motion:
    null = follow the device), hc (high contrast), plainInput (standard text box instead of the styled one),
    fs (text size multiplier), keys (keyboard shortcuts on/off). Older saved settings simply lack them. */
-const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep','map'],focus:false,view:'mem',gsec:'common',
-  mode:'standard',reduce:null,lite:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,v:2};
+const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep'],focus:false,view:'mem',gsec:'common',
+  mode:'standard',reduce:null,lite:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,study:'chunks',theme:null,v:3};
 const DEFSTATS=()=>({modes:{},att:0,pass:0,words:0,chars:0,time:0,accSum:0,keys:0,bs:0,wpmSum:0,wpmN:0,bestWpm:0,bestBurst:0,flawless:0,rhythmSum:0,rhythmN:0,hes:0,longestPause:0,
 missed:{},typos:{},fails:{},slipSum:0,slipN:0,recAtt:0,recPass:0,bldAtt:0,bldPass:0,hours:{},cps:0,hist:[],retries:0,tasks:0,firstLetter:0,firstLetterN:0,taskMs:{build:[0,0],para:[0,0],essay:[0,0]}});
 const DEFSTATE=()=>({startG:0,g:0,ti:0,learned:[],started:false,stats:DEFSTATS()});
@@ -82,10 +82,13 @@ if(typeof o.reduce!=='boolean')o.reduce=null;
 if(typeof o.lite!=='boolean')o.lite=null; // lighter visuals: null = auto (on when this device is measured to be slow)
 for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
-if(o.view!=='mem'&&o.view!=='guide')o.view='mem';
+if(!['mem','guide','stats'].includes(o.view))o.view='mem';
+if(!['chunks','para','essay'].includes(o.study))o.study='chunks'; // study mode: chunk by chunk, paragraph recall, full essay recall
+if(o.theme!=='light'&&o.theme!=='dark')o.theme=null;          // appearance: null = match the device
 if(typeof o.gsec!=='string'||!/^[A-Za-z]{1,20}$/.test(o.gsec))o.gsec='common';
 o.hidden=o.hidden.filter(x=>x!=='settings'); // settings moved from a side panel into its own window
-o.v=2;
+if((num(raw&&raw.v)||0)<3)o.hidden=o.hidden.filter(x=>x!=='map'); // v3: the sentence map (outline) is shown by default
+o.v=3;
 o.gamify=!!o.gamify;if(o.preGame!==undefined&&!(Array.isArray(o.preGame)&&o.preGame.every(x=>typeof x==='string')))delete o.preGame;
 return o;
 }
@@ -173,6 +176,8 @@ const newLive=()=>({keys:0,bs:0,ins:[],gaps:[],hes:0,longest:0,samples:[],peak:0
 const $=id=>document.getElementById(id);
 const ta=$('ta'),typebox=$('typebox'),typedEl=$('typed'),mark=$('mark'),caret=$('caret'),prompt=$('prompt'),foot=$('foot');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// one icon set (the <symbol>s at the top of index.html): ic('check') -> an inline SVG that uses it
+const ic=(n,cls)=>`<svg class="ic${cls?' '+cls:''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // Apple keyboards (Mac, iPad Magic Keyboard): shortcuts use Control (⌃), never ⌘, so ⌘H/⌘P/⌘O keep their system meaning
 const IS_APPLE=/Mac|iPhone|iPad|iPod/.test(navigator.platform||'')||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0;
 const CTRL=IS_APPLE?'⌃':'Ctrl';
@@ -183,13 +188,30 @@ function mixTitle(t){const k=t.kind;if(k==='units')return `${VERB()} the last tw
 const ROLE={ts:'Topic sentence',quote:'Quote',analysis:'Analysis',lead:'Lead-in',context:'Point',heading:'Heading',line:'Line',prose:'Prose',anecdote:'Narrative',reflect:'Reflection',question:'Question',turn:'Turn'};
 const RCLS={ts:'ts',quote:'quote',analysis:'an',lead:'lead',context:'context',heading:'ts',line:'lead',prose:'context',anecdote:'lead',reflect:'context',question:'quote',turn:'ts'};
 
+/* Study modes (sidebar › Modes). 'chunks' is the normal sentence-by-sentence build-up. 'para' recalls one whole
+   paragraph at a time, starting from the one being learnt; 'essay' recalls the whole essay. The drills use the same
+   marking and statistics but leave the chunk position (S.g, S.ti) alone, so going back to chunks carries on there.
+   New modes plug in the same way: a task builder here, an entry in the sidebar, and a label in renderHead. */
+let DRILLP=null; // the paragraph being recalled in Paragraph mode
+function drillTask(){
+if(SET.study==='para'){
+  if(DRILLP==null||DRILLP>=PARAS.length)DRILLP=SENTS[Math.min(S.g,SENTS.length-1)].p;
+  const a=PSTART[DRILLP],b=a+PARAS[DRILLP].length-1,text=rangeText(a,b);
+  return{type:'para',rep:1,drill:'para',p:DRILLP,text,a,b,T:tokens(text)};
+}
+const text=rangeText(0,SENTS.length-1);
+return{type:'essay',drill:'essay',text,a:0,b:SENTS.length-1,T:tokens(text)};
+}
 function loadTask(fresh=true){retain=false;
 if(self.HW)HW.task();
 if(!SENTS.length){showEmpty();return}
+if(SET.study!=='chunks'){queue=[drillTask()];task=queue[0]} // Paragraph / Full essay modes: one long recall at a time
+else{
 if(S.g>=SENTS.length){showDone();return}
 queue=buildQueue(S.g);
 if(S.ti>=queue.length)S.ti=0;
 task=queue[S.ti];
+}
 if(fresh)tries=0;
 clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);
 phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;
@@ -204,12 +226,15 @@ if($('setModal').hidden&&$('upModal').hidden&&$('modal').hidden&&$('essayModal')
 function renderHead(){
 gbHud();
 const mb=$('modeBadge');if(mb)mb.textContent=attemptMode!=='standard'?MODES[attemptMode].label:'';
-const x=SENTS[S.g],chip=$('chip');
+const x=SENTS[Math.min(S.g,SENTS.length-1)],chip=$('chip');
 chip.className='chip'+(task.type==='para'||task.type==='unit'||task.type==='sent'||task.type==='motif'||task.type==='mix'?' para':task.type==='essay'?' essay':'');
-chip.textContent=task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k}/${task.n}`:`Build · chunk ${task.k}/${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
-$('ctx').innerHTML=`¶${x.p+1} · Sentence ${x.s+1} of ${PARAS[x.p].length} <span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>`;
+chip.textContent=task.drill?(task.drill==='para'?`Paragraph mode · ¶${task.p+1} of ${PARAS.length}`:'Full essay mode'):task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k}/${task.n}`:`Build · chunk ${task.k}/${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
+// the header's position read-out: paragraph, sentence, chunk (small tabular figures)
+const pp=task.drill==='para'?task.p:x.p;
+$('ctx').innerHTML=task.drill==='essay'?`<span class="pn">${PARAS.length} ¶</span><span class="ps"><b>${SENTS.length}</b> sentences</span>`:task.drill==='para'?`<span class="pn">¶${pp+1}</span><span class="ps"><b>${PARAS[pp].length}</b> sentences</span>`:
+`<span class="pn">¶${x.p+1}</span><span class="ps">Sentence <b>${x.s+1}</b>/${PARAS[x.p].length}</span>${task.type==='build'?`<span class="ps">Chunk <b>${task.k}</b>/${task.n}</span>`:''}<span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>`;
 $('tools').style.display='';
-$('btnBack').disabled=S.g===0&&S.ti===0;$('btnHint').disabled=false;
+$('btnBack').disabled=task.drill?!(task.drill==='para'&&task.p>0):S.g===0&&S.ti===0;$('btnHint').disabled=false;
 }
 // the verb for answering: 'Write' while handwriting with Apple Pencil (beta), otherwise 'Type'
 const WRITING=()=>document.body.classList.contains('hw'),VERB=()=>WRITING()?'Write':'Type';
@@ -241,8 +266,8 @@ prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}<
 (task.half===2&&task.k===1?`<div class="phint">…after “${esc(task.pre.split(/\s+/).slice(-3).join(' '))}”</div>`:'');
 }else{
 const first=items(task.text).filter(i=>i.norm).slice(0,2).map(i=>i.orig).join(' ');
-const title=task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='mix'?mixTitle(task):task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':VERB()+' the paragraph so far';
-prompt.innerHTML=`<div class="recall"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+const title=task.drill==='essay'?VERB()+(essayKind(ACTIVE)==='creative'?' the whole piece':' the whole essay'):task.drill==='para'?`${VERB()} paragraph ${task.p+1}`:task.type==='motif'?`Where did “${esc(task.phrase)}” first come up?`:task.type==='mix'?mixTitle(task):task.type==='sent'?VERB()+' the whole sentence':task.type==='essay'?(essayKind(ACTIVE)==='creative'?VERB()+' the whole piece so far':VERB()+' the whole essay so far'):task.type==='unit'?unitLabel(task):task.rep===1?VERB()+' the full paragraph':VERB()+' the paragraph so far';
+prompt.innerHTML=`<div class="recall"><div class="ico">${ic(task.drill==='essay'?'essay':task.type==='para'||task.drill?'para':'pen')}</div>
 <div><h3>${title}</h3><p>From memory · ${describeRange(task)} · ${task.T.length} words</p>${task.kind==='cont'?`<p class="contcue">“${esc(task.cue)}”</p>`:retain?`<p>Retry for retention: no cue this time.${rep1Pct!=null?` Last go: <b>${rep1Pct}%</b>.`:''}</p>`:`<p>Starts with <span class="cue">${esc(first)}…</span></p>`}</div></div>`;
 }
 }
@@ -252,7 +277,8 @@ typebox.classList.toggle('empty',!typed);
 $('phd').textContent=task&&task.type==='build'?'Start typing…':'Type from memory…';
 requestAnimationFrame(placeCaret);
 const U=tokens(typed).length,N=task?task.T.length:1;
-$('meterFill').style.width=Math.min(100,U/N*100)+'%';
+$('meterFill').style.transform=`scaleX(${Math.min(1,U/N)})`;
+$('btnCheck').disabled=!(phase==='type'&&typed.trim());
 const wc=document.querySelector('.foot .wc');if(wc)wc.textContent=`${U} / ${N} words`;
 }
 function placeCaret(){
@@ -264,18 +290,21 @@ if(over>typebox.scrollTop)typebox.scrollTop=over;
 }
 function renderFoot(extra){
 if(phase==='type'){
-foot.innerHTML=`<span class="wc"></span><span class="spacer"></span><span class="khint"><kbd>Enter</kbd> check <span class="dotsep">·</span> <kbd>${CTRL}</kbd><kbd>/</kbd> shortcuts</span>`;
+foot.innerHTML=`<span class="wc"></span><span class="spacer"></span>`;
 renderTyped();
 }else foot.innerHTML=extra;
+document.body.classList.toggle('answering',phase==='type');
+$('btnCheck').hidden=phase!=='type'; // one strong action in the dock: Check while answering; Continue or Retry after marking
 }
 function renderQueue(){
+if(task&&task.drill){$('queue').innerHTML=task.drill==='para'?'<span class="lbl">Paragraphs</span>'+PARAS.map((_,p)=>`<button class="q ${p<task.p?'done':''} ${p===task.p?'cur':''}" data-p="${p}" title="Paragraph ${p+1}">¶${p+1}</button>`).join(''):'';return}
 $('queue').innerHTML='<span class="lbl">This sentence</span>'+queue.map((t,i)=>{
 const l=t.type==='build'?(t.gk||t.k):t.type==='motif'?'Motif':t.type==='mix'?(MIX[t.kind]||['Recall'])[0]:t.type==='sent'?'Sentence':t.type==='unit'?unitLabel(t,true):t.type==='para'?(t.rep===1?'Full ¶':'¶ so far'):'Essay';
 const tt=t.type==='build'?`${t.half?'Half '+t.half+' · ':''}Chunk ${t.k}/${t.n}: ${t.shown[t.shown.length-1]}`:t.type==='motif'?`Motif: “${t.phrase}”`:t.type==='mix'?'Recall '+(MIX[t.kind]||['',''])[1]:t.type==='sent'?'Whole sentence recall':t.type==='unit'?unitLabel(t):t.type==='para'?'Paragraph recall':'Whole essay recall';
 return `<button class="q ${i<S.ti?'done':''} ${i===S.ti?'cur':''}" data-i="${i}" title="${esc(tt)}">${l}</button>`;
 }).join('');
 }
-$('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)return;S.ti=+b.dataset.i;loadTask()});
+$('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)return;if(b.dataset.p!=null){DRILLP=+b.dataset.p;loadTask();return}S.ti=+b.dataset.i;loadTask()});
 
 /* The hidden answer box holds only the last few words; the rest of the answer is kept here (taPre). iPadOS Safari
    re-sends the whole text around the caret to its keyboard system (predictions, autocorrect) on every key, so a long
@@ -333,7 +362,7 @@ typebox.addEventListener('mousedown',e=>{e.preventDefault();focusTa()});
 $('card').addEventListener('click',e=>{if(!e.target.closest('button'))focusTa()});
 
 document.addEventListener('keydown',e=>{
-if(SET.view!=='mem'||!$('howto').hidden)return;
+if(SET.view!=='mem'||!$('howto').hidden||!$('cmdk').hidden)return;
 if(e.target.id==='essaySel')return;
 if(!$('upModal').hidden||!$('setModal').hidden)return;
 if(!$('essayModal').hidden){if(e.key==='Escape')closeEssay();return}
@@ -440,7 +469,9 @@ const cells=[
 ['Finish in',fmtS(c.eta)],
 ];
 $('liveKv').innerHTML=cells.map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
-$('hud').innerHTML=`<span><b>${Math.round(c.wpm)}</b>wpm</span><span><b>${Math.round(c.burst)}</b>burst</span><span><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b>match</span><span><b>${c.rhythm??'—'}</b>rhythm</span><span><b>${c.left}</b>words left</span>`;
+$('hud').innerHTML=`<span><b>${Math.round(c.wpm)}</b>wpm</span><span><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b>match</span><span><b>${c.left}</b>left</span>`;
+$('mlDot').classList.toggle('on',!!typing);
+$('mlTrio').innerHTML=`<div><b>${Math.round(c.wpm)}</b><span>wpm</span></div><div><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b><span>match</span></div><div><b>${c.left}</b><span>words left</span></div>`;
 drawSpark();
 }
 function drawSpark(){
@@ -448,22 +479,21 @@ const cv=$('spark');if(!cv.offsetWidth)return;
 const dpr=Math.min(2,devicePixelRatio||1),w=cv.offsetWidth,h=cv.offsetHeight;
 if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
 const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
-const s=L.samples;
-x.strokeStyle='#e3edf8';x.lineWidth=1;x.setLineDash([3,4]);x.beginPath();x.moveTo(0,h-1);x.lineTo(w,h-1);x.stroke();x.setLineDash([]);
-if(s.length<2){x.fillStyle='#94a3b8';x.font='11px Inter';x.fillText('your speed shows up here as you '+(WRITING()?'write':'type'),4,h/2+4);return}
+const s=L.samples,cs=getComputedStyle(document.body),tok=n=>cs.getPropertyValue(n).trim(),acc=tok('--sky-fill')||'#0ea5e9';
+x.strokeStyle=tok('--line')||'#e3edf8';x.lineWidth=1;x.setLineDash([3,4]);x.beginPath();x.moveTo(0,h-1);x.lineTo(w,h-1);x.stroke();x.setLineDash([]);
+if(s.length<2){x.fillStyle=tok('--faint')||'#94a3b8';x.font='12px Inter';x.fillText('your speed shows up here as you '+(WRITING()?'write':'type'),4,h/2+4);return}
 const mx=Math.max(40,...s.map(v=>v.b),...s.map(v=>v.w))*1.1,N=Math.max(s.length,30),px=i=>i/(N-1)*w,py=v=>h-3-(v/mx)*(h-8);
 x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.b)):x.moveTo(px(i),py(v.b)));
-x.strokeStyle='rgba(124,58,237,.45)';x.lineWidth=1.2;x.stroke();
-const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(14,165,233,.28)');gr.addColorStop(1,'rgba(14,165,233,0)');
+x.strokeStyle=tok('--data2')||'#8b7cf6';x.lineWidth=1.25;x.globalAlpha=.7;x.stroke();x.globalAlpha=1; // burst
 x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.w)):x.moveTo(px(i),py(v.w)));
-x.lineTo(px(s.length-1),h);x.lineTo(0,h);x.closePath();x.fillStyle=gr;x.fill();
+x.lineTo(px(s.length-1),h);x.lineTo(0,h);x.closePath();x.fillStyle=acc;x.globalAlpha=.08;x.fill();x.globalAlpha=1; // flat tint under the line
 x.beginPath();s.forEach((v,i)=>i?x.lineTo(px(i),py(v.w)):x.moveTo(px(i),py(v.w)));
-x.strokeStyle='#0ea5e9';x.lineWidth=2;x.lineJoin='round';x.stroke();
-const l=s[s.length-1];x.beginPath();x.arc(px(s.length-1),py(l.w),3,0,7);x.fillStyle='#0ea5e9';x.fill();
+x.strokeStyle=acc;x.lineWidth=1.75;x.lineJoin='round';x.stroke();
+const l=s[s.length-1];x.beginPath();x.arc(px(s.length-1),py(l.w),3,0,7);x.fillStyle=acc;x.fill();
 }
 let liveTick=0;
 setInterval(()=>{
-if(SET.view!=='mem'||!L||!task)return;
+if(SET.view==='guide'||!L||!task)return;
 if(self.RECALL_LITE&&(phase==='type'||(liveTick++&1)))return; // lighter visuals: nothing while typing, then once a second
 if(phase==='type'&&t0){const c=liveCalc();L.samples.push({w:c.wpm,b:c.burst});if(L.samples.length>120)L.samples.shift();L.peak=Math.max(L.peak,c.burst)}
 renderLive();
@@ -478,7 +508,7 @@ if(phase!=='type'||!task||composing)return;
 clearTimeout(autoT);
 const myTask=task,myTyped=typed,essay=ACTIVE,epoch=S.resetAt||0,token=++markSeq;
 const payload={text:myTask.text,typed:myTyped,mode:attemptMode,strict:SET.strict,startInside:taskQuoteStart(myTask)};
-phase='marking';typebox.classList.add('marking');
+phase='marking';typebox.classList.add('marking');$('btnCheck').disabled=true;
 const apply=res=>{
   if(res===COMPUTE.STALE||token!==markSeq||task!==myTask||ACTIVE!==essay||(S.resetAt||0)!==epoch||phase!=='marking')return; // out of date: ignore
   typebox.classList.remove('marking');finishCheck(res,myTyped);
@@ -526,18 +556,18 @@ if(task.rep===1&&tries===1&&!retain)confetti(false); // a full paragraph, first 
 Game.pass(task,r.ok);gbHud();
 if(motionOn()&&window.bgBurst){const r2=card.getBoundingClientRect();bgBurst(r2.left+r2.width/2,r2.top+r2.height/2)}
 showDiff(r,U,true,res);
-const stats=`<span class="resmsg ok">✓ ${pct===100?'Perfect':pct+'% match'}</span><span>${wpm} wpm</span><span>${(secs/Math.max(1,task.T.length)).toFixed(2)} s/word</span>${tries>1?`<span>Try ${tries}</span>`:''}<span class="spacer"></span>`;
+const stats=`<span class="resmsg ok">${ic('check')}${pct===100?'Perfect':pct+'% match'}</span><span>${wpm} wpm</span><span>${(secs/Math.max(1,task.T.length)).toFixed(2)} s/word</span>${tries>1?`<span>Try ${tries}</span>`:''}<span class="spacer"></span>`;
 save();renderSide();
 announce(`Passed, ${pct}% match.${task.type==='build'?'':' Press Enter to continue.'}`);
 if(task.type==='build'){
 // chunks: show the marking for the set delay, then move on (Enter moves on straight away)
-renderFoot(stats+`<button class="btn small" id="bCont">Next <kbd>Enter</kbd></button>`);
+renderFoot(stats+`<button class="btn primary" id="bCont">Next <kbd>Enter</kbd></button>`);
 $('bCont').onclick=advance;
 passT=setTimeout(advance,SET.delay*1000);
 }else{
 // longer recalls: stay on the marking until the student is ready
 phase='review';
-renderFoot(stats+`<button class="btn small" id="bAgain" title="Do it again from memory with no cue, to make it stick">↻ Retry for retention</button><button class="btn primary small" id="bCont">Continue <kbd>Enter</kbd></button>`);
+renderFoot(stats+`<button class="btn small" id="bAgain" title="Do it again from memory with no cue, to make it stick">${ic('retry')}Retry for retention</button><button class="btn primary" id="bCont">Continue <kbd>Enter</kbd></button>`);
 $('bCont').onclick=advance;$('bAgain').onclick=()=>retry(true);
 }
 }else{
@@ -545,8 +575,8 @@ const g=firstErr<0?task.b:sentenceAtToken(task,firstErr);st.fails[g]=(st.fails[g
 phase='fail';typebox.classList.add('bad');card.classList.add('flash-bad');Pet.event('fail');Game.fail();
 showDiff(r,U,false,res);
 const qFail=res.quote&&res.quote.bad.length&&r.acc*100>=SET.strict;
-renderFoot(`<span class="resmsg bad">✗ ${pct}% · ${qFail?`${res.quote.bad.length} quote word${res.quote.bad.length>1?'s':''} wrong`:'need '+SET.strict+'%'}</span><span>${firstErr>=0?'First slip at word '+(firstErr+1):''}</span><span class="spacer"></span>
-<button class="btn primary small" id="bRetry">Retry <kbd>Enter</kbd></button><button class="btn small" id="bSkip">Skip <kbd>Tab</kbd></button>`);
+renderFoot(`<span class="resmsg bad">${ic('x')}${pct}% · ${qFail?`${res.quote.bad.length} quote word${res.quote.bad.length>1?'s':''} wrong`:'need '+SET.strict+'%'}</span><span>${firstErr>=0?'First slip at word '+(firstErr+1):''}</span><span class="spacer"></span>
+<button class="btn small" id="bSkip">Skip <kbd>Tab</kbd></button><button class="btn primary" id="bRetry">${ic('retry')}Retry <kbd>Enter</kbd></button>`);
 $('bRetry').onclick=retry;$('bSkip').onclick=skip;
 announce(`Not yet: ${pct}% match${qFail?', with a quote slip':''}, need ${SET.strict}%. ${r.ops.filter(o=>o.op==='sub').length} wrong, ${r.ops.filter(o=>o.op==='del').length} missed. Press Enter to retry.`);
 save();renderSide();
@@ -569,7 +599,7 @@ ptr=ii+1;
 flush(its.length);
 prompt.classList.remove('veil');
 const has=k=>r.ops.some((o,i)=>o.op===k&&(k!=='ins'||i<r.ops.length-r.trail));
-const keys=[has('sub')&&'<span><i style="background:#fde68a"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i style="background:#fecaca"></i>missed</span>',has('ins')&&'<span><i style="background:#e2e8f0"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
+const keys=[has('sub')&&'<span><i class="lg-sub"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i class="lg-del"></i>missed</span>',has('ins')&&'<span><i class="lg-ins"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
 const note=passed?(keys?'Passed. Have a quick look at what slipped.':'Nailed it.'):'Have a read, then go again.';
 prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<span>${note}</span></div>`;
 }
@@ -579,6 +609,7 @@ job of undoing typing; it only steps back once there is nothing left to undo, or
 function back(){
 if(phase==='done'||!SENTS.length)return;
 clearTimeout(passT);passT=0;clearTimeout(autoT);
+if(SET.study!=='chunks'){if(SET.study==='para'&&task&&task.p>0){DRILLP=task.p-1;loadTask()}return}
 if(S.ti>0)S.ti--;
 else if(S.g>0){S.g--;S.ti=buildQueue(S.g).length-1}
 else return;
@@ -588,7 +619,9 @@ clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1400);
 }
 function retry(keep){retain=keep===true;if(self.HW)HW.task();clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
 function skip(){clearTimeout(passT);passT=0;next()}
-function next(){clearTimeout(passT);passT=0;S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}const fin=S.g>=SENTS.length&&SENTS.length>0;loadTask();
+function next(){clearTimeout(passT);passT=0;
+if(SET.study!=='chunks'){if(SET.study==='para'&&task)DRILLP=(task.p+1)%PARAS.length;loadTask();return} // drills: the next paragraph, or the essay again
+S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}const fin=S.g>=SENTS.length&&SENTS.length>0;loadTask();
 if(fin){confetti(true);Pet.event('finish');if(self.track)track('essay-finished')}}
 /* Celebrations: confetti over the page. Big for finishing the whole essay, a small pop for nailing a full paragraph.
    Brief, after the typing is done; reduced motion skips the animation. */
@@ -597,7 +630,7 @@ function confetti(big){
   const c=document.createElement('canvas');c.className='confetti';c.setAttribute('aria-hidden','true');document.body.appendChild(c);
   const d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;c.width=W*d;c.height=H*d;const x=c.getContext('2d');x.scale(d,d);
   const card=$('card').getBoundingClientRect(),cx=card.left+card.width/2,cy=Math.max(80,card.top+40);
-  const cols=['#38bdf8','#a78bfa','#f472b6','#fbbf24','#34d399','#fb7185','#60a5fa'];
+  const cols=['#0ea5e9','#38bdf8','#0369a1','#7dd3fc','#15803d','#94a3b8'];
   const n=big?(self.RECALL_LITE?90:170):(self.RECALL_LITE?24:40),P=[];
   for(let i=0;i<n;i++){const an=big?-Math.PI/2+(Math.random()-.5)*2.2:-Math.PI/2+(Math.random()-.5)*1.6,sp=big?7+Math.random()*9:4+Math.random()*5;
     P.push({x:big?W*(.2+Math.random()*.6):cx+(Math.random()-.5)*card.width*.5,y:big?H+10:cy,vx:Math.cos(an)*sp*(big?.6:1),vy:Math.sin(an)*sp*(big?1.25:1),r:Math.random()*6.3,vr:(Math.random()-.5)*.3,w:5+Math.random()*5,h:3+Math.random()*4,c:cols[i%cols.length]})}
@@ -632,6 +665,7 @@ clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
 focusTa();
 }
 $('btnHint').onclick=hint;
+$('btnCheck').onclick=()=>{if(phase==='type'&&typed.trim()){check();if(!choiceOn())focusTa()}};
 
 /* ---------- tap-to-pick mode (phones): choose each next word from three ---------- */
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
@@ -641,7 +675,7 @@ function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice
 function applyChoice(){
 const on=choiceOn();document.body.classList.toggle('choice',on);
 ta.readOnly=on;ta.inputMode=on?'none':'text';if(on)ta.blur();
-$('mChoice').textContent=on?'Switch to typing':'Tap-to-pick words';
+$('mChoice').querySelector('span').textContent=on?'Switch to typing':'Tap-to-pick words';
 $('phd').textContent=on?'Tap the next word below…':'Start typing…';
 renderChoices();
 }
@@ -730,7 +764,7 @@ const K=(...k)=>k.map(x=>`<kbd>${x}</kbd>`).join('');
 const row=(l,k)=>`<div class="krow"><span>${l}</span><span>${k}</span></div>`;
 $('keysPop').innerHTML='<div class="kh">While typing</div>'+row('Check',K('Enter'))+row('Next word',K(CTRL,'H'))+row('Hold: paragraph so far',K(CTRL,'P'))+row('Hold: whole essay',K(CTRL,'O'))+row('Back one step <small>(empty box)</small>',K(CTRL,'Z'))+
 '<div class="kh">After marking</div>'+row('Continue / retry',K('Enter'))+row('Skip',K('Tab'))+
-'<div class="kh">Anywhere</div>'+row('Switch essay',K(IS_APPLE?'⌥':'Alt','1–9'))+row('This list',K(CTRL,'/'));
+'<div class="kh">Anywhere</div>'+row('Jump to essay, mode or setting',K(IS_APPLE?'⌘':'Ctrl','K'))+row('Switch essay',K(IS_APPLE?'⌥':'Alt','1–9'))+row('This list',K(CTRL,'/'));
 })();
 function placeKeys(){
 const p=$('keysPop');if(p.hidden)return;
@@ -758,16 +792,17 @@ $('tools').addEventListener('pointerdown',hide);
 addEventListener('scroll',hide,{passive:true});
 })();
 $('btnKeys').onclick=e=>{e.stopPropagation();toggleKeys()};
-function endScreen(title,msg,btn,fn){
+function endScreen(title,msg,btn,fn,alt){
 phase='done';task=null;
 $('chip').className='chip';$('chip').textContent=title;$('ctx').textContent='';
 $('tools').style.display='none';clearTimeout(passT);
-prompt.innerHTML=`<div class="done-wrap"><h2>${title}</h2><p style="font-family:var(--sans);color:var(--muted)">${msg}</p></div>`;
-typedEl.textContent='';$('queue').innerHTML='';$('meterFill').style.width='0';
-foot.innerHTML=`<span class="spacer"></span><button class="btn primary small" id="bEnd">${btn}</button>`;
-$('bEnd').onclick=fn;renderSide();save();
+prompt.innerHTML=`<div class="done-wrap"><h2>${title}</h2><p>${msg}</p></div>`;
+typedEl.textContent='';$('queue').innerHTML='';$('meterFill').style.transform='scaleX(0)';
+foot.innerHTML=`<span class="spacer"></span>${alt?`<button class="btn" id="bEndAlt">${alt[0]}</button>`:''}<button class="btn primary" id="bEnd">${btn}</button>`;
+$('btnCheck').hidden=true;document.body.classList.remove('answering');
+$('bEnd').onclick=fn;if(alt)$('bEndAlt').onclick=alt[1];renderSide();save();
 }
-const showDone=()=>endScreen('🎉 That’s the whole essay','You’ve learnt every sentence. Want another go? Pick where to start.','Choose a start',openModal);
+const showDone=()=>endScreen('That’s the whole essay','You’ve learnt every sentence. Recall it all from memory, or pick where to start another go.','Choose a start',openModal,['Recall the full essay',()=>self.setStudy&&setStudy('essay')]);
 const showEmpty=()=>endScreen('No essay yet','Paste one in and you’re away.','Upload essay',openUpload);
 
 /* ---------- side panels ---------- */
@@ -775,14 +810,22 @@ function fmtTime(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%36
 const topOf=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
 function renderSide(){
 const lw=learnedWords(),pct=Math.min(1,lw/TOTALW),P=Math.round(pct*100);
+const sDone=SENTS.filter((_,g)=>S.learned[g]).length;
+const paraDone=PARAS.filter((ss,p)=>ss.every((_,s)=>S.learned[PSTART[p]+s])).length;
 $('ringPct').textContent=P+'%';$('leftPct').textContent=(100-P)+'% left';
 $('wordsLeft').textContent=(TOTALW-lw).toLocaleString();
-$('sentDone').textContent=`${SENTS.filter((_,g)=>S.learned[g]).length}/${SENTS.length}`;
-const paraDone=PARAS.filter((ss,p)=>ss.every((_,s)=>S.learned[PSTART[p]+s])).length;
+$('sentDone').textContent=`${sDone}/${SENTS.length}`;
 $('paraDone').textContent=`${paraDone}/${PARAS.length}`;
 $('ringArc').style.strokeDashoffset=314.16*(1-pct);
-$('tbFill').style.width=pct*100+'%';$('topPct').textContent=P+'% memorised';
-if(!$('essPop').hidden)renderSwitcher();if(!$('essayModal').hidden&&!$('mgListView')?.hidden)mgList();
+$('tbFill').style.transform=`scaleX(${pct})`;$('topPct').textContent=P+'% memorised';
+// outline rail: compact progress
+$('mpPct').textContent=P+'%';$('mpBar').style.transform=`scaleX(${pct})`;
+$('mpMeta').innerHTML=`<span><b>${(TOTALW-lw).toLocaleString()}</b> words to go</span><span><b>${sDone}</b>/${SENTS.length} sentences</span><span><b>${paraDone}</b>/${PARAS.length} ¶</span>`;
+$('mapMeta').textContent=SENTS.length?`${sDone}/${SENTS.length}`:'';
+// stats: by paragraph
+$('paraBars').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;return `<div class="pbar"><b>¶${p+1}</b><span class="t"><i style="transform:scaleX(${n/ss.length})"></i></span><span class="n">${n}/${ss.length}</span></div>`}).join('');
+$('statsSub').textContent=essayTitle(ACTIVE);
+renderSwitcher();if(!$('essayModal').hidden&&!$('mgListView')?.hidden)mgList();
 const st=self.RecallCloud?RecallCloud.displayStats(ACTIVE,S.stats):S.stats;
 const nem=topOf(st.missed)[0],typo=topOf(st.typos)[0],hard=topOf(st.fails)[0];
 const hrs=st.time/3600,rate=hrs>0.01?lw/hrs:0,eta=rate?(TOTALW-lw)/rate*3600:null;
@@ -826,29 +869,42 @@ const filled=mem.filter(([,v])=>v!=='—'&&v!==0&&v!=='0');
 $('memKv').innerHTML=filled.length<3
 ?`<div class="empty-prof"><b>Nothing here yet.</b><span>Do a few rounds and this fills in: the word you keep dropping, your go-to typo, the sentence that trips you up, and how fast it’s sticking.</span></div>`
 :filled.map(([k,v,s,w])=>`<div class="k ${w?'wide':''}"><div class="l">${k}</div><div class="v">${v}</div><div class="sub">${s}</div></div>`).join('');
-$('map').innerHTML=PARAS.map((ss,p)=>`<div class="maprow"><span class="pl">¶${p+1}</span><div class="dots">${ss.map((t,s)=>{const g=PSTART[p]+s,x=SENTS[g];
-return `<button class="dot ${S.learned[g]?'l':''} ${x.role==='ts'?'ts':''} ${x.unitEnd?'ue':''} ${g===S.g&&phase!=='done'?'cur':''}" data-g="${g}" title="${ROLE[x.role]}: ${esc(t.slice(0,90))}…"></button>`}).join('')}</div></div>`).join('');
+// outline rail: the three memory read-outs that matter most, and the recent attempts
+const top3=mem.filter(([k,v])=>['Nemesis word','Hardest sentence','Cold recall','Signature typo'].includes(k)&&v!=='—').slice(0,3);
+$('mmList').innerHTML=top3.length?top3.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join(''):'<p>Fills in after a few rounds: the word you drop most, the sentence that trips you up.</p>';
+$('mdHist').innerHTML=st.hist.map(([a,p])=>`<i class="${p?'':'f'}" style="height:${Math.max(4,a)}%"></i>`).join('');
+$('mdAvg').textContent=st.att?`avg ${Math.round(st.accSum/st.att*100)}%`:'';
+const drillP=task&&task.drill==='para'?task.p:-1,ahead=g=>SET.study==='chunks'?g===S.g&&phase!=='done':drillP>=0&&SENTS[g].p===drillP;
+$('map').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;
+return `<div class="maprow" style="--n:${ss.length}"><div class="pl"><span>¶${p+1}</span><span class="pp">${n}/${ss.length}</span></div><div class="dots">${ss.map((t,s)=>{const g=PSTART[p]+s,x=SENTS[g],w=t.split(/\s+/);
+return `<button class="dot ${S.learned[g]?'l':''} ${x.role==='ts'?'ts':''} ${x.unitEnd&&s<ss.length-1?'ue':''} ${ahead(g)?'cur':''}" data-g="${g}" title="${ROLE[x.role]}: ${esc(t.slice(0,90))}…" aria-label="Paragraph ${p+1}, sentence ${s+1}${S.learned[g]?', learnt':''}${ahead(g)?', current':''}"><i class="st"></i><span class="dt">${esc(w.slice(0,9).join(' '))}${w.length>9?'…':''}</span></button>`}).join('')}</div></div>`}).join('');
+// keep the current sentence in view inside the rail (never scrolls the page)
+requestAnimationFrame(()=>{const r=$('colR'),c=$('map').querySelector('.dot.cur');if(!r||!c||r.scrollHeight<=r.clientHeight)return;const rt=r.getBoundingClientRect(),ct=c.getBoundingClientRect();if(ct.top<rt.top+40||ct.bottom>rt.bottom-40)r.scrollTop+=ct.top-rt.top-rt.height/3});
 }
 // picking a sentence on the map just goes there (to relearn it, say). It doesn't change the start point, so essay
 // recalls still cover everything from where the student started; going back before that start point moves it back.
 $('map').addEventListener('click',e=>{const d=e.target.closest('.dot');if(d)jumpTo(+d.dataset.g)});
-function jumpTo(g){if(g<S.startG)S.startG=g;S.g=g;S.ti=0;S.started=true;closeModal();loadTask()}
+function jumpTo(g){
+if(SET.study==='para'){DRILLP=SENTS[g].p;closeModal();loadTask();return} // Paragraph mode: the outline picks the paragraph
+if(SET.study==='essay'&&self.setStudy){SET.study='chunks';setStudy('chunks',true)}
+if(g<S.startG)S.startG=g;S.g=g;S.ti=0;S.started=true;closeModal();loadTask()}
 
 /* ---------- panels / focus ---------- */
 const PANELS=[...document.querySelectorAll('.panel[data-panel]')];
+/* The outline rail (right) holds the Outline (sentence map) and compact Progress / Live / Memory / Recent cards.
+   SET.hidden lists the cards switched off in the View menu; Focus keeps only the Outline. When nothing is left the
+   rail closes and the canvas takes the room. Full versions of every card live on the Stats page. */
 function applyPanels(){
-PANELS.forEach(p=>p.classList.toggle('hide',SET.hidden.includes(p.dataset.panel)));
-let cols='';
-['colL','colR'].forEach(id=>{const vis=[...$(id).querySelectorAll('.panel')].some(p=>!p.classList.contains('hide'));$(id).classList.toggle('empty',!vis);if(vis&&!SET.focus)cols+=id.slice(-1)});
-document.querySelector('.mem').dataset.cols=cols;
+PANELS.forEach(p=>{const id=p.dataset.panel;p.classList.toggle('hide',SET.hidden.includes(id)||(!!SET.focus&&id!=='map'))});
+document.body.classList.toggle('rail-off',!PANELS.some(p=>!p.classList.contains('hide')));
 document.body.classList.toggle('focus',!!SET.focus);
 $('pet').classList.toggle('hidden',SET.hidden.includes('pet'));
 Game.set(!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
-$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z\"/></svg></span><span class="ft"><b>Focus</b><small>${SET.focus?'On · panels hidden':'Off'}</small></span></button><div class="ehead">Panels</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.name)).join('')+
+$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${SET.focus?'On · just the essay and its outline':'Off · progress cards shown'}</small></span></button><div class="ehead">Outline rail</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.name)).join('')+
 T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
-`<hr><div class="ehead">Modes</div>`+T('id="mGame"',SET.gamify,'Gamify (retro platformer)');
+`<hr><div class="ehead">Modes</div>`+T('id="mGame"',SET.gamify,'Arcade (retro platformer)');
 requestAnimationFrame(()=>{placeCaret();drawSpark()});
 save();
 }
@@ -869,22 +925,11 @@ const room=innerHeight-Math.max(0,r.top)-m;if(r.height>room){el.style.maxHeight=
 el.style.animation=anim;
 }
 // refit whenever a menu's contents change size (long essay titles, the list re-rendering while open)
-if(window.ResizeObserver){const ro=new ResizeObserver(es=>es.forEach(e=>{if(!e.target.hidden)fitPop(e.target)}));['panelMenu','moreMenu','essPop','keysPop'].forEach(id=>$(id)&&ro.observe($(id)))}
-addEventListener('resize',()=>['panelMenu','moreMenu','essPop'].forEach(id=>fitPop($(id))));
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.menu'))return;for(const id of ['panelMenu','moreMenu','essPop','keysPop'])$(id).hidden=true;$('essBtn').classList.remove('open');$('btnKeys').setAttribute('aria-expanded',false);document.body.classList.remove('kpop')},true);
-$('btnPanels').onclick=e=>{e.stopPropagation();const p=$('panelMenu');p.hidden=!p.hidden;$('moreMenu').hidden=true;$('essPop').hidden=true;fitPop(p)};
-$('panelMenu').addEventListener('pointermove',e=>{const t=e.target.closest('.focustile');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')});
-$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){const tile=e.target.closest('#mFocusBtn').getBoundingClientRect();SET.focus=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus){lockInRipple(tile.left+28,tile.top+tile.height/2);self.track&&track('focus')}announce(SET.focus?'Focus on. Locked in.':'Focus off.')}});
-/* Focus on: pearlescent ripple out of the tile, plus a brief "Locked in" tag. Skipped with reduced motion. */
-function lockInRipple(x,y){
-if(document.body.classList.contains('reduce')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-document.querySelectorAll('.lockin').forEach(n=>n.remove());
-const far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
-const o=document.createElement('div');o.className='lockin';o.setAttribute('aria-hidden','true');
-o.style.cssText=`--x:${x}px;--y:${y}px;--s:${(far*2/100*1.08).toFixed(2)}`;
-o.innerHTML='<i></i><i></i><i></i><b>Locked in</b>';
-document.body.appendChild(o);setTimeout(()=>o.remove(),2100);
-}
+if(window.ResizeObserver){const ro=new ResizeObserver(es=>es.forEach(e=>{if(!e.target.hidden)fitPop(e.target)}));['panelMenu','moreMenu','keysPop'].forEach(id=>$(id)&&ro.observe($(id)))}
+addEventListener('resize',()=>['panelMenu','moreMenu'].forEach(id=>fitPop($(id))));
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.menu'))return;for(const id of ['panelMenu','moreMenu','keysPop'])$(id).hidden=true;$('btnKeys').setAttribute('aria-expanded',false);document.body.classList.remove('kpop')},true);
+$('btnPanels').onclick=e=>{e.stopPropagation();const p=$('panelMenu');p.hidden=!p.hidden;$('moreMenu').hidden=true;fitPop(p)};
+$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){SET.focus=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus)self.track&&track('focus');announce(SET.focus?'Focus on: just the essay and its outline.':'Focus off.')}});
 $('panelMenu').addEventListener('change',e=>{
 const t=e.target;
 if(t.id==='mGame'){setGame(t.checked);return}
@@ -904,9 +949,9 @@ announce(on?'Game mode on.':'Game mode off.');
 }
 document.addEventListener('click',()=>{$('panelMenu').hidden=true});
 $('btnSettings').onclick=()=>openSettings();
-$('btnMore').onclick=e=>{e.stopPropagation();const m=$('moreMenu');$('mGameItem').textContent=SET.gamify?'Leave game mode':'Game mode (retro platformer)';m.hidden=!m.hidden;$('panelMenu').hidden=true;$('essPop').hidden=true;fitPop(m)};
+$('btnMore').onclick=e=>{e.stopPropagation();const m=$('moreMenu');$('mGameItem').querySelector('span').textContent=SET.gamify?'Leave arcade mode':'Arcade mode';m.hidden=!m.hidden;$('panelMenu').hidden=true;fitPop(m)};
 $('moreMenu').addEventListener('click',e=>{const b=e.target.closest('[data-more]');if(!b)return;$('moreMenu').hidden=true;
-({manage:()=>openEssay(),start:openModal,upload:openUpload,help:showHowto,settings:()=>openSettings(),install:()=>self.RecallPWA&&RecallPWA.install(),choice:()=>setChoice(!choiceOn()),game:()=>setGame(!SET.gamify)})[b.dataset.more]()});
+({manage:()=>openEssay(),start:openModal,upload:openUpload,help:showHowto,settings:()=>openSettings(),install:()=>self.RecallPWA&&RecallPWA.install(),choice:()=>setChoice(!choiceOn()),game:()=>setGame(!SET.gamify),palette:()=>self.openPalette&&openPalette()})[b.dataset.more]()});
 document.addEventListener('click',()=>{$('moreMenu').hidden=true});
 $('petX').onclick=()=>{SET.hidden.push('pet');applyPanels()};
 
@@ -922,7 +967,7 @@ function openModal(){
 const canResume=S.g<SENTS.length&&(S.g>0||S.ti>0);
 $('resumeBox').innerHTML='';
 $('startOpts').querySelector('#bResume')?.remove();
-if(canResume)$('startOpts').insertAdjacentHTML('afterbegin',`<button class="sbig wide rec" id="bResume"><span class=\"si\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg></span><span class="st"><b>Pick up where you left off</b><span class="d">¶${SENTS[S.g].p+1}, sentence ${SENTS[S.g].s+1}</span></span></button>`);
+if(canResume)$('startOpts').insertAdjacentHTML('afterbegin',`<button class="sbig wide rec" id="bResume"><span class="si">${ic('play')}</span><span class="st"><b>Pick up where you left off</b><span class="d">¶${SENTS[S.g].p+1}, sentence ${SENTS[S.g].s+1}</span></span>${ic('right','chev')}</button>`);
 $('bFromTop').classList.toggle('rec',!canResume);
 if($('bResume'))$('bResume').onclick=closeModal;
 $('sentList').innerHTML=PARAS.map((ss,p)=>`<div class="pgroup"><h5>Paragraph ${p+1}</h5>${ss.map((t,s)=>{const g=PSTART[p]+s,w=t.split(/\s+/),x=SENTS[g];
@@ -965,27 +1010,25 @@ const txt=essayText(id)||'',key=id+':'+txt.length;
 let wc=PCT_CACHE.get(key);if(!wc){wc=parseEssay(txt,essayKind(id)).sents.map(x=>x.wc);PCT_CACHE.set(key,wc)}
 const tot=wc.reduce((a,b)=>a+b,0);return Math.round(wc.reduce((a,w,g)=>a+(st.learned[g]?w:0),0)/Math.max(1,tot)*100);
 }
+/* the essay list in the sidebar: a small progress ring, the title and % memorised (Alt/⌥ + 1–9 switches) */
 function renderSwitcher(){
 $('essName').textContent=essayTitle(ACTIVE);
-$('essPop').innerHTML=`<div class="ehead">Your essays</div>`+allEssays().map((e,i)=>{const p=pctOf(e.id);
-return `<button class="eitem ${e.id===ACTIVE?'on':''}" data-sw="${e.id}"${i<9?` title="Shortcut: ${IS_APPLE?'⌥':'Alt + '}${i+1}"`:''}><span class="edot"></span><span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">creative</span>':''}<span class="bar"><i style="width:${p}%"></i></span><span class="p">${p}%</span></button>`}).join('')+
-`<hr><div class="act"><button class="btn small primary" data-act="up">+ Upload</button><button class="btn small" data-act="manage">Manage</button><button class="btn small" data-act="start">Choose start</button></div>`;
+const ring=p=>`<svg class="pring" viewBox="0 0 16 16" aria-hidden="true"><circle class="tr" cx="8" cy="8" r="6"/>${p?`<circle class="fl" cx="8" cy="8" r="6" stroke-dasharray="${(p/100*37.7).toFixed(1)} 37.7"/>`:''}</svg>`;
+$('essPop').innerHTML=allEssays().map((e,i)=>{const p=pctOf(e.id),on=e.id===ACTIVE;
+return `<button class="eitem ${on?'on':''}" data-sw="${e.id}"${on?' aria-current="true"':''}${i<9?` title="${esc(e.title)} · ${IS_APPLE?'⌥':'Alt+'}${i+1}"`:` title="${esc(e.title)}"`}>${ring(p)}<span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">Creative</span>':''}<span class="p">${p}%</span></button>`}).join('')+
+`<button class="eitem act" data-act="manage">${ic('list')}<span class="t">Manage essays</span></button>`;
 }
-$('essBtn').onclick=e=>{e.stopPropagation();renderSwitcher();const p=$('essPop');p.hidden=!p.hidden;$('essBtn').classList.toggle('open',!p.hidden);$('panelMenu').hidden=true;$('moreMenu').hidden=true;fitPop(p);if(!p.hidden)(p.querySelector('.eitem.on')||p.querySelector('.eitem')).focus()};
+$('essBtn').onclick=e=>{e.stopPropagation();if(self.openPalette)openPalette('essays')};
 $('essPop').addEventListener('click',e=>{
-e.stopPropagation();const b=e.target.closest('[data-sw],[data-act]');if(!b)return;
-$('essPop').hidden=true;$('essBtn').classList.remove('open');
+const b=e.target.closest('[data-sw],[data-act]');if(!b)return;
 if(b.dataset.sw)switchEssay(b.dataset.sw);else if(b.dataset.act==='up')openUpload();else if(b.dataset.act==='start')openModal();else openEssay();
 });
 $('essPop').addEventListener('keydown',e=>{
 const it=[...$('essPop').querySelectorAll('.eitem')],i=it.indexOf(document.activeElement);
 if(e.key==='ArrowDown'){e.preventDefault();(it[i+1]||it[0]).focus()}else if(e.key==='ArrowUp'){e.preventDefault();(it[i-1]||it[it.length-1]).focus()}
-else if(e.key==='Escape'){$('essPop').hidden=true;$('essBtn').classList.remove('open');$('essBtn').focus()}
 });
-document.addEventListener('click',()=>{$('essPop').hidden=true;$('essBtn').classList.remove('open')});
 
-const ICON={edit:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-del:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'};
+const ICON={edit:ic('edit'),del:ic('trash')};
 let editId=null,editKind='essay';
 const wordsOf=id=>tokens(mdClean(essayText(id)||'')).length;
 function mgList(){
@@ -1087,7 +1130,7 @@ toast(`Switched to “${essayTitle(id)}”`);
 if(!S.started)openModal();
 }
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2000)}
-document.addEventListener('keydown',e=>{const d=/^Digit([1-9])$/.exec(e.code);if(SET.keys&&e.altKey&&!e.ctrlKey&&!e.metaKey&&d){const t=allEssays()[+d[1]-1];if(t){e.preventDefault();switchEssay(t.id)}}});
+document.addEventListener('keydown',e=>{const d=/^Digit([1-9])$/.exec(e.code);if(SET.keys&&e.altKey&&!e.ctrlKey&&!e.metaKey&&d&&$('cmdk').hidden){const t=allEssays()[+d[1]-1];if(t){e.preventDefault();switchEssay(t.id)}}});
 
 $('mgList').addEventListener('click',e=>{
 const o=e.target.closest('[data-open]'),ed=e.target.closest('[data-edit]'),d=e.target.closest('[data-del]');
@@ -1230,13 +1273,13 @@ if(onb){save();loadEssay(id);renderSwitcher();setStart(0);toast('Saved. Off you 
 const SETTAB='essayRecall2.setTab';
 function setTab(t,focus){
 const tabs=[...$('setTabs').querySelectorAll('[role=tab]')];if(!tabs.some(b=>b.dataset.tab===t))t='study';
-tabs.forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$(b.getAttribute('aria-controls')).hidden=!on;if(on&&focus)b.focus()});
+tabs.forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$(b.getAttribute('aria-controls')).hidden=!on;if(on){$('setPane').textContent=b.textContent;if(focus)b.focus()}});
 try{localStorage.setItem(SETTAB,t)}catch(_){}
 }
 $('setTabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)setTab(b.dataset.tab)});
 $('setTabs').addEventListener('keydown',e=>{
 const tabs=[...$('setTabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(b=>b.getAttribute('aria-selected')==='true');
-const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
+const j={ArrowRight:i+1,ArrowDown:i+1,ArrowLeft:i-1,ArrowUp:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
 setTab(tabs[(j+tabs.length)%tabs.length].dataset.tab,true);
 });
 function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
@@ -1278,9 +1321,13 @@ function applyA11y(){
   document.body.classList.toggle('hc',!!SET.hc);
   document.body.classList.toggle('plain',!!SET.plainInput);
   document.documentElement.style.setProperty('--fs',SET.fs);
+  const dark=SET.theme==='dark'||(SET.theme==null&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.body.classList.toggle('dark',dark);
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark?'#0b0f13':'#f5f7f9';
   if(window.bgRepaint)bgRepaint();
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if(SET.reduce==null)applyA11y()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(SET.theme==null){applyA11y();drawSpark()}});
 /* ---------- screen reader announcements (polite; failures assertive). Never per keystroke. ---------- */
 let annT=0;
 function announce(msg,urgent){const el=$(urgent?'srAlert':'sr');clearTimeout(annT);el.textContent='';annT=setTimeout(()=>{el.textContent=msg},60)}
@@ -1312,6 +1359,10 @@ fsEl.oninput=()=>{SET.fs=+fsEl.value;$('oFs').textContent=Math.round(SET.fs*100)
 const rv=()=>SET.reduce==null?'auto':SET.reduce?'on':'off';
 const rseg=()=>$('sReduce').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===rv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});rseg();
 $('sReduce').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.reduce=b.dataset.v==='auto'?null:b.dataset.v==='on';rseg();saveSettings();applyA11y()};
+const tv=()=>SET.theme||'auto';
+const tseg=()=>$('sTheme').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===tv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});tseg();
+$('sTheme').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.theme=b.dataset.v==='auto'?null:b.dataset.v;tseg();saveSettings();applyA11y();drawSpark()};
+$('sTheme').onkeydown=e=>{const k={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!k)return;e.preventDefault();const o=['auto','light','dark'],i=(o.indexOf(tv())+k+3)%3;SET.theme=o[i]==='auto'?null:o[i];tseg();saveSettings();applyA11y();$('sTheme').querySelector('button.on').focus()};
 const lv=()=>SET.lite==null?'auto':SET.lite?'on':'off';
 const lseg=()=>$('sLite').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===lv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});lseg();
 $('sLite').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.lite=b.dataset.v==='auto'?null:b.dataset.v==='on';if(SET.lite===null){try{localStorage.removeItem(LITE_KEY)}catch(_){}}lseg();saveSettings();applyA11y()};
@@ -1321,73 +1372,34 @@ seg2('sChoice',()=>choiceOn(),v=>setChoice(v));
 $('btnReset').onclick=async()=>{if(await askConfirm('This essay’s progress and stats will start again from zero. Your essay text stays.',{title:'Reset progress?',ok:'Reset',danger:true})){const ep=(S.epoch|0)+1;S=DEFSTATE();S.resetAt=Date.now();S.epoch=ep;save();closeSettings();loadTask();openModal();announce('Progress reset for this essay.')}};
 }
 
-/* ---------- background: drifting aurora + particles + keystroke ripples ---------- */
+/* ---------- background: keystroke ripples and a pass burst (no colour field: the canvas is the page) ----------
+   Drawn on a transparent canvas behind the workspace, so they show only in the canvas whitespace. Off with
+   Background motion, reduced motion or lighter visuals; never on touch screens (typing stays smooth on iPad). */
 (function(){
 const c=$('bg'),x=c.getContext('2d');let W,H;
-// touch tablets/phones (iPad reports itself as a Mac with touch points): lighter background so typing stays smooth
+// touch tablets/phones (iPad reports itself as a Mac with touch points)
 const TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;document.body.classList.toggle('touch',TOUCH);
 const dpr=TOUCH?1:Math.min(1.5,devicePixelRatio||1);
-const blobs=[{c:'56,189,248',r:.55,sx:.11,sy:.08,ox:.18,oy:.2,a:.30},{c:'125,211,252',r:.5,sx:.07,sy:.1,ox:.82,oy:.22,a:.32},{c:'167,139,250',r:.36,sx:.09,sy:.06,ox:.7,oy:.85,a:.16},{c:'14,165,233',r:.4,sx:.05,sy:.09,ox:.12,oy:.85,a:.18},{c:'186,230,253',r:.65,sx:.04,sy:.05,ox:.5,oy:.45,a:.35}];
-const parts=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),v:.00003+Math.random()*.0001,r:.5+Math.random()*1.7,a:.12+Math.random()*.3,p:Math.random()*6}));
 const rip=[],sparks=[];
-// The soft colour field is drawn on a tiny offscreen canvas and scaled up (it's blurry anyway): ~30x fewer pixels to fill.
-const bc=document.createElement('canvas'),bx=bc.getContext('2d');let BW,BH;
-// Reallocate only when the canvas's CSS box really changes (width change or a taller viewport). Height-only
-// shrinks from the mobile address bar are ignored, and every reallocation repaints at once (no blank frame).
-function size(force){
-const r=c.getBoundingClientRect(),nw=Math.ceil(r.width),nh=Math.ceil(r.height);OT=r.top;
-if(!force&&nw===W&&nh<=H)return;
-W=nw;H=Math.max(nh,force?0:H||0);
-c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);x.setTransform(dpr,0,0,dpr,0,0);
-BW=bc.width=Math.ceil(W/8);BH=bc.height=Math.ceil(H/8);
-still=false;lastF=0;paint(performance.now());
-}
-let resizeT=0,OT=0; // OT: the canvas overhangs the top of the screen; page coordinates are shifted by it
-addEventListener('resize',()=>{cancelAnimationFrame(resizeT);resizeT=requestAnimationFrame(()=>size())});
-addEventListener('orientationchange',()=>setTimeout(()=>size(true),250));
+let OT=0,resizeT=0,raf=0; // OT: the canvas overhangs the top of the screen; page coordinates are shifted by it
+function size(){const r=c.getBoundingClientRect();OT=r.top;W=Math.ceil(r.width);H=Math.ceil(r.height);c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);x.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',()=>{cancelAnimationFrame(resizeT);resizeT=requestAnimationFrame(size)});
 if(matchMedia('(prefers-reduced-motion: reduce)').matches&&ls.get('settings')==null)SET.motion=false;
-let lastF=0;
-window.bgPulse=(px,py,col='56,189,248',a=.35)=>{if(TOUCH)return;rip.push({x:px,y:py-OT,t:0,c:col,a});if(rip.length>14)rip.shift()};
-window.bgBurst=(px,py)=>{if(self.RECALL_LITE)return;py-=OT;for(let i=0;i<26;i++){const an=Math.random()*6.28,sp=1.5+Math.random()*4;sparks.push({x:px,y:py,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,t:0})}rip.push({x:px,y:py,t:0,c:'16,185,129',a:.4,big:1})};
-let still=false;
-function frame(t){
-requestAnimationFrame(frame);
-if(document.hidden||!W)return;
-const busy=rip.length||sparks.length;
-if(!motionOn()&&!busy){if(still)return;still=true}else still=false;
-// on touch devices the background holds still while you type (it competes with the keyboard for the GPU)
-if(TOUCH&&!sparks.length&&performance.now()-(window.__lastKey||0)<1500)return;
-if(t-lastF<(busy?16:TOUCH?66:33))return;lastF=t; // 30fps when calm (15 on touch), 60fps while ripples are animating
-paint(t);
+const tint=()=>{const v=getComputedStyle(document.body).getPropertyValue('--sky-fill').trim()||'#0ea5e9';const m=/^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(v);return m?[1,2,3].map(i=>parseInt(m[i],16)).join(','):'14,165,233'};
+const kick=()=>{if(!raf)raf=requestAnimationFrame(frame)};
+window.bgPulse=(px,py,col,a=.3)=>{if(TOUCH)return;rip.push({x:px,y:py-OT,t:0,c:col==='239,68,68'?'220,60,60':tint(),a});if(rip.length>14)rip.shift();kick()};
+window.bgBurst=(px,py)=>{if(self.RECALL_LITE||TOUCH)return;py-=OT;for(let i=0;i<18;i++){const an=Math.random()*6.28,sp=1.5+Math.random()*3.5;sparks.push({x:px,y:py,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,t:0})}rip.push({x:px,y:py,t:0,c:'21,128,61',a:.3,big:1});kick()};
+function frame(){
+raf=0;if(!W)size();
+x.clearRect(0,0,W,H);
+for(let i=rip.length-1;i>=0;i--){const r=rip[i];r.t+=1/60;const rad=r.t*(r.big?480:220),al=r.a*(1-r.t/(r.big?1.3:.9));if(al<=0){rip.splice(i,1);continue}
+x.beginPath();x.arc(r.x,r.y,rad,0,7);x.strokeStyle=`rgba(${r.c},${al})`;x.lineWidth=1;x.stroke()}
+for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.t+=1/60;p.x+=p.vx;p.y+=p.vy;p.vx*=.95;p.vy*=.95;const al=1-p.t/1;if(al<=0){sparks.splice(i,1);continue}
+x.beginPath();x.arc(p.x,p.y,1.8*al+.4,0,7);x.fillStyle=`rgba(21,128,61,${al*.6})`;x.fill()}
+if(rip.length||sparks.length)raf=requestAnimationFrame(frame);
 }
-function paint(t){
-if(!W||!H)return;
-const s=motionOn()?t/1000:0,dark=document.body.classList.contains('gamify');
-const DARKC=['101,163,13','163,230,53','124,58,237','21,128,61','34,197,94'];
-bx.fillStyle=dark?'#06080b':'#f3f8ff';bx.fillRect(0,0,BW,BH);
-for(const[bi,b] of blobs.entries()){
-const cx=(b.ox+Math.sin(s*b.sx+b.ox*9)*.16)*BW,cy=(b.oy+Math.cos(s*b.sy+b.oy*7)*.16)*BH,R=b.r*Math.max(BW,BH);
-const col=dark?DARKC[bi]:b.c,al=dark?b.a*.45:b.a;
-const g=bx.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,`rgba(${col},${al})`);g.addColorStop(1,`rgba(${col},0)`);
-bx.fillStyle=g;bx.fillRect(0,0,BW,BH);
-}
-x.imageSmoothingEnabled=true;x.drawImage(bc,0,0,W,H);
-// slow contour rings
-x.save();x.translate(W*.78,H*.3);x.rotate(s*.02);
-for(let i=1;i<9;i++){x.beginPath();x.ellipse(0,0,i*70+Math.sin(s*.4+i)*6,i*52+Math.cos(s*.3+i)*6,0,0,7);x.strokeStyle=dark?`rgba(163,230,53,${.08-i*.007})`:`rgba(14,116,190,${.07-i*.006})`;x.lineWidth=1;x.stroke()}
-x.restore();
-for(const p of parts){
-if(motionOn()){p.y-=p.v*16;if(p.y<-.02){p.y=1.02;p.x=Math.random()}}
-x.beginPath();x.arc(p.x*W+Math.sin(s*.3+p.p)*14,p.y*H,p.r,0,7);x.fillStyle=dark?`rgba(190,242,100,${p.a})`:`rgba(14,165,233,${p.a})`;x.fill();
-}
-for(let i=rip.length-1;i>=0;i--){const r=rip[i];r.t+=1/60;const rad=r.t*(r.big?520:260),al=r.a*(1-r.t/(r.big?1.4:1));if(al<=0){rip.splice(i,1);continue}
-x.beginPath();x.arc(r.x,r.y,rad,0,7);x.strokeStyle=`rgba(${r.c},${al})`;x.lineWidth=r.big?2:1.2;x.stroke()}
-for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.t+=1/60;p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;const al=1-p.t/1.1;if(al<=0){sparks.splice(i,1);continue}
-x.beginPath();x.arc(p.x,p.y,2.2*al+.4,0,7);x.fillStyle=`rgba(16,185,129,${al*.8})`;x.fill()}
-}
-window.bgRepaint=()=>{still=false;lastF=0;paint(performance.now())};
-size(true);
-requestAnimationFrame(frame);
+window.bgRepaint=()=>{if(!rip.length&&!sparks.length&&W)x.clearRect(0,0,W,H)};
+size();
 })();
 
 /* =====================================================================
@@ -1540,7 +1552,7 @@ function renderModule(m){
 let n=0,h=`<section class="gsec ghero"><div class="kick">${m.kick}</div><h1>${m.title}</h1><p>${m.blurb}</p>
 ${m.fmt?`<div class="fmt">${m.fmt.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>`:''}
 <div class="rlab">NESA verbs</div><div class="chips verbs">${m.verbs.map(c=>`<span>${c}</span>`).join('')}</div>
-<div class="glinks">${m.links.map(([t,u,p])=>`<a class="btn ${p?'primary':''}" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</div></section>`;
+<div class="glinks">${m.links.map(([t,u,p])=>`<a class="btn ${p?'primary':''}" href="${u}" target="_blank" rel="noopener">${t.replace(/\s*↗$/,'')}${ic('external')}</a>`).join('')}</div></section>`;
 let rub=esc(m.rubric);
 [...m.chips].sort((a,b)=>b.length-a.length).forEach(c=>{rub=rub.split(esc(c)).join(`<mark class="rk">${esc(c)}</mark>`)});
 const seg=parts=>parts.map((p,i)=>i%2?`<mark class="rk">${esc(p)}</mark>`:esc(p)).join('');
@@ -1572,7 +1584,7 @@ function bookletHtml(){
 return `<section class="gsec ghero"><div class="kick">Practice paper</div><h1>Writing booklet</h1><p>A 9-page lined booklet for timed practice. It’s built into the page, so it works offline.</p></section>
 <section class="gsec"><div class="booklet"><div class="page"><b>English Advanced</b><i>Writing Booklet · NESA number ______</i></div>
 <div><h2>English Advanced writing booklet</h2><p class="lead">PDF · 9 pages · ${self.TOOLKIT&&self.TOOLKIT.booklet?Math.round(self.TOOLKIT.booklet.length*3/4/1024)+' KB · ':''}lined answer pages with a NESA number box.</p>
-<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="bDl">Download PDF</button><button class="btn" id="bOpen">Open in new tab</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="bDl">${ic('download')}Download PDF</button><button class="btn" id="bOpen">${ic('external')}Open in new tab</button></div>
 <p class="src" style="margin-top:12px">Print a few and do timed responses by hand. In the exam, how fast you write is the real limit.</p></div></div></section>`;
 }
 /* the booklet PDF comes from the unlocked toolkit */
@@ -1598,20 +1610,20 @@ renderSwitcher();setView('mem');switchEssay(e2.id);
 });
 }
 function renderGuide(){
-const nb=([id,a,b])=>`<button data-g="${id}" class="${SET.gsec===id?'on':''}">${a}<small>${b}</small></button>`;
-$('gnav').innerHTML=`<div class="gnh">Modules · rubric &amp; trial stats</div>`+GNAV.slice(0,4).map(nb).join('')+`<div class="gnh">Toolkit</div>`+GNAV.slice(4).map(nb).join('');
+const nb=([id,a,b])=>`<button data-g="${id}" class="${SET.gsec===id?'on':''}"${SET.gsec===id?' aria-current="true"':''}>${a}<small>${b}</small></button>`;
+$('gnav').innerHTML=`<div class="gnh">Modules</div>`+GNAV.slice(0,4).map(nb).join('')+`<div class="gnh">Toolkit</div>`+GNAV.slice(4).map(nb).join('');
 const g=SET.gsec;
 const toolkit=['tips','booklet','adapt','exemplars'].includes(g);
 if(toolkit&&!self.TOOLKIT&&self.Toolkit){$('gmain').innerHTML=self.Toolkit.lockedHtml();self.Toolkit.bindLock(()=>renderGuide());return}
 $('gmain').innerHTML=g==='tips'?self.TOOLKIT.tips:g==='booklet'?bookletHtml():g==='adapt'?adaptHtml():g==='exemplars'?exemplarsHtml():renderModule(GUIDE[g]||GUIDE.common);
-requestAnimationFrame(()=>document.querySelectorAll('.bf').forEach(el=>el.style.width=el.dataset.w+'%'));
+requestAnimationFrame(()=>document.querySelectorAll('.bf').forEach(el=>el.style.transform=`scaleX(${el.dataset.w/100})`));
 if(g==='exemplars')bindExemplars();
 if(g==='booklet'){
 $('bDl').onclick=async()=>{let blob;try{blob=await bookletBlob()}catch(e){toast('Couldn’t load the booklet. Check your connection.');return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='English-Advanced-Writing-Booklet.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
 $('bOpen').onclick=async()=>{const w=window.open('','_blank');if(w)w.opener=null;try{const blob=await bookletBlob();if(w)w.location=URL.createObjectURL(blob)}catch(e){if(w)w.close();toast('Couldn’t load the booklet. Check your connection.')}};
 }
 }
-$('gnav').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;SET.gsec=b.dataset.g;saveSettings();renderGuide();window.scrollTo({top:0,behavior:'smooth'})});
+$('gnav').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;SET.gsec=b.dataset.g;saveSettings();renderGuide();window.scrollTo({top:0,behavior:self.RECALL_REDUCE?'auto':'smooth'});const nb=$('gnav').querySelector('.on');if(nb&&nb.scrollIntoView&&matchMedia('(max-width:899px)').matches)nb.scrollIntoView({inline:'center',block:'nearest'})});
 
 /* =====================================================================
 PET FALCON: pixel sprite, eats cookies, studies maths, reacts to you

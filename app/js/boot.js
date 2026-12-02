@@ -1,12 +1,15 @@
 /* RecallHSC start-up: views, first paint */
-/* ---------- views ---------- */
+/* ---------- views: Memorise (the canvas), Stats, Rubric guide ---------- */
 function setView(v){
+if(!['mem','guide','stats'].includes(v))v='mem';
 SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
-document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.view===v));
-if(v==='guide')renderGuide();else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
+for(const k of ['mem','guide','stats'])document.body.classList.toggle('view-'+k,v===k);
+if(self.Shell)Shell.sync();
+if(v==='guide')renderGuide();
+else if(v==='stats'){if(self.Shell)Shell.statsShown();}
+else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
 }
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setView(t.dataset.view));
 
 if(document.fonts)document.fonts.ready.then(()=>placeCaret());
 window.addEventListener('resize',()=>placeCaret());

@@ -43,7 +43,7 @@ function lockedHtml(){
   const fake=Array.from({length:7},(_,i)=>`<section class="gsec tkfake"><h2>${'▇'.repeat(6+i%4*3)}</h2>${Array.from({length:4},(_,j)=>`<p>${'▆▅▇▆ '.repeat(10+((i+j)%5)*3)}</p>`).join('')}</section>`).join('');
   return `<div class="tklock"><div class="tkblur" aria-hidden="true">${fake}</div>
 <form class="tkwall" id="tkForm" autocomplete="off" role="dialog" aria-labelledby="tkTitle">
-<div class="tkicon" aria-hidden="true">🔒</div>
+<div class="tkicon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></div>
 <h2 id="tkTitle">Warning: this is for NSBHS only!</h2>
 <p>Please enter access password (ask Tim if you do not know).</p>
 <label class="tkfield"><span class="sr">Access password</span><input id="tkPw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access password" required></label>

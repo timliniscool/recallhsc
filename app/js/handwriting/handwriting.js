@@ -42,7 +42,7 @@ const sw=document.createElement('button');
 sw.className='btn small hwtoggle';sw.id='hwToggle';sw.type='button';sw.hidden=true;
 tb.parentNode.insertBefore(sw,tb);
 const offer=document.createElement('div');offer.className='hwoffer';offer.id='hwOffer';offer.hidden=true;
-offer.innerHTML=`<span class="hwo-ic" aria-hidden="true">✍</span><span class="hwo-t"><b>New on iPad: write it by hand</b><small>Practise your recall with Apple Pencil on a full-screen sheet, like the exam. Read on your iPad, marked in seconds.</small></span><button class="btn small primary" id="hwTry" type="button">Try it</button><button class="btn small" id="hwNo" type="button">Not now</button>`;
+offer.innerHTML=`<span class="hwo-ic" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg></span><span class="hwo-t"><b>New on iPad: write it by hand</b><small>Practise your recall with Apple Pencil on a full-screen sheet, like the exam. Read on your iPad, marked in seconds.</small></span><button class="btn small primary" id="hwTry" type="button">Try it</button><button class="btn small" id="hwNo" type="button">Not now</button>`;
 offer.setAttribute('role','dialog');offer.setAttribute('aria-label','Try handwriting with Apple Pencil');
 document.body.appendChild(offer); // a popup at the bottom, like the update bar
 const pad=document.createElement('div');pad.className='hwpad';pad.id='hwPad';pad.hidden=true;
@@ -51,10 +51,10 @@ pad.setAttribute('role','group');pad.setAttribute('aria-label','Handwriting shee
 pad.innerHTML=`<div class="hwsheet lined" id="hwSheet"><div class="hwpage" id="hwPage"><canvas id="hwCanvas" role="img" aria-label="Handwriting area. Write your answer with Apple Pencil, then press Check. Scroll with one finger."></canvas><div class="hwscan" id="hwScan" aria-hidden="true"></div></div></div>
 <div class="hwbar"><span class="hwnote" id="hwNote" role="status"></span>
 <button class="btn small" id="hwPaper" type="button" aria-label="Paper style"></button>
-<button class="btn small" id="hwUndo" type="button" title="Undo the last stroke">↶ Undo</button>
-<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off.">⌫ Eraser</button><button class="btn small" id="hwClear" type="button">Clear</button>
-<button class="btn small" id="hwRetry" type="button" title="Clear the sheet and try this again">↻ Retry</button>
-<button class="btn small" id="hwType" type="button" title="Back to typing">⌨ Type</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
+<button class="btn small" id="hwUndo" type="button" title="Undo the last stroke"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off."><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Eraser</button><button class="btn small" id="hwClear" type="button">Clear</button>
+<button class="btn small" id="hwRetry" type="button" title="Clear the sheet and try this again"><svg class="ic" aria-hidden="true"><use href="#i-retry"/></svg>Retry</button>
+<button class="btn small" id="hwType" type="button" title="Back to typing"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
 const bar=pad.querySelector('.hwbar'),head=document.querySelector('#card .card-head');
 if(head)head.appendChild(bar);else pad.insertBefore(bar,pad.firstChild); // the tools and Check join the card's top row: one compact line
 pad.insertBefore(bar.querySelector('#hwNote'),pad.firstChild); // status: a small label in the sheet's corner, no extra row
@@ -338,7 +338,7 @@ async function read(){
     last={images:await Promise.all(blobs.map(toDataURL)),read:rawRead.join(' / '),final:text,ok:phase==='ok'||phase==='review'};
     sendSample(last);
     const f=$('foot');
-    if(f){const s=document.createElement('span');s.className='hwstats';s.textContent=`✍ ${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`;f.insertBefore(s,f.querySelector('.spacer')||null)}
+    if(f){const s=document.createElement('span');s.className='hwstats';s.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>';s.append(`${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`);f.insertBefore(s,f.querySelector('.spacer')||null)}
     if(self.announce)announce(`Handwriting: ${wpm} words per minute, ${sps} strokes per second.`);
   }catch(err){
     say('Couldn’t read the writing just now. Your ink is still here: try Check again.');clearReading();
@@ -367,13 +367,13 @@ async function sendSample(s){
   }catch(_){} // samples are best-effort: never interrupt studying
 }
 /* ---------- on/off, paper, per-task reset ---------- */
-function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').textContent=paper==='lined'?'▢ Blank paper':'▤ Lined paper'; /* shows the paper you'd switch to */clearReading()}
+function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').innerHTML=paper==='lined'?'<svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Blank paper':'<svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Lined paper'; /* shows the paper you'd switch to */clearReading()}
 function apply(){
   document.body.classList.toggle('hw',on);
   try{if(typeof task!=='undefined'&&task&&phase==='type'&&typeof renderPrompt==='function')renderPrompt()}catch(_){} // titles say Write/Type
   pad.hidden=!on;sw.hidden=!(on||penSeen);
   try{ta.readOnly=on||(typeof choiceOn==='function'&&choiceOn());if(on)ta.blur()}catch(_){} // no keyboard or Scribble text box under the paper
-  sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
+  sw.innerHTML=on?'<svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type instead':'<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>Handwrite';sw.setAttribute('aria-pressed',String(on));
   offer.hidden=on||get(OFFER)==='no';
   const s=$('sHw');if(s)s.checked=on;
   if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});reader();
@@ -410,7 +410,7 @@ $('hwClear').onclick=async()=>{
 };
 $('hwDone').onclick=read;
 // the first Apple Pencil touch anywhere offers handwriting
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&!penSeen){penSeen=true;put(SEEN,'1');apply();if(!on&&self.toast)toast('Apple Pencil found: tap ✍ Handwrite to write your answers by hand')}},true);
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&!penSeen){penSeen=true;put(SEEN,'1');apply();if(!on&&self.toast)toast('Apple Pencil found: tap Handwrite to write your answers by hand')}},true);
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
  const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>put(SAMPLES,ss.checked?null:'off')}}
 /* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that

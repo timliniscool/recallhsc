@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0ea5e9">
+<meta name="theme-color" content="#f5f7f9">
 <meta property="og:title" content="RecallHSC">
 <meta property="og:description" content="Memorise HSC English essays by typing them, chunk by chunk. NESA rubrics, trial-question stats and exam tips included.">
 <meta property="og:type" content="website">
@@ -28,1319 +28,215 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@500&family=Press+Start+2P&display=swap" rel="stylesheet">
-<style>
-:root{--surface:#ffffff;--surface2:#f8fbff;--hover:#f0f9ff;--track:#e6eff8;--tint:#e0f2fe;--tint2:#bae6fd;--vtint:#ede9fe;--amber:#fef3c7;--redsoft:#fee2e2;--greensoft:#f3fdf8;--topbg:rgba(255,255,255,.6);--edge:rgba(255,255,255,.7)}
-
-:root{
---bg:#f4f9ff; --glass:rgba(255,255,255,.72); --glass2:rgba(255,255,255,.88); --ink:#0b1324; --ink2:#334155; --muted:#4f5e71; --faint:#5f6e82;
---line:rgba(148,190,230,.35); --line2:var(--track); --sky:#0ea5e9; --sky2:#38bdf8; --skysoft:var(--tint); --skyink:#0369a1;
---ok:#10b981; --bad:#ef4444; --warn:#f59e0b; --warnsoft:var(--amber); --badsoft:var(--redsoft); --violet:#7c3aed;
---r:20px; --shadow:0 1px 2px rgba(15,23,42,.04),0 12px 40px rgba(14,116,190,.10);
---serif:'Newsreader',Georgia,serif; --sans:'Inter',system-ui,-apple-system,Segoe UI,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
-}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100vh;min-height:100lvh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-/* background canvas: sized to the LARGE viewport so mobile URL-bar show/hide never resizes or blanks it */
-html{background:#f3f8ff}
-html:has(body.gamify){background:#06080b}
-#bg{position:fixed;left:0;top:-25vh;width:100vw;height:150vh;z-index:0;pointer-events:none;display:block} /* overhangs the screen so iPad toolbars/keyboard never uncover a blank strip */
-/* touch devices: no live blur behind panels (each blur is recomputed every frame on iPad); slightly more solid glass instead */
-body.touch{--glass:rgba(255,255,255,.9);--glass2:rgba(255,255,255,.95);--topbg:rgba(255,255,255,.92)}
-body.touch.gamify{--glass:rgba(14,18,24,.95);--glass2:rgba(14,18,24,.97);--topbg:rgba(6,8,11,.95)}
-body.touch :is(.top,.panel,.card,.gnav,.gsec,.modal,.peekview){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(14,116,190,.16) 1px,transparent 1.2px);background-size:26px 26px;-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 75%)}
-.layer{position:relative;z-index:1}
-button{font:inherit;cursor:pointer}
-
-/* ---------- top bar ---------- */
-.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 22px;background:var(--topbg);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:17px}
-.brand .hsc{color:var(--sky);font-weight:800;margin-left:-8px}
-.logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--sky2),var(--sky));box-shadow:0 4px 12px rgba(14,165,233,.35);position:relative}
-.logo::after{content:"";position:absolute;left:7px;top:6px;width:2px;height:14px;background:#fff;border-radius:2px;animation:blink 1.1s steps(1) infinite}
-.tabs{display:flex;background:rgba(224,242,254,.7);border-radius:12px;padding:3px;gap:2px}
-.tab{border:0;background:none;padding:7px 14px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--muted);transition:all .2s}
-.tab.on{background:var(--surface);color:var(--skyink);box-shadow:0 2px 8px rgba(14,116,190,.12)}
-.topbar{flex:1;height:6px;background:rgba(224,242,254,.8);border-radius:99px;overflow:hidden;max-width:420px}
-.tb-fill{height:100%;width:0;background:linear-gradient(90deg,var(--sky2),var(--sky));border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.toppct{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:86px;white-space:nowrap}
-.tab{white-space:nowrap}
-@media(max-width:1279px){.topbar,.toppct{display:none}.top{gap:10px}}
-@media(max-width:1100px){.top{padding:10px 14px;gap:8px}.top .btn{padding:7px 10px}.brand{font-size:0;gap:0}}
-@media(max-width:899px){#btnFocus{display:none}.esel{max-width:110px}.top{gap:6px}.top .btn{padding:6px 8px;font-size:12.5px}.tab{padding:7px 10px}}
-.spacer{flex:1}
-.btn{border:1px solid var(--line2);background:var(--surface);color:var(--ink2);padding:7px 13px;border-radius:11px;font-size:13px;font-weight:500;transition:all .15s;white-space:nowrap}
-.btn:hover{border-color:var(--sky2);color:var(--skyink);background:var(--surface)}
-.btn.primary{background:#0277b5;border-color:#0277b5;color:#fff;box-shadow:0 4px 14px rgba(14,165,233,.3)}
-.btn.primary:hover{background:#03669b;border-color:#03669b;color:#fff}
-.btn.small{padding:5px 10px;font-size:12.5px;border-radius:9px}
-.btn.on{background:var(--skysoft);border-color:var(--sky2);color:var(--skyink)}
-kbd{font-family:var(--sans);font-size:11px;padding:1px 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;background:var(--surface);color:var(--muted)}
-.mem-only{display:contents}
-body.guide .mem-only{display:none}
-.menu{position:relative}
-.menu-pop{position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.15);padding:8px;min-width:220px;z-index:30}
-.menu-pop[hidden]{display:none}
-.menu-pop label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:7px 10px;border-radius:10px;font-size:13px;color:var(--ink2);cursor:pointer}
-.menu-pop label:hover{background:var(--hover)}
-.menu-pop input{accent-color:var(--sky)}
-.menu-pop hr{border:0;border-top:1px solid var(--line2);margin:6px 0}
-
-/* ---------- memorise layout ---------- */
-/* Wide (16:9 laptops/desktops): L | card | R.  Tablet landscape / small laptop: card | stacked side column.
-Tablet portrait: card on top, two panel columns below.  Phone: one column. */
-.mem{--side:clamp(260px,19vw,320px);display:grid;gap:20px;max-width:1680px;margin:0 auto;padding:22px 22px 110px;align-items:start;
-grid-template-columns:var(--side) minmax(0,1fr) var(--side);grid-template-areas:"L C R"}
-.mem[data-cols="L"]{grid-template-columns:var(--side) minmax(0,1fr);grid-template-areas:"L C"}
-.mem[data-cols="R"]{grid-template-columns:minmax(0,1fr) var(--side);grid-template-areas:"C R"}
-.mem[data-cols=""]{grid-template-columns:minmax(0,1fr);grid-template-areas:"C"}
-#colL{grid-area:L}#colR{grid-area:R}
-.col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.col.empty{display:none}
-.center{grid-area:C;min-width:0;width:100%;max-width:920px;justify-self:center;display:flex;flex-direction:column;gap:14px;position:sticky;top:78px}
-.mem[data-cols=""] .center{margin-top:4vh}
-body.guide #viewMem{display:none}
-body:not(.guide) #viewGuide{display:none}
-@media(max-width:1279px){
-.mem,.mem[data-cols="L"],.mem[data-cols="R"]{grid-template-columns:minmax(0,1fr) 290px;grid-template-areas:"C L" "C R"}
-.mem[data-cols="L"]{grid-template-areas:"C L"}.mem[data-cols="R"]{grid-template-areas:"C R"}
-}
-body.focus .col{display:none}
-@media(max-width:899px){
-.center{position:static}
-.mem,.mem[data-cols="L"],.mem[data-cols="R"]{grid-template-columns:1fr 1fr;grid-template-areas:"C C" "L R"}
-.mem[data-cols="L"]{grid-template-areas:"C C" "L L"}.mem[data-cols="R"]{grid-template-areas:"C C" "R R"}
-}
-@media(max-width:640px){
-.mem,.mem[data-cols]{grid-template-columns:1fr;grid-template-areas:"C" "L" "R";padding:14px 12px 100px}
-.top{flex-wrap:wrap;padding:10px 14px}.topbar,.toppct{display:none}
-.card{padding:18px 16px 14px}
-}
-@media(max-height:820px) and (min-width:900px){.prompt{font-size:20px;min-height:70px}.typebox{min-height:96px;max-height:38vh}.card{padding:18px 22px 14px}}
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-
-.panel{background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 16px 14px;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
-.panel.hide{display:none}
-@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.99)}}
-.ph{display:flex;align-items:center;gap:8px;margin:0 0 12px}
-.ph h4{margin:0;font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);font-weight:600}
-.ph .x{margin-left:auto;border:0;background:none;color:var(--faint);width:22px;height:22px;border-radius:7px;display:grid;place-items:center;opacity:.6;transition:all .15s}
-.ph .x:hover{opacity:1;background:rgba(14,116,190,.08);color:var(--ink2)}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}
-.live-dot.on{background:var(--ok);box-shadow:0 0 0 0 rgba(16,185,129,.5);animation:ping 1.4s infinite}
-@keyframes ping{70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
-
-.card{background:var(--glass2);backdrop-filter:blur(22px) saturate(1.4);border:1px solid var(--surface);border-radius:24px;box-shadow:0 2px 4px rgba(15,23,42,.03),0 30px 80px rgba(14,116,190,.16);padding:22px 26px 18px;position:relative;transition:box-shadow .3s}
-.card.flash-ok{box-shadow:0 0 0 2px rgba(16,185,129,.35),0 30px 80px rgba(16,185,129,.18)}
-.card.flash-bad{box-shadow:0 0 0 2px rgba(239,68,68,.25),0 30px 80px rgba(239,68,68,.12)}
-.card-head{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-.chip{font-size:12px;font-weight:600;letter-spacing:.02em;padding:5px 11px;border-radius:99px;background:var(--skysoft);color:var(--skyink)}
-.chip.para{background:var(--vtint);color:#6d28d9}
-.chip.essay{background:var(--amber);color:#b45309}
-.ctx{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
-.rt{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;font-family:var(--sans)}
-.rt.ts{background:var(--skysoft);color:var(--skyink)}
-.rt.lead{background:var(--vtint);color:#6d28d9}
-.rt.quote{background:var(--warnsoft);color:#b45309}
-.rt.an,.rt.context{background:var(--track);color:var(--muted)}
-
-.prompt{font-family:var(--serif);font-size:22px;line-height:1.6;color:var(--ink);min-height:92px;padding:2px 2px 18px;transition:opacity .35s ease,filter .35s ease,transform .35s ease}
-:is(.card-head,.tools,.queue,.hwbar,.btn,.tb,.chip){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-@media (any-pointer:coarse){.prompt,.typebox{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
-body.hw .prompt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.prompt.veil{opacity:0;filter:blur(8px);transform:translateY(-4px);pointer-events:none}
-.prompt.enter{animation:enter .4s cubic-bezier(.2,.8,.2,1)}
-@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.prompt .old{color:var(--ink2)}
-.prompt mark{background:linear-gradient(transparent 12%,var(--tint) 12%,var(--tint) 92%,transparent 92%);color:var(--skyink);padding:0 2px;border-radius:3px}
-.phint{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:10px}
-.recall{display:flex;gap:16px;align-items:center;font-family:var(--sans)}
-.recall .ico{width:46px;height:46px;flex:none;border-radius:14px;background:var(--skysoft);display:grid;place-items:center;color:var(--sky)}
-.recall h3{margin:0 0 3px;font-size:17px;font-weight:600;letter-spacing:-.01em}
-.recall p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.5}
-.recall .cue{font-family:var(--serif);font-style:italic;color:var(--ink2)}
-.confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:150;pointer-events:none}
-.recall .contcue{font-family:var(--serif);font-size:17px;line-height:1.55;color:var(--ink);margin-top:6px;padding:6px 10px;border-left:3px solid var(--sky2);background:rgba(56,189,248,.06);border-radius:0 8px 8px 0}
-.diff{font-size:18.5px;line-height:1.85}
-.diff .w{border-radius:4px;padding:0 1px}
-.diff .sub{background:var(--warnsoft);color:#92400e;box-shadow:inset 0 -2px 0 var(--warn)}
-.diff .sub s{font-family:var(--sans);font-size:11.5px;color:var(--muted);margin-left:3px;vertical-align:2px}
-.diff .del{background:var(--badsoft);color:#b91c1c;box-shadow:inset 0 -2px 0 var(--bad)}
-.diff .ins{color:var(--faint);text-decoration:line-through;font-size:.85em}
-.diff .br{display:block;height:.7em}
-.diff .ahead{color:var(--faint);font-style:italic;opacity:.75}
-.lg-ahead{background:transparent!important;border:1px dashed var(--faint)}
-/* next chunk: a barely-there hint (hover to peek) */
-.prompt .nextc{color:var(--faint);opacity:.2;transition:opacity .2s}
-.prompt .nextc:hover{opacity:.7}
-body.gamify .prompt .nextc{color:#94a3b8;opacity:.3}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--muted);margin-top:12px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-
-.typebox{position:relative;font-family:var(--serif);font-size:20px;line-height:1.65;min-height:120px;max-height:46vh;overflow-y:auto;padding:14px 16px;border-radius:16px;background:rgba(248,251,255,.8);border:1.5px solid var(--line2);white-space:pre-wrap;word-wrap:break-word;cursor:text;transition:border-color .2s,background .3s,box-shadow .2s;scroll-behavior:smooth}
-.typebox.focus{border-color:var(--sky2);background:var(--surface);box-shadow:0 0 0 4px rgba(56,189,248,.14)}
-.typebox.ok{border-color:var(--ok);background:var(--greensoft)}
-.typebox.ok #typed{color:#047857}
-.typebox.bad{border-color:#fecaca;background:var(--redsoft)}
-.typebox.bad #typed{color:var(--muted)}
-#typed{color:var(--ink);transition:color .3s}
-.typebox .phd{position:absolute;left:24px;top:14px;color:var(--faint);pointer-events:none;font-style:italic}
-.typebox:not(.empty) .phd{display:none}
-#caret{position:absolute;left:0;top:0;width:2px;height:1.15em;background:var(--sky);border-radius:2px;transition:transform .085s cubic-bezier(.2,.8,.2,1);pointer-events:none;box-shadow:0 0 8px rgba(14,165,233,.6)}
-.typebox.idle #caret{animation:blink 1.05s steps(1) infinite}
-.typebox:not(.focus) #caret,.typebox.ok #caret,.typebox.bad #caret{opacity:0;animation:none}
-@keyframes blink{50%{opacity:0}}
-#ta{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;white-space:pre;overflow:hidden} /* no wrapping: in a 1px box it re-wrapped the whole answer on every key (very slow on long recalls) */
-.meter{height:4px;background:var(--skysoft);border-radius:99px;margin-top:12px;overflow:hidden}
-.meter-fill{height:100%;width:0;background:linear-gradient(90deg,var(--sky2),var(--sky));border-radius:99px;transition:width .2s ease}
-.foot{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:12.5px;color:var(--muted);min-height:34px;flex-wrap:wrap}
-.foot .wc{font-variant-numeric:tabular-nums}
-.resmsg{font-weight:600;font-size:13.5px}
-.resmsg.ok{color:#059669}.resmsg.bad{color:#dc2626}
-.choices{margin-top:12px}
-.ch-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.ch{min-height:56px;padding:10px 8px;border:1px solid var(--line2);border-radius:14px;background:var(--surface);color:var(--ink);font:500 17px/1.25 var(--serif);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere;transition:transform .08s,background .15s,border-color .15s}
-.ch:hover{border-color:var(--sky);background:var(--tint)}
-.ch:active{transform:scale(.97)}
-.ch .n{display:block;font:600 10px var(--sans);color:var(--muted);margin-bottom:3px}
-.ch.right{background:var(--greensoft);border-color:var(--good)}
-.ch.wrong{background:var(--redsoft);border-color:var(--bad);animation:shake .3s}
-@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.ch-tools{display:flex;align-items:center;gap:8px;margin-top:10px}
-body.choice .typebox{min-height:64px;cursor:default}
-body.choice #caret{display:none}
-body.gamify .ch{border-radius:0;border:2px solid var(--line2);font-family:var(--px);font-size:10px;line-height:1.5}
-body.gamify .ch .n{font-family:var(--px);font-size:7px}
-.peekview{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.18);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:none;animation:pvIn .12s ease-out}
-@keyframes pvIn{from{opacity:0}to{opacity:1}}
-.pv-in{width:min(760px,100%);max-height:min(78vh,720px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line2);border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.22)}
-.pv-h{padding:14px 20px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.pv-b{padding:0 20px;overflow:auto;font-family:var(--serif);font-size:17px;line-height:1.65;color:var(--ink)}
-.pv-b p{margin:0 0 .8em}
-.pv-b mark{background:linear-gradient(transparent 12%,var(--tint) 12%,var(--tint) 92%,transparent 92%);color:var(--skyink);padding:0 2px;border-radius:3px}
-.pv-ahead{color:var(--muted)}
-.pv-f{padding:8px 20px 12px;font-size:12px;color:var(--muted)}
-.peekb{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-/* task toolbar: one quiet pill of icon buttons */
-.tools{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
-.tb{position:relative;display:grid;place-items:center;width:32px;height:30px;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer;transition:background .12s,color .12s;-webkit-tap-highlight-color:transparent}
-.tb:hover,.tb:focus-visible{background:var(--hover);color:var(--skyink)}
-.tb:active,.tb.held{background:var(--tint);color:var(--skyink)}
-.tb:disabled{opacity:.35;cursor:default;background:none;color:var(--muted)}
-.tsep{width:1px;height:18px;background:var(--line2);margin:0 3px}
-.tip{position:fixed;left:0;top:0;z-index:120;pointer-events:none;white-space:nowrap;background:var(--ink);color:#fff;font:500 11.5px/1.3 var(--sans);padding:5px 8px;border-radius:7px;opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s}
-.tip.show{opacity:1;transform:none}
-.tip kbd{background:rgba(255,255,255,.14);border:0;color:#fff;margin-left:6px;padding:0 5px}
-.tip::after{content:'';position:absolute;left:var(--ax,50%);bottom:-4px;width:8px;height:8px;background:inherit;transform:translateX(-50%) rotate(45deg)}
-.kpop .pet{opacity:0;transition:opacity .15s}
-.keys{position:fixed;right:auto;top:auto;min-width:280px;max-width:calc(100vw - 20px);padding:12px 14px;z-index:110}
-.keys .krow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:5px 2px;font-size:13px;color:var(--ink2)}
-.keys .krow span:last-child{display:flex;gap:3px;flex:none}
-.keys .kh{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;margin:4px 2px 2px}
-.btn kbd{background:none;border:0;padding:0 0 0 4px;color:inherit;opacity:.7;font-size:11px}
-@media(pointer:coarse){.kbonly,.btn kbd{display:none}.tb{width:38px;height:36px}.tip{display:none}}
-body.gamify .tools{border-radius:0;border:2px solid #0b1324;background:#fff;box-shadow:2px 2px 0 #0b1324;padding:2px}
-body.gamify .tb{border-radius:0;color:#0b1324}
-body.gamify .tb:hover,body.gamify .tb:focus-visible,body.gamify .tb.held{background:#ecfccb;color:#0b1324}
-body.gamify .tsep{background:#0b1324;opacity:.3}
-body.gamify .tip{font-family:'Press Start 2P',monospace;font-size:8px;line-height:1.5;border-radius:0;background:#0b0f14;color:#ecfccb;border:2px solid #a3e635;box-shadow:3px 3px 0 #000;padding:6px 8px}
-body.gamify .tip kbd{font-family:'Press Start 2P',monospace;font-size:7px;background:#a3e635;color:#0b1324;border-radius:0}
-body.gamify .tip::after{display:none}
-body.gamify .keys.menu-pop{background:#0b0f14;border:2px solid #a3e635;box-shadow:6px 6px 0 rgba(0,0,0,.7)}
-body.gamify .keys .kh{font-family:'Press Start 2P',monospace;font-size:7px;letter-spacing:0;color:#a3e635}
-body.gamify .keys .krow{font-family:'Press Start 2P',monospace;font-size:8px;line-height:1.6;color:#e2e8f0}
-body.gamify .keys kbd{font-family:'Press Start 2P',monospace;font-size:7px;border-radius:0;background:#121820;border:2px solid #5b6b80;color:#d9f99d;padding:2px 5px}
-body.gamify .pv-in{border-radius:0;border:2px solid var(--line2);box-shadow:6px 6px 0 rgba(0,0,0,.5)}
-body.gamify .pv-h,body.gamify .pv-f{font-family:var(--px);font-size:9px;letter-spacing:0}
-body.gamify .pv-b mark{background:#fef08a;color:#0b1324;border-radius:0}
-.toast{position:absolute;right:26px;top:62px;background:var(--ink);color:#fff;font-size:13px;padding:7px 12px;border-radius:10px;opacity:0;transform:translateY(-4px);transition:all .2s;pointer-events:none}
-.toast.show{opacity:1;transform:none}
-.hud{display:none;justify-content:center;gap:26px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.hud b{font-family:var(--mono);font-size:15px;color:var(--ink);font-weight:500;margin-right:4px}
-body.focus .hud{display:flex}
-.queue{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 6px}
-.queue .lbl{font-size:12px;color:var(--muted);margin-right:4px}
-.q{font-size:12px;padding:4px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--line2);color:var(--muted);transition:all .15s}
-.q:hover{border-color:var(--sky2)}
-.q.done{background:var(--skysoft);border-color:transparent;color:var(--skyink)}
-.q.cur{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:600}
-
-/* ---------- side panels ---------- */
-.ringwrap{display:flex;align-items:center;gap:16px}
-.ring{position:relative;width:112px;height:112px;flex:none}
-.ring svg{transform:rotate(-90deg)}
-.ring .val{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.ring .big{font-size:25px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ring .sm{font-size:11px;color:var(--muted);margin-top:-2px}
-#ringArc{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}
-.ringinfo div{font-size:12.5px;color:var(--muted);margin:4px 0}
-.ringinfo b{color:var(--ink);font-variant-numeric:tabular-nums}
-.left{font-size:21px;font-weight:700;color:var(--skyink);letter-spacing:-.02em}
-.bigstat{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.bigstat .n{font-family:var(--mono);font-size:38px;font-weight:500;letter-spacing:-.04em;line-height:1}
-.bigstat .u{font-size:12px;color:var(--muted)}
-#spark{width:100%;height:46px;display:block;margin:4px 0 10px}
-.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.k{background:rgba(248,251,255,.75);border:1px solid var(--line2);border-radius:12px;padding:8px 10px;min-width:0}
-.k .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;line-height:1.25}
-.col{container-type:inline-size}
-@container (max-width:300px){.k{padding:7px 8px}.k .l{font-size:9.5px;letter-spacing:.03em}.k .v{font-size:14px}.bigstat .n{font-size:32px}}
-.k .v{font-family:var(--mono);font-size:15.5px;font-weight:500;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.k .v small{font-family:var(--sans);font-size:11px;color:var(--faint)}
-.k.wide{grid-column:1/-1}
-.k.wide .v{font-family:var(--serif);font-size:16px}
-.k .sub{font-size:11px;color:var(--faint);margin-top:1px;line-height:1.35}
-.empty-prof{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:14px;border:1px dashed var(--line2);border-radius:12px;font-size:13px;line-height:1.5;color:var(--muted)}
-.empty-prof b{color:var(--ink2)}
-.hist{display:flex;align-items:flex-end;gap:2px;height:44px;margin-top:10px;padding-top:4px;border-top:1px dashed var(--line2)}
-.hist i{flex:1;min-width:2px;border-radius:2px 2px 0 0;background:var(--sky2);opacity:.85}
-.hist i.f{background:#fca5a5}
-.histl{font-size:10.5px;color:var(--faint);display:flex;justify-content:space-between;margin-top:4px}
-.maprow{display:flex;align-items:center;gap:8px;margin:7px 0}
-.maprow .pl{font-size:11.5px;color:var(--faint);width:22px;flex:none}
-.dots{display:flex;flex-wrap:wrap;gap:4px}
-.dot{width:13px;height:13px;border-radius:4px;background:var(--track);border:0;padding:0;transition:transform .12s,background .3s}
-.dot:hover{transform:scale(1.3)}
-.dot.l{background:var(--sky2)}
-.dot.ts{box-shadow:inset 0 0 0 2px #0284c7}
-.dot.ue{margin-right:6px}
-.dot.cur{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--sky)}
-.maphint{font-size:11.5px;color:var(--faint);margin-top:8px}
-.set{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:34px;padding:2px 0;font-size:13px;color:var(--ink2);cursor:default}
-.set+.set{border-top:1px solid rgba(227,237,248,.7)}
-label.set{cursor:pointer}
-.set.stack{grid-template-columns:1fr;gap:6px;padding:8px 0}
-.rng{display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:center;gap:8px;width:148px}
-.rng output{font-variant-numeric:tabular-nums;color:var(--ink2);text-align:right;font-size:12px;font-family:var(--mono)}
-.set input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:pointer;
---p:50%;background:linear-gradient(var(--sky),var(--sky)) 0 50%/var(--p) 4px no-repeat,linear-gradient(var(--track),var(--track)) 0 50%/100% 4px no-repeat}
-.set input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--surface);border:2px solid var(--sky);box-shadow:0 2px 6px rgba(14,116,190,.25);transition:transform .15s}
-.set input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--sky);box-shadow:0 2px 6px rgba(14,116,190,.25)}
-.set input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
-.sw{-webkit-appearance:none;appearance:none;width:34px;height:20px;border-radius:99px;background:var(--track);position:relative;cursor:pointer;transition:background .2s;margin:0;flex:none}
-.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.2);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.sw:checked{background:var(--sky)}
-.sw:checked::after{transform:translateX(14px)}
-.sw:focus-visible{outline:2px solid var(--sky2);outline-offset:2px}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--track);border-radius:10px;padding:3px;gap:3px}
-.seg button{border:0;background:none;border-radius:8px;padding:6px 8px;font-size:12px;color:var(--muted);transition:all .15s}
-.seg button.on{background:var(--surface);color:var(--skyink);font-weight:600;box-shadow:0 1px 4px rgba(14,116,190,.15)}
-
-/* ---------- modals ---------- */
-.modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.25);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;animation:fade .2s}
-.modal[hidden]{display:none}
-@keyframes fade{from{opacity:0}}
-.sheet{background:var(--surface);border-radius:24px;max-width:760px;width:100%;max-height:86vh;overflow:auto;overscroll-behavior:contain;padding:26px;box-shadow:0 30px 80px rgba(15,23,42,.25)}
-.sheet-head{position:sticky;top:-26px;z-index:2;background:inherit;margin:-26px -26px 0;padding:22px 26px 6px;border-radius:24px 24px 0 0}
-.xbtn{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);display:grid;place-items:center;transition:all .15s}
-.xbtn:hover{border-color:var(--sky2);color:var(--skyink);background:var(--hover);transform:rotate(90deg)}
-/* scrollbars: slim, rounded, inset from rounded corners (Chromium/Safari), thin + themed in Firefox */
-::-webkit-scrollbar{width:12px;height:12px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(100,116,139,.3);border-radius:99px;border:3px solid transparent;background-clip:padding-box;min-height:40px}
-::-webkit-scrollbar-thumb:hover{background-color:rgba(14,165,233,.55)}
-::-webkit-scrollbar-corner{background:transparent}
-:is(.sheet,.epop,.menu-pop,.typebox,.essay-in)::-webkit-scrollbar-track{margin:16px 0}
-:is(.sheet,.epop,.menu-pop,.typebox,.essay-in)::-webkit-scrollbar{width:10px}
-@supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:rgba(100,116,139,.35) transparent}}
-body.gamify ::-webkit-scrollbar-thumb{background-color:rgba(163,230,53,.28)}
-body.gamify ::-webkit-scrollbar-thumb:hover{background-color:rgba(163,230,53,.6)}
-@supports (-moz-appearance:none){body.gamify *{scrollbar-color:rgba(163,230,53,.35) transparent}}
-.sheet.wide{max-width:980px}
-.sheet h2{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}
-.sheet .sub{color:var(--muted);font-size:14px;margin:0 0 18px}
-.sheet-head{display:flex;align-items:center;gap:10px}
-.sheet-foot{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:-26px;background:var(--surface);padding:12px 0 2px}
-.pgroup{margin:16px 0}
-.pgroup h5{margin:0 0 8px;font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
-.sopt{display:block;width:100%;text-align:left;border:1px solid var(--line2);background:var(--surface);border-radius:11px;padding:9px 12px;margin:5px 0;font-family:var(--serif);font-size:15.5px;color:var(--ink2);transition:all .12s}
-.sopt:hover{border-color:var(--sky2);background:var(--hover);color:var(--ink)}
-.sopt .n{font-family:var(--sans);font-size:11px;color:var(--faint);margin-right:8px}
-.sopt.l{border-left:3px solid var(--sky2)}
-.sopt.sel{border-color:var(--sky);background:var(--tint);color:var(--ink)}
-/* start menu: matching soft cards; the natural next step gets a light sky tint */
-.startopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.sbig{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line2);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
-.sbig.wide{grid-column:1/-1}
-.sbig .si{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--track);color:var(--muted)}
-.sbig .st{display:flex;flex-direction:column;gap:2px;min-width:0}
-.sbig b{font-size:15px;font-weight:600}
-.sbig span.d{font-size:12.5px;color:var(--muted)}
-.sbig:hover{border-color:var(--sky2);background:var(--hover)}
-.sbig:active{transform:scale(.99)}
-.sbig.rec{border-color:var(--sky2);background:var(--tint)}
-.sbig.rec .si{background:var(--surface);color:var(--skyink)}
-.sbig.rec b{color:var(--skyink)}
-.sbig.on{border-color:var(--sky2);background:var(--tint)}
-#sentWrap{margin-top:14px}
-@media(max-width:520px){.startopts{grid-template-columns:1fr}}
-.startpick{position:sticky;bottom:-26px;margin:12px -26px -26px;padding:14px 26px 18px;background:var(--surface);border-top:1px solid var(--line2);box-shadow:0 -10px 24px rgba(15,23,42,.06)}
-.startpick p{margin:0 0 10px;font-size:14px;color:var(--ink2)}
-.sp-btns{display:flex;gap:8px;flex-wrap:wrap}
-.sp-btns .btn{flex:1 1 200px;justify-content:center;padding:10px 12px}
-body.gamify .sbig{border-radius:0;border:2px solid var(--line2);background:#0e1319}
-body.gamify .sbig .si{border-radius:0;background:#151c25;color:var(--ink2)}
-body.gamify .sbig:hover,body.gamify .sbig.on{border-color:#a3e635;background:#151c25}
-body.gamify .sbig.rec{border-color:#a3e635;background:rgba(163,230,53,.1)}
-body.gamify .sbig.rec .si{background:#a3e635;color:#0b1324}
-body.gamify .sbig.rec b{color:#d9f99d}
-body.gamify .startpick{background:#0e1319;border-color:#1e2833;box-shadow:none}
-.essay-in{width:100%;min-height:150px;border:1.5px solid var(--line2);border-radius:14px;padding:14px;font-family:var(--serif);font-size:15.5px;line-height:1.55;resize:vertical;outline:none;background:var(--surface2)}
-.essay-in:focus{border-color:var(--sky2);background:var(--surface);box-shadow:0 0 0 4px rgba(56,189,248,.14)}
-.ana-head{display:flex;align-items:center;gap:10px;margin:14px 0 8px;flex-wrap:wrap}
-.ana-stats{font-size:13px;color:var(--muted)}
-.legend2{display:flex;gap:6px;flex-wrap:wrap}
-.ana{font-family:var(--serif);font-size:15px;line-height:1.7;color:var(--ink2)}
-.ana .ap{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px}
-.ana .ap h6{margin:0 0 6px;font-family:var(--sans);font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
-.ana .unit+.unit::before{content:"│";color:var(--sky2);font-family:var(--sans);margin:0 6px;font-weight:700}
-.ana .s.ts{background:var(--tint);color:var(--skyink);border-radius:4px}
-.ana .s.quote{background:var(--amber);border-radius:4px}
-.ana .s.lead{background:var(--vtint);border-radius:4px}
-.ana .ch{border-right:1px dotted #9ccfee;padding-right:2px;margin-right:2px}
-.ana .ch:last-child{border-right:0}
-.lib{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.erow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
-.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink2);line-height:1.45;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--surface2);cursor:pointer}
-.ck input{accent-color:var(--sky);width:16px;height:16px;margin-top:1px;flex:none}
-.ck.auto{border-color:var(--sky2);background:var(--skysoft)}
-.ana .s.anecdote{background:var(--vtint);border-radius:4px}
-.ana .s.reflect{background:var(--tint);border-radius:4px}
-.ana .s.question{background:var(--amber);border-radius:4px}
-.ana .s.turn{background:var(--greensoft);border-radius:4px;font-weight:600}
-.pv-b .pm-anecdote{box-shadow:inset 0 -2px 0 #a78bfa}
-.pv-b .pm-reflect{box-shadow:inset 0 -2px 0 #38bdf8}
-.pv-b .pm-question{box-shadow:inset 0 -2px 0 #f59e0b}
-.pv-b .pm-turn{box-shadow:inset 0 -2px 0 #22c55e}
-.pv-key{display:inline-flex;gap:10px;margin-left:10px}
-.pv-key i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
-.ana .s.heading{font-family:var(--sans);font-weight:700;color:var(--skyink);background:var(--tint);border-radius:4px}
-.ana .s.line{display:inline-block;background:var(--vtint);border-radius:4px;margin:1px 0}
-.etitle{flex:1;min-width:0;border:1.5px solid var(--line2);border-radius:11px;padding:9px 12px;font:inherit;font-size:14px;outline:none;background:var(--surface2)}
-.etitle:focus{border-color:var(--sky2);background:var(--surface)}
-label.btn{cursor:pointer;display:inline-flex;align-items:center}
-.esel{display:inline-flex;align-items:center;gap:8px;max-width:240px}
-.esel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.essgroup{min-width:0}.essgroup .menu{min-width:0}.esel{min-width:0}
-.esel svg{flex:none;color:var(--muted);transition:transform .2s}
-.esel.open svg{transform:rotate(180deg)}
-.menu-pop{animation:drop .16s cubic-bezier(.2,.8,.2,1);transform-origin:top right}
-@keyframes drop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-.epop{left:0;right:auto;min-width:300px;max-width:360px;max-height:70vh;overflow:auto;transform-origin:top left}
-.eitem{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:10px;font-size:13.5px;color:var(--ink2)}
-.eitem:hover,.eitem:focus-visible{background:#f0f8ff;outline:none}
-.eitem.on{background:var(--skysoft);color:var(--skyink)}
-.eitem .edot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--line2);transition:background .15s}
-.eitem.on .edot{background:var(--sky)}
-.eitem:hover .edot{background:var(--sky2)}
-.eitem .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.eitem .kind{font-size:10px;font-weight:600;padding:2px 6px;border-radius:99px;background:var(--vtint);color:#6d28d9}
-.eitem .bar{width:42px;height:5px;border-radius:99px;background:var(--track);overflow:hidden;flex:none}
-.eitem .bar i{display:block;height:100%;background:var(--sky2)}
-.eitem .p{font-size:11px;color:var(--faint);width:30px;text-align:right;font-variant-numeric:tabular-nums}
-.epop .act{display:flex;gap:6px;padding:6px 4px 2px}
-.epop .act .btn{flex:1 1 0;min-width:0;justify-content:center;display:inline-flex;padding-left:8px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.epop{box-sizing:border-box}
-.ehead{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;padding:6px 10px 4px}
-@media(max-width:1100px){#btnEssay{display:none}.esel{max-width:160px}}
-.libitem .pct{font-size:11px;color:var(--faint);padding-right:8px}
-.libitem{display:flex;align-items:center;border:1px solid var(--line2);border-radius:10px;overflow:hidden;font-size:12.5px;background:var(--surface)}
-.libitem.on{border-color:var(--sky);box-shadow:0 0 0 3px rgba(56,189,248,.15)}
-.libitem button{border:0;background:none;padding:6px 10px;color:var(--ink2)}
-.libitem button.x{color:var(--faint);padding:6px 8px;border-left:1px solid var(--line2)}
-.libitem button.x:hover{color:var(--bad)}
-.done-wrap{text-align:center;padding:20px 0}
-/* ---------- mobile top bar: two tidy rows ---------- */
-#moreWrap,.ico-m{display:none}
-.mitem{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink2)}
-.mitem:hover{background:var(--hover)}
-body.guide .mem-item{display:none}
-@media(max-width:640px){
-.top{flex-wrap:wrap;gap:8px;padding:10px 12px 10px;row-gap:8px}
-.brand{font-size:0;gap:0}
-.tabs{flex:none}.tab{padding:7px 11px;font-size:13px}
-#btnFocus{display:none!important}
-#moreWrap{display:block;order:6}
-#panelsWrap{order:5}
-
-.ico-m{display:block}
-#btnPanels,#btnMore{width:38px;height:36px;padding:0;display:grid;place-items:center}
-
-
-.esel{max-width:none!important;width:100%;height:38px;justify-content:space-between}
-.epop{min-width:0;width:calc(100vw - 24px);max-width:none}
-.menu-pop{max-width:calc(100vw - 24px)}
-/* card header: label + HUD on one line, the action buttons on their own line */
-.card-head,body.gamify .card-head{flex-wrap:wrap;row-gap:8px}
-.card-head .spacer{flex:1 0 100%;height:0;order:5}
-.card-head .tools{order:6;margin-left:auto}
-body.gamify .ghud{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.pv-b{font-size:16px}
-body.guide .essgroup{display:none}
-}
-@media(pointer:coarse){.khint{display:none}}
-/* essay library */
-.sheet.mgsheet{max-width:640px}
-.mgcount{font-size:12px;font-weight:600;color:var(--muted);background:var(--track);padding:2px 9px;border-radius:99px}
-.mgback{margin-right:2px}
-.mglist{display:flex;flex-direction:column;gap:8px;margin-top:14px}
-.mrow{display:flex;align-items:stretch;border:1px solid var(--line2);border-radius:14px;background:var(--surface);transition:border-color .15s,box-shadow .15s}
-.mrow:hover{border-color:var(--sky2);box-shadow:0 4px 16px rgba(14,116,190,.08)}
-.mrow.on{border-color:var(--sky);box-shadow:inset 3px 0 0 var(--sky)}
-.mmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;border:0;background:none;padding:12px 14px;border-radius:14px 0 0 14px;color:var(--ink)}
-.mt{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--muted)}
-.mk2{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:99px;background:var(--tint);color:var(--skyink)}
-.mk2.creative{background:var(--vtint);color:#6d28d9}
-.mcur{font-size:11px;font-weight:600;color:var(--skyink)}
-.mbar{height:4px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:2px}
-.mbar i{display:block;height:100%;background:var(--sky2);border-radius:99px}
-.macts{display:flex;align-items:center;gap:4px;padding:0 10px;border-left:1px solid var(--line2)}
-.iconbtn{width:32px;height:32px;border-radius:9px;border:0;background:none;color:var(--muted);display:grid;place-items:center;transition:all .15s}
-.iconbtn:hover{background:var(--hover);color:var(--skyink)}
-.iconbtn.del:hover{background:var(--redsoft);color:#b91c1c}
-.iconbtn:disabled{opacity:.35;cursor:not-allowed;background:none!important;color:var(--muted)!important}
-.mgnote{font-size:12.5px;color:var(--muted);margin:14px 2px 0}
-.btn.danger{color:#b91c1c;border-color:#fecaca}
-.btn.danger:hover{background:var(--redsoft);border-color:#f87171;color:#991b1b}
-#mgTitle{display:block;width:100%}
-body.gamify .mk2.creative{color:#c4b5fd}
-body.gamify .btn.danger{color:#fca5a5;border-color:rgba(239,68,68,.4)}
-body.gamify .iconbtn.del:hover{color:#fca5a5}
-/* upload panel */
-.sheet.upsheet{max-width:620px}
-#upTitle{display:block;width:100%}
-.uplab{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;margin:16px 0 6px}
-.drop{position:relative;border:1.5px dashed #bfd9ef;border-radius:16px;background:var(--surface2);transition:border-color .2s,background .2s}
-.drop.over{border-color:var(--sky);background:var(--hover)}
-.drop:focus-within{border-style:solid;border-color:var(--sky2);background:var(--surface);box-shadow:0 0 0 4px rgba(56,189,248,.14)}
-.drop textarea{display:block;width:100%;min-height:210px;max-height:46vh;border:0;background:transparent;resize:vertical;padding:14px 16px;font-family:var(--serif);font-size:15.5px;line-height:1.6;color:var(--ink);outline:none;border-radius:16px}
-.drophint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none;color:var(--muted);font-size:13px;text-align:center}
-.drophint svg{color:var(--sky2);margin-bottom:4px}
-.drophint b{color:var(--ink2);font-weight:600}
-.drophint .link{pointer-events:auto;color:var(--skyink);text-decoration:underline;cursor:pointer}
-.drop.has .drophint{display:none}
-.drop textarea::placeholder{color:transparent}
-.up-seg{max-width:380px}
-.uphelp{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
-.uphelp .auto{color:var(--skyink);font-weight:600}
-.upsum{margin-top:14px;font-size:13px;color:var(--ink2);min-height:18px;font-variant-numeric:tabular-nums}
-.upsum span+span::before{content:"·";margin:0 7px;color:var(--faint)}
-.upprev{margin-top:10px;border:1px solid var(--line2);border-radius:12px;padding:0 14px}
-.upprev summary{cursor:pointer;padding:10px 0;font-size:13px;color:var(--skyink);font-weight:500}
-.upprev[open]{padding-bottom:10px}
-.upprev .ana{max-height:34vh;overflow:auto;padding-right:4px}
-.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-body.gamify .drop{background:#10161d;border-color:#26313d}
-body.gamify .drop textarea{color:var(--ink)}
-.sheet.howto{max-width:460px;padding:28px 28px 24px;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
-.hico{margin-bottom:12px}.hico .logo{display:block;width:38px;height:38px;border-radius:12px}.hico .logo::after{left:11px;top:9px;height:20px}
-.steps{margin:12px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--ink2)}
-.steps li{margin:7px 0;padding-left:4px}
-.steps li::marker{color:var(--sky);font-weight:700}
-#btnHelp{width:32px;padding:0;display:inline-grid;place-items:center}
-.done-wrap h2{font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
-
-/* ---------- guide ---------- */
-.gwrap{max-width:1180px;margin:0 auto;padding:26px 20px 80px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:900px){.gwrap{grid-template-columns:1fr}}
-.gnav{position:sticky;top:78px;display:flex;flex-direction:column;gap:4px;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--edge);border-radius:var(--r);padding:10px;box-shadow:var(--shadow)}
-@media(max-width:900px){.gnav{position:static;flex-direction:row;flex-wrap:wrap}}
-.gnav button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:11px;font-size:13.5px;color:var(--ink2);display:flex;flex-direction:column;gap:1px;transition:background .15s}
-.gnav button small{font-size:11px;color:var(--faint)}
-.gnh{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;padding:10px 12px 4px}
-.gnh:first-child{padding-top:4px}
-@media(max-width:900px){.gnh{display:none}}
-.gnav button:hover{background:rgba(224,242,254,.6)}
-.gnav button.on{background:var(--surface);box-shadow:0 2px 10px rgba(14,116,190,.12);color:var(--skyink);font-weight:600}
-.gmain{display:flex;flex-direction:column;gap:18px;min-width:0}
-.gsec{background:var(--glass2);backdrop-filter:blur(18px);border:1px solid var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 24px;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
-.ghero h1{margin:0 0 4px;font-size:28px;letter-spacing:-.03em}
-.ghero .kick{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--sky);font-weight:600}
-.ghero p{color:var(--ink2);line-height:1.6;margin:10px 0 0;font-size:15px}
-.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:16px}
-.fmt div{background:rgba(248,251,255,.85);border:1px solid var(--line2);border-radius:14px;padding:12px 14px}
-.fmt b{display:block;font-size:15px;letter-spacing:-.01em}
-.fmt span{font-size:12.5px;color:var(--muted);line-height:1.45}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chips span{font-size:12.5px;padding:5px 10px;border-radius:99px;background:var(--skysoft);color:var(--skyink)}
-.chips.verbs span{background:var(--surface);border:1px solid var(--sky2);font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:11px}
-.rlab{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;margin-top:16px}
-.rlab+.chips{margin-top:6px}
-.glinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-a.btn{text-decoration:none;display:inline-flex;align-items:center}
-/* PEPSS / PECIL flowchart */
-.fc{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative}
-.fc .node{position:relative;background:var(--surface);border:1.5px solid var(--tint2);border-radius:14px;padding:12px 14px 12px 46px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
-.fc .node b{color:var(--ink)}
-.fc .node em{color:var(--muted)}
-.fc .node .st{position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:50%;background:var(--sky);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;box-shadow:0 3px 8px rgba(14,165,233,.35)}
-.fc .full{grid-column:1/-1}
-.fc .branch{display:flex;flex-direction:column;gap:10px}
-.fc .bh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--skyink);text-align:center;padding:4px;border-radius:8px;background:var(--skysoft)}
-.fc .arrow{grid-column:1/-1;text-align:center;color:var(--sky2);font-size:18px;line-height:1;margin:-4px 0}
-.fc .node.key{border-color:var(--sky);background:linear-gradient(180deg,var(--hover),var(--surface))}
-.tt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.tt table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;border:1.5px solid var(--tint2);border-radius:14px;overflow:hidden;background:var(--surface)}
-.tt th{background:var(--sky);color:#fff;padding:8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-.tt th.alt{background:var(--skyink)}
-.tt td{padding:7px 10px;border-top:1px solid var(--line2);text-align:center;color:var(--ink2)}
-.tt td.nw{color:var(--skyink);font-weight:700;text-decoration:underline;text-decoration-color:var(--sky2);text-underline-offset:3px}
-@media(max-width:700px){.fc,.tt{grid-template-columns:1fr}}
-.rubric{font-family:var(--serif);font-size:16.5px;line-height:1.75;color:var(--ink)}
-.rubric p{margin:0 0 10px}
-/* adaptation-guide components */
-.gsec{scroll-margin-top:84px}
-.callout{margin-top:14px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,var(--hover),var(--surface));border:1px solid var(--tint2);font-size:14px;line-height:1.6;color:var(--ink2)}
-.callout b:first-child{color:var(--skyink)}
-.callout.big{font-size:15px;background:linear-gradient(135deg,var(--tint),#f5f3ff);border-color:#c4b5fd;margin-top:18px}
-.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
-.toc a{font-size:12.5px;text-decoration:none;color:var(--skyink);background:var(--surface);border:1px solid var(--line2);padding:5px 10px;border-radius:99px;transition:all .15s}
-.toc a:hover{border-color:var(--sky2);background:var(--hover)}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:760px){.duo{grid-template-columns:1fr}}
-.card2{background:var(--surface);border:1px solid var(--line2);border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6;color:var(--ink2)}
-.card2 p{margin:0 0 8px}.card2 p:last-child{margin:0}
-.c2h{margin-bottom:8px}
-.badge{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--skysoft);color:var(--skyink)}
-.badge.alt{background:var(--vtint);color:#6d28d9}
-.muted{color:var(--muted);font-size:13.5px;line-height:1.6}
-.marks{display:flex;flex-direction:column;gap:12px}
-.mk{background:var(--surface);border:1px solid var(--line2);border-radius:16px;padding:16px 18px;font-size:14px;line-height:1.65;color:var(--ink2)}
-.mk p{margin:0 0 8px}.mk ul{margin:4px 0 8px;padding-left:20px}
-.mkh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;color:var(--muted);font-size:13px}
-.mkn{font-family:var(--mono);font-size:24px;font-weight:500;color:var(--sky);letter-spacing:-.03em}
-q{font-family:var(--serif);font-style:italic;color:var(--ink);quotes:"“" "”"}
-.mk small,.card2 small{color:var(--faint)}
-.steps2{margin:6px 0 10px;padding-left:20px}.steps2 li{margin:6px 0}.steps2 ul{margin:4px 0;padding-left:18px}
-.checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.checks span{font-size:13px;padding:7px 11px 7px 30px;border-radius:12px;background:var(--surface);border:1px solid var(--line2);position:relative;color:var(--ink2)}
-.checks span::before{content:"✓";position:absolute;left:11px;top:6px;color:var(--ok);font-weight:700}
-.tips2{margin:8px 0;padding-left:0;list-style:none;font-size:14px;line-height:1.65;color:var(--ink2)}
-.tips2 li{position:relative;padding:8px 0 8px 22px;border-top:1px solid var(--line2)}
-.tips2 li:first-child{border-top:0}
-.tips2 li::before{content:"";position:absolute;left:4px;top:17px;width:7px;height:7px;border-radius:50%;background:var(--sky2)}
-.seq{display:flex;flex-direction:column;gap:6px;margin-top:8px;counter-reset:s}
-.seq span{counter-increment:s;font-size:13px;font-weight:600;padding:7px 10px 7px 36px;border-radius:10px;background:var(--skysoft);color:var(--skyink);position:relative}
-.seq span::before{content:counter(s);position:absolute;left:9px;top:6px;width:19px;height:19px;border-radius:50%;background:var(--surface);color:var(--sky);font-size:11px;display:grid;place-items:center}
-.dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 0;font-size:13.5px}
-.dl dt{font-weight:600;color:var(--ink)}.dl dd{margin:0;color:var(--ink2)}
-.h3{font-size:15px;margin:18px 0 10px;letter-spacing:-.01em}
-.plan{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-@media(max-width:900px){.plan{grid-template-columns:1fr 1fr}}
-.plan>div{background:var(--surface);border:1px solid var(--line2);border-top:3px solid var(--sky2);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55;color:var(--ink2)}
-.plan b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--skyink);margin-bottom:4px}
-.plan ul{margin:0;padding-left:16px}
-.phr{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.phr span{font-family:var(--serif);font-size:15px;padding:7px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line2);border-left:3px solid var(--sky2);color:var(--ink)}
-.flowv{margin:4px 0 0;padding:0;list-style:none;counter-reset:f}
-.flowv li{counter-increment:f;position:relative;padding:6px 0 10px 34px;font-size:14px;line-height:1.55;color:var(--ink2)}
-.flowv li::before{content:counter(f);position:absolute;left:0;top:4px;width:24px;height:24px;border-radius:50%;background:var(--sky);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
-.flowv li:not(:last-child)::after{content:"";position:absolute;left:11px;top:30px;bottom:-2px;width:2px;background:var(--tint2)}
-.pb{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-@media(max-width:900px){.pb{grid-template-columns:1fr}}
-.pb .rlab{margin-top:0}
-.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:8px}
-.wgrid span{font-family:var(--serif);font-size:15px;text-align:center;padding:8px;border-radius:10px;background:var(--surface);border:1px solid var(--line2);color:var(--ink)}
-.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px}
-@media(max-width:700px){.stat3{grid-template-columns:1fr}}
-.stat3 div{background:linear-gradient(180deg,var(--hover),var(--surface));border:1px solid var(--tint2);border-radius:14px;padding:12px 14px;font-size:13px;color:var(--ink2);line-height:1.45}
-.stat3 b{display:block;font-family:var(--mono);font-size:20px;font-weight:500;color:var(--skyink);margin-bottom:2px}
-.verbs6{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.verbs6 span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:6px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--sky2);color:var(--skyink)}
-.qset{margin-top:14px;border:1px solid var(--line2);border-radius:14px;background:var(--surface);overflow:hidden}
-.qset summary{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer;list-style:none;font-size:14px}
-.qset summary::-webkit-details-marker{display:none}
-.qset summary small{color:var(--faint);font-size:12px}
-.qset summary::after{content:"▾";color:var(--faint);margin-left:10px;transition:transform .2s}
-.qset[open] summary::after{transform:rotate(180deg)}
-.qset ol{margin:0;padding:4px 16px 12px 40px;font-family:var(--serif);font-size:15px;line-height:1.6;color:var(--ink)}
-.qset li{margin:6px 0}.qset .rlab{padding:0 16px}
-.dell{margin:8px 0 0;padding-left:0;list-style:none;font-size:14px;line-height:1.65;color:var(--ink2)}
-.dell li{position:relative;padding:8px 0 8px 24px;border-top:1px solid var(--line2)}
-.dell li:first-child{border-top:0}
-.dell li::before{content:"➔";position:absolute;left:0;top:8px;color:var(--sky);font-size:12px}
-.seq3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-@media(max-width:900px){.seq3{grid-template-columns:1fr}}
-.seq3>div{background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:14px;font-size:13.5px;line-height:1.6;color:var(--ink2)}
-.seq3 b{font-size:15px;color:var(--ink)}.seq3 p{margin:6px 0 0}
-.sn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sky);color:#fff;font-size:12px;font-weight:700;margin-right:8px}
-.fig{margin:6px 0 14px;padding:12px;background:var(--surface);border:1px solid var(--line2);border-radius:14px;text-align:center}
-.fig img{max-width:100%;height:auto;border-radius:6px}
-.rk{background:var(--tint);color:var(--ink);border-radius:3px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.outc{margin:6px 0 4px;padding-left:20px;font-family:var(--serif);font-size:15.5px;line-height:1.75;color:var(--ink)}
-.outc li{margin:3px 0}
-.rnote{margin-top:16px;padding:12px 14px;border:1px solid var(--line2);border-left:3px solid var(--sky);border-radius:12px;background:var(--surface2);font-family:var(--serif);font-style:italic;font-size:14.5px;line-height:1.65;color:var(--ink2)}
-.doc{font-size:14.5px;line-height:1.7;color:var(--ink2)}
-.doc h1,.doc h2,.doc h3{color:var(--ink);letter-spacing:-.01em;margin:18px 0 6px}
-.doc h1{font-size:20px}.doc h2{font-size:17px}.doc h3{font-size:15px}
-.doc p{margin:0 0 10px}
-.doc ul,.doc ol{margin:4px 0 12px;padding-left:22px}
-.doc li{margin:3px 0}
-.doc table{border-collapse:collapse;margin:10px 0;font-size:13px;width:100%}
-.doc td,.doc th{border:1px solid var(--line2);padding:6px 8px;vertical-align:top;text-align:left}
-.doc blockquote{margin:8px 0;padding:6px 14px;border-left:3px solid var(--sky2);font-family:var(--serif);font-style:italic}
-.doc.ex{padding:0;overflow:hidden}
-.doc.ex summary{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;list-style:none}
-.doc.ex summary::-webkit-details-marker{display:none}
-.doc.ex[open] summary{border-bottom:1px solid var(--line2)}
-.doc.ex>:not(summary){margin-left:24px;margin-right:24px}
-.doc.ex>:last-child{margin-bottom:22px}
-.doc.ex .piece{font-family:var(--serif);font-size:17px;line-height:1.8;color:var(--ink);max-width:68ch;margin:18px auto 26px!important;padding:0 8px}
-.doc.ex .piece h2,.doc.ex .piece h3{font-family:var(--serif);font-weight:500;text-align:center;letter-spacing:0}
-.doc.ex .piece h2{font-size:24px;margin:10px 0 14px}.doc.ex .piece h3{font-size:17px;font-style:italic;color:var(--skyink);margin:26px 0 10px}
-.doc.ex .piece hr{border:0;text-align:center;margin:18px 0}.doc.ex .piece hr::after{content:"⁂";color:var(--faint)}
-.doc.ex .piece del{color:var(--muted)}
-.reflect{margin:30px -8px 0;padding:18px 20px;border-radius:16px;background:var(--surface2);border:1px solid var(--line2);border-left:3px solid var(--sky);font-family:var(--sans);font-size:14.5px;line-height:1.7;color:var(--ink2)}
-.reflect h2,.reflect h3{font-family:var(--sans)!important;font-style:normal!important;text-align:left!important;font-size:15px!important;color:var(--ink)!important;margin:4px 0 10px!important;font-weight:700!important}
-.wcnt{font-family:var(--sans);font-size:12px;color:var(--faint);text-align:right}
-.rtag{display:inline-block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--skyink);background:var(--skysoft);padding:3px 8px;border-radius:99px;margin-bottom:8px}
-.exn{width:32px;height:32px;border-radius:10px;background:var(--skysoft);color:var(--skyink);font-weight:700;display:grid;place-items:center;flex:none}
-.ext{flex:1;display:flex;flex-direction:column}
-.ext small{color:var(--faint);font-size:12px}
-.gsec h2{margin:0 0 4px;font-size:18px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
-.gsec h2 .tag{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:99px;font-weight:700}
-.tag.new{background:var(--amber);color:#b45309}
-.tag.hot{background:var(--skysoft);color:var(--skyink)}
-.tag.old{background:var(--track);color:var(--muted)}
-.gsec .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px;line-height:1.55}
-.idea{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line2)}
-.idea:first-of-type{border-top:0}
-.idea .num{width:34px;height:34px;border-radius:11px;background:var(--skysoft);color:var(--skyink);font-weight:700;display:grid;place-items:center;font-size:14px}
-.idea.newi .num{background:var(--amber);color:#b45309}
-.idea.oldi .num{background:var(--track);color:var(--muted)}
-.idea h3{margin:4px 0 4px;font-size:16px;letter-spacing:-.01em}
-.idea p{margin:0 0 8px;color:var(--ink2);font-size:14px;line-height:1.6}
-.bars{display:flex;flex-direction:column;gap:6px;margin:8px 0}
-.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 120px;align-items:center;gap:10px;font-size:12.5px}
-.bar .bl{color:var(--muted)}
-.bar .bt{height:10px;background:var(--track);border-radius:99px;overflow:hidden}
-.bar .bf{height:100%;border-radius:99px;background:linear-gradient(90deg,#7dd3fc,var(--sky));width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
-.bar .bf.alt{background:linear-gradient(90deg,#c4b5fd,var(--violet))}
-.bar .bv{font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
-.bar .bv small{color:var(--faint);font-family:var(--sans)}
-@media(max-width:600px){.bar{grid-template-columns:80px minmax(0,1fr) 92px}}
-.years{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.years span{font-size:11.5px;padding:2px 8px;border-radius:7px;background:var(--surface);border:1px solid var(--line2);color:var(--ink2);font-family:var(--mono)}
-.years .none{color:var(--faint);font-family:var(--sans);border-style:dashed}
-.note{font-size:13px;color:var(--ink2);background:rgba(254,243,199,.55);border:1px solid #fde68a;border-radius:12px;padding:10px 12px;margin-top:8px;line-height:1.55}
-.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px}
-.defs div{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--ink2);line-height:1.5}
-.defs b{display:block;color:var(--ink);margin-bottom:2px}
-.sample{border-left:3px solid var(--sky2);padding:6px 0 6px 12px;margin:8px 0;font-size:14px;color:var(--ink2)}
-.sample small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}
-.src{font-size:12px;color:var(--faint);line-height:1.5}
-.tips ol,.tips ul{margin:6px 0 10px;padding-left:20px;color:var(--ink2);font-size:14px;line-height:1.65}
-.tips li{margin:3px 0}
-.tpl{font-family:var(--serif);font-size:15.5px;background:var(--surface2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin:8px 0;line-height:1.6;color:var(--ink)}
-.tpl b{font-family:var(--sans);font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--sky);display:block;margin-bottom:3px}
-.tpl em{color:var(--muted)}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.theme{background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:12px 14px}
-.theme h4{margin:0 0 4px;font-size:14px}
-.theme p{margin:0;font-size:13px;color:var(--ink2);line-height:1.55}
-.flow{font-size:12px;color:var(--skyink);background:var(--skysoft);border-radius:8px;padding:5px 8px;margin-top:6px;line-height:1.5}
-.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-.tier{border-radius:14px;padding:12px 14px;border:1px solid var(--line2);background:var(--surface)}
-.tier h4{margin:0 0 6px;font-size:13px}
-.tier.t1{background:linear-gradient(180deg,var(--tint),var(--surface))}
-.tier.t3{background:var(--track)}
-.tier span{display:inline-block;font-size:12.5px;padding:3px 8px;border-radius:7px;background:var(--surface);border:1px solid var(--line2);margin:2px 2px 0 0}
-table.mini{border-collapse:collapse;font-size:13.5px;margin:8px 0}
-table.mini td,table.mini th{border-bottom:1px solid var(--line2);padding:6px 14px 6px 0;text-align:left}
-table.mini th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600}
-.booklet{display:grid;grid-template-columns:200px minmax(0,1fr);gap:22px;align-items:center}
-@media(max-width:600px){.booklet{grid-template-columns:1fr}}
-.page{aspect-ratio:1/1.414;background:#fff;border-radius:6px;box-shadow:0 10px 30px rgba(15,23,42,.15);padding:14px 12px;position:relative;transform:rotate(-2deg)}
-.page::after{content:"";position:absolute;left:12px;right:12px;top:44px;bottom:16px;background:repeating-linear-gradient(#fff 0 9px,#cbd5e1 9px 10px);border:1px solid #cbd5e1}
-.page b{font-family:var(--serif);font-size:10px;display:block}
-.page i{font-size:7px;color:var(--muted);font-style:normal}
-/* ---------- gamify: retro platformer skin ---------- */
-#game,.ghud{display:none}
-body.gamify .ghud{display:inline-block;font-family:var(--px);font-size:9px;background:#0b1324;color:#fbbf24;padding:6px 8px 6px 22px;box-shadow:3px 3px 0 rgba(11,19,36,.35);white-space:pre;position:relative}
-body.gamify .ghud::before{content:"";position:absolute;left:7px;top:50%;width:8px;height:10px;margin-top:-5px;background:#fbbf24;box-shadow:inset -2px 0 0 #d97706,0 0 0 1px #fef08a}
-body.gamify .card{--px:'Press Start 2P',monospace;padding:0;border-radius:4px;border:4px solid #0b1324;box-shadow:0 0 0 4px #fff,0 0 0 8px #0b1324,0 24px 60px rgba(14,116,190,.25);background:#7dd3fc;backdrop-filter:none;
-min-height:clamp(500px,calc(100vh - 150px),800px);display:flex;flex-direction:column;overflow:hidden;font-family:var(--px)}
-body.gamify #game{display:block;position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
-body.gamify .card>*:not(#game):not(#ta):not(.toast){position:relative;z-index:1}
-body.gamify .toast{z-index:2}
-body.gamify .card-head{margin:12px 12px 10px;flex-wrap:nowrap;gap:8px}
-body.gamify .ctx{min-width:0;overflow:hidden;white-space:nowrap}
-body.gamify .ctx .rt{display:none}
-body.gamify .chip{white-space:nowrap}
-body.gamify .chip,body.gamify .rt{font-family:var(--px);font-size:9px;border-radius:0;background:#0b1324;color:#fef08a;box-shadow:3px 3px 0 rgba(11,19,36,.35);padding:6px 8px;letter-spacing:0;text-transform:none}
-body.gamify .ctx{font-family:var(--px);font-size:9px;color:#0b1324;text-shadow:1px 1px 0 rgba(255,255,255,.7)}
-body.gamify :is(.card-head,.ch-tools) .btn{font-family:var(--px);font-size:8px;border-radius:0;border:2px solid #0b1324;box-shadow:2px 2px 0 #0b1324;padding:6px 8px;background:#fff;color:#0b1324}
-body.gamify :is(.card-head,.ch-tools) .btn:hover{background:#ecfccb;color:#0b1324;border-color:#0b1324}
-body.gamify :is(.card-head,.ch-tools) .btn:active{transform:translate(2px,2px);box-shadow:none}
-body.gamify .prompt{margin:0 12px;background:#fff;border:3px solid #0b1324;box-shadow:5px 5px 0 rgba(11,19,36,.35);font-family:var(--px);font-size:12px;line-height:2.1;padding:12px 14px;min-height:0;color:#0b1324}
-body.gamify .prompt mark{background:#fef08a;color:#0b1324;border-radius:0}
-body.gamify .prompt .old{color:#475569}
-body.gamify .phint,body.gamify .legend{font-family:var(--px);font-size:8px;line-height:1.8}
-body.gamify .recall{font-family:var(--px)}body.gamify .recall h3{font-size:11px;line-height:1.6}body.gamify .recall p{font-size:8px;line-height:1.9}
-body.gamify .recall .ico{border-radius:0;border:2px solid #0b1324;background:#fef08a;color:#0b1324}
-body.gamify .recall .cue{font-family:var(--px);font-style:normal}
-body.gamify .diff{font-size:11px;line-height:2.2}
-body.gamify .diff .sub s{font-family:var(--px);font-size:7px}
-body.gamify .typebox{margin:auto 12px 0;border-radius:0;border:3px solid #0b1324;background:rgba(255,255,255,.95);box-shadow:5px 5px 0 rgba(11,19,36,.35);font-family:var(--px);font-size:12px;line-height:2.1;min-height:84px;max-height:30vh}
-body.gamify .typebox.focus{box-shadow:5px 5px 0 rgba(11,19,36,.35),0 0 0 3px #fef08a}
-body.gamify .typebox .phd{font-style:normal;font-size:12px;left:30px}
-body.gamify #caret{width:8px;height:13px;border-radius:0;background:#0b1324;box-shadow:none;transition:transform .06s steps(2)}
-body.gamify .meter{margin:10px 12px 0;height:8px;border-radius:0;border:2px solid #0b1324;background:#fff}
-body.gamify .meter-fill{border-radius:0;background:repeating-linear-gradient(90deg,#fbbf24 0 6px,#f59e0b 6px 8px)}
-body.gamify .foot{margin:8px 12px 12px;font-family:var(--px);font-size:8px;color:#fff;text-shadow:1px 1px 0 #0b1324;background:rgba(11,19,36,.55);padding:8px 10px;min-height:0}
-body.gamify .foot kbd{font-family:var(--px);font-size:7px;border-radius:0}
-body.gamify .foot .btn{font-family:var(--px);font-size:8px;border-radius:0;border:2px solid #fff;box-shadow:none}
-body.gamify .resmsg{font-size:9px}
-body.gamify .resmsg.ok{color:#a3e635}body.gamify .resmsg.bad{color:#fca5a5}
-body.gamify .typebox.ok{background:#ecfccb}body.gamify .typebox.bad{background:#fff1f2}
-body.gamify .toast{font-family:var(--px);font-size:9px;border-radius:0}
-body.gamify .q{font-family:var(--px);font-size:8px;border-radius:0}
-body.gamify .card.flash-ok{box-shadow:0 0 0 4px #a3e635,0 0 0 8px #0b1324,0 24px 60px rgba(14,116,190,.25)}
-body.gamify .card.flash-bad{box-shadow:0 0 0 4px #fca5a5,0 0 0 8px #0b1324,0 24px 60px rgba(14,116,190,.25)}
-/* ---------- gamify: whole-site arcade theme (black + lime) ---------- */
-body.gamify{--bg:#06080b;--glass:rgba(14,18,24,.86);--glass2:rgba(14,18,24,.92);--ink:#eef2f6;--ink2:#cbd5e1;--muted:#a3b1c2;--faint:#8b9bb0;
---line:rgba(163,230,53,.16);--line2:#1e2833;--sky:#a3e635;--sky2:#bef264;--skysoft:rgba(163,230,53,.12);--skyink:#d9f99d;--warnsoft:rgba(245,158,11,.14);--badsoft:rgba(239,68,68,.14);
---shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.45);color-scheme:dark;
---surface:#18212c;--surface2:#151c26;--hover:#222d3a;--track:#5d6d82;--line2:#5a6a7f;--tint:rgba(163,230,53,.13);--tint2:rgba(163,230,53,.32);
---vtint:rgba(167,139,250,.16);--amber:rgba(245,158,11,.16);--redsoft:rgba(239,68,68,.16);--greensoft:rgba(34,197,94,.12);
---topbg:rgba(6,8,11,.8);--edge:rgba(163,230,53,.12)}
-/* progress tracks, map squares and panel cards stay visible on dark */
-body.gamify .bar .bt{background:var(--track)}
-body.gamify .k{background:var(--surface)!important;border-color:var(--line2)!important}
-body.gamify .q{border-color:var(--line2)}
-body.gamify .hist{border-top-color:var(--line2)}
-/* coloured text that was tuned for light tints */
-body.gamify :is(.rt.lead,.chip.para,.badge.alt,.eitem .kind,.ana .s.lead){color:#c4b5fd}
-body.gamify :is(.rt.quote,.tag.new,.chip.essay,.idea.newi .num){color:#fcd34d}
-body.gamify :is(.rt.an,.rt.context,.tag.old,.idea.oldi .num){color:#d5dde7}
-body.gamify .ana .s.ts{color:var(--sky2)}
-body.gamify :is(.fc .node .st,.tt th,.flowv li::before,.sn,.seq span::before){color:#0b1324}
-body.gamify .tt th.alt{background:#65a30d;color:#0b1324}
-body.gamify .tt td.nw{color:var(--sky2)}
-body.gamify .note{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35);color:var(--ink2)}
-body.gamify .q{background:var(--surface);color:var(--muted)}
-body.gamify .q.done{background:var(--tint);color:var(--sky2)}
-body.gamify .xbtn{background:var(--surface);border-color:var(--track)}
-body.gamify .menu-pop label{color:var(--ink2)}
-body.gamify .ehead,body.gamify .gnh,body.gamify .rlab{color:#8b9bb0}
-body.gamify .toast{background:#ecfccb;color:#0b1324}
-/* switches: clearly off (grey track, outlined) vs clearly on (lime track) */
-body.gamify .sw{background:#4d5c70;box-shadow:inset 0 0 0 1px #6b7c92}
-body.gamify .sw::after{background:#cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-body.gamify .sw:checked{background:#a3e635;box-shadow:inset 0 0 0 1px #bef264,0 0 10px rgba(163,230,53,.35)}
-body.gamify .sw:checked::after{background:#0b1324}
-body.gamify .seg{background:var(--surface2);box-shadow:inset 0 0 0 1px var(--line2)}
-body.gamify .seg button.on{background:#334255;color:var(--sky2);box-shadow:inset 0 0 0 1px #a3e635}
-body.gamify::before{background-image:radial-gradient(rgba(163,230,53,.14) 1px,transparent 1.2px)}
-body.gamify .top{background:rgba(6,8,11,.78);border-bottom-color:rgba(163,230,53,.18)}
-body.gamify .brand{font-family:'Press Start 2P',monospace;font-size:12px;letter-spacing:0}
-body.gamify .brand .hsc{margin-left:-6px}
-body.gamify .logo{background:linear-gradient(135deg,#bef264,#65a30d);box-shadow:0 0 14px rgba(163,230,53,.45);border-radius:3px}
-body.gamify .tabs{background:#10151c}
-body.gamify .tab.on{background:#a3e635;color:#0b1324;box-shadow:none}
-/* retro buttons: pixel type, square corners, chunky border, hard drop shadow that presses in */
-body.gamify .btn{font-family:'Press Start 2P',monospace;font-size:9px;font-weight:400;letter-spacing:0;line-height:1.4;border-radius:0;border:2px solid #5b6b80;background:#121820;color:#e2e8f0;box-shadow:3px 3px 0 #000;padding:8px 11px;transition:transform .06s,box-shadow .06s,background .1s,border-color .1s,color .1s}
-body.gamify .btn.small{font-size:8px;padding:6px 9px}
-body.gamify .btn:hover{background:#18212c;border-color:#a3e635;color:#d9f99d}
-body.gamify .btn:active{transform:translate(3px,3px);box-shadow:0 0 0 #000}
-body.gamify .btn:focus-visible{outline:2px dashed #a3e635;outline-offset:3px}
-body.gamify .btn.primary{background:#a3e635;border-color:#d9f99d;color:#0b1324;box-shadow:3px 3px 0 #3f6212}
-body.gamify .btn.primary:hover{background:#bef264;border-color:#ecfccb;color:#0b1324}
-body.gamify .btn.primary:active{box-shadow:0 0 0 #3f6212}
-body.gamify .btn.on{background:#1f2a12;border-color:#a3e635;color:#d9f99d}
-body.gamify .btn:disabled{opacity:.4;transform:none;box-shadow:3px 3px 0 #000}
-body.gamify .btn kbd{font-family:'Press Start 2P',monospace;font-size:7px}
-body.gamify .esel svg{color:#a3e635}
-body.gamify #btnUpload{font-size:9px}
-body.gamify .tabs{border-radius:0;border:2px solid #2a3442;padding:2px;background:#0b0f14}
-body.gamify .tab{font-family:'Press Start 2P',monospace;font-size:8px;border-radius:0;padding:8px 10px;color:#94a3b8}
-body.gamify .tab:hover{color:#d9f99d}
-body.gamify .xbtn{border-radius:0;border:2px solid #5b6b80;background:#121820;color:#e2e8f0;box-shadow:2px 2px 0 #000}
-body.gamify .xbtn:hover{border-color:#a3e635;color:#d9f99d}
-body.gamify .menu-pop{border-radius:0;border:2px solid #2f3b4a;box-shadow:5px 5px 0 rgba(0,0,0,.65)}
-body.gamify .mitem{border-radius:0}
-body.gamify .seg{border-radius:0;border:2px solid #2a3442;background:#0b0f14}
-body.gamify .seg button{border-radius:0;font-family:'Press Start 2P',monospace;font-size:7px}
-body.gamify .seg button.on{background:#a3e635;color:#0b1324;box-shadow:none}
-body.gamify :is(.menu-pop,.sheet,.sheet-foot){background:#0e1319;border-color:#1e2833;color:var(--ink2)}
-body.gamify .eitem:hover,body.gamify .eitem:focus-visible,body.gamify .menu-pop label:hover{background:#151c25}
-body.gamify .modal{background:rgba(0,0,0,.6)}
-body.gamify :is(.panel,.gsec,.gnav){border-color:rgba(163,230,53,.12)}
-body.gamify :is(.k,.q,.etitle,.essay-in,.ck,.libitem,.sopt,.card2,.mk,.theme,.tier,.defs div,.fmt div,.phr span,.wgrid span,.plan>div,.seq3>div,.qset,.tpl,.fc .node,.tt table,.years span,.checks span,.toc a,.verbs6 span,.chips.verbs span,.stat3 div,.reflect,.fig,.sample,.ana .ap,.stat,.empty-prof,.page){background:var(--surface2)!important;border-color:var(--line2)!important;color:var(--ink2)}
-body.gamify .tier.t1,body.gamify .callout,body.gamify .callout.big,body.gamify .fc .node.key{background:linear-gradient(135deg,rgba(163,230,53,.1),#10161d)!important;border-color:rgba(163,230,53,.3)!important}
-body.gamify .gnav button.on{background:#1a222c;color:var(--sky2);box-shadow:inset 0 0 0 1px rgba(163,230,53,.3)}
-body.gamify .gnav button:hover{background:#151c25}
-body.gamify :is(h1,h2,h3,h4,.theme h4,.idea h3,.seq3 b,.dl dt){color:var(--ink)}
-body.gamify .rubric,body.gamify .outc,body.gamify .doc.ex .piece,body.gamify .qset ol,body.gamify .tpl,body.gamify q{color:var(--ink)}
-body.gamify .rk{background:rgba(163,230,53,.2);color:#ecfccb}
-body.gamify .prompt mark{color:#0b1324}
-body.gamify .chips span,body.gamify .badge,body.gamify .rt.ts,body.gamify .exn,body.gamify .idea .num,body.gamify .flow{background:rgba(163,230,53,.14);color:var(--sky2)}
-body.gamify .set input[type=range]{background:linear-gradient(var(--sky),var(--sky)) 0 50%/var(--p) 4px no-repeat,linear-gradient(var(--track),var(--track)) 0 50%/100% 4px no-repeat}
-body.gamify .set input[type=range]::-webkit-slider-thumb{background:#0e1319}
-body.gamify .bar .bf{background:linear-gradient(90deg,#4d7c0f,var(--sky))}
-body.gamify .dot{background:#5d6d82}
-body.gamify .eitem .bar{background:#6b7c92}
-body.gamify .tag.old{background:#2b3747;color:#e5e7eb}body.gamify .dot.l{background:var(--sky)}
-body.gamify .page{background:#e5e7eb!important}
-body.gamify .q.cur{background:var(--sky);color:#0b1324}
-body.gamify .card{box-shadow:0 0 0 4px #a3e635,0 0 0 8px #0b1324,0 0 60px rgba(163,230,53,.25);
-/* the game's dialog boxes are white, so text inside the card stays dark whatever the site theme */
---ink:#0b1324;--ink2:#1e293b;--muted:#334155;--faint:#475569;--skyink:#3f6212;--sky:#4d7c0f;--sky2:#65a30d;
---surface:#ffffff;--surface2:#f8fbff;--hover:#f0f9ff;--track:#e6eff8;--tint:#ecfccb;--tint2:#bef264;--vtint:#ede9fe;--amber:#fef3c7;--redsoft:#fee2e2;--greensoft:#f0fdf4;--warnsoft:#fef3c7;--badsoft:#fee2e2}
-body.gamify .typebox .phd{color:#64748b}
-body.gamify .typebox.bad #typed{color:#475569}
-body.gamify .typebox.ok #typed{color:#166534}
-body.gamify .diff .ins{color:#64748b}
-/* ---------- accessibility + settings window ---------- */
-.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* Settings: tabs + cards */
-.setsheet{max-width:620px;min-height:min(600px,86vh)} /* steady height while switching tabs */
-.sethead{flex-wrap:wrap;padding-bottom:0}
-.stabs{flex-basis:100%;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:10px -4px 0;padding:0 4px 10px;border-bottom:1px solid var(--line2)}
-.stabs::-webkit-scrollbar{display:none}
-.stab{border:0;background:transparent;padding:7px 13px;border-radius:99px;font:600 13px/1.2 var(--sans);color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
-.stab:hover{color:var(--ink2);background:rgba(14,116,190,.06)}
-.stab[aria-selected=true]{background:var(--tint);color:var(--skyink)}
-.stab:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
-.spanel{display:grid;gap:12px;padding-top:14px}
-.spanel[hidden]{display:none}
-.scard{border:1px solid var(--line2);border-radius:16px;padding:4px 16px 8px;background:var(--surface)}
-.scard>h3{margin:12px 0 4px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.scard>h3 small{text-transform:none;letter-spacing:0;font-weight:500}
-.scard .set{padding:9px 0;min-height:42px}
-.scard .sl{display:block;min-width:0}
-.scard .st{display:block;color:var(--ink);font-weight:550;font-size:13.5px}
-.scard .set small{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.4;margin-top:1px}
-.scard .modes{margin:6px 0 4px}
-.scard.dz{border-color:rgba(220,38,38,.28)}
-.scard.dz>h3{color:#b91c1c}
-.sver{text-align:center;margin-top:2px}
-.sopt2{width:190px;flex:none}
-.sopt2 button{white-space:nowrap}
-@media(max-width:420px){.sopt2{width:156px}.sopt2 button{padding:6px 4px}}
-.sycode{letter-spacing:.3em;font-variant-numeric:tabular-nums;font-family:var(--mono);max-width:14em}
-.snote{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
-.modes{border:0;margin:0;padding:0;display:grid;gap:8px}
-.mode{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;cursor:pointer}
-.mode:has(input:checked){border-color:var(--sky2);background:var(--tint)}
-.mode input{margin:3px 0 0;accent-color:var(--sky);grid-row:span 2}
-.mode .mt{font-size:14px}.mode .mt em{font-style:normal;font-size:11.5px;color:var(--muted)}
-.mode .md{font-size:12.5px;color:var(--muted);line-height:1.45}
-.seg3{grid-template-columns:repeat(3,1fr)}
-.modebadge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--amber);color:#713f12}
-.modebadge:empty{display:none}
-.diff .w.qerr{outline:2px dashed #dc2626;outline-offset:1px;font-weight:600}
-.lg-q{display:inline-block;width:14px;height:10px;border:2px dashed #dc2626;border-radius:2px;margin-right:4px;vertical-align:middle}
-.diff .w.del{text-decoration:underline dotted 2px}
-.typebox.marking{opacity:.75}
-body.gamify .scard{border-radius:0;border:2px solid #2f3b4a;background:transparent}
-body.gamify .stab{border-radius:0;font-family:var(--px);font-size:9px}
-body.gamify .stab[aria-selected=true]{background:#1e2833;color:#a3e635}
-body.gamify .stabs{border-color:#1e2833}
-body.gamify .mode{border-radius:0;border:2px solid #2f3b4a}
-body.gamify .mode:has(input:checked){border-color:#a3e635;background:rgba(163,230,53,.1)}
-body.gamify .modebadge{border-radius:0;font-family:var(--px);font-size:7px;background:#a3e635;color:#0b1324}
-/* text size: scales the study card and its read-outs */
-.center{zoom:var(--fs,1)}
-/* standard text box mode: the real textarea is shown and the styled overlay is hidden */
-body.plain #ta{white-space:pre-wrap;overflow:auto;position:static;width:100%;height:auto;min-height:120px;opacity:1;padding:12px 14px;border:1.5px solid var(--line2);border-radius:14px;font:inherit;font-family:var(--serif);font-size:19px;line-height:1.6;background:var(--surface);color:var(--ink);resize:vertical}
-body.plain #ta:focus{outline:2px solid var(--sky2);outline-offset:2px}
-body.plain #typebox{display:none}
-/* lighter visuals (slower computers and iPads): no blurred glass, a still background, no decorative animation */
-body.lite *,body.lite *::before,body.lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}
-body.lite{--glass:rgba(255,255,255,.97);--glass2:#fff}
-body.lite.gamify{--glass:rgba(14,18,24,.97);--glass2:rgba(14,18,24,.99)}
-body.lite #caret{animation:blink 1.05s steps(1) infinite!important}
-/* reduced motion: no transitions or animations anywhere */
-body.reduce *,body.reduce *::before,body.reduce *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-/* high contrast: darker text and borders, solid focus */
-body.hc{--muted:#334155;--faint:#475569;--line2:#64748b;--ink2:#0f172a}
-body.hc .nextc{opacity:.45!important}
-body.hc :focus-visible{outline:3px solid #0b1324!important;outline-offset:2px}
-body.hc.gamify{--muted:#cbd5e1;--faint:#cbd5e1;--line2:#94a3b8}
-body.hc.gamify :focus-visible{outline-color:#d9f99d!important}
-/* touch: comfortable 44px targets */
-@media(pointer:coarse){.btn,.tb,.mitem,.eitem,.q,.xbtn,.sopt,.sbig,.mode{min-height:44px}.tb{min-width:44px}}
-/* round/icon buttons: grow both ways to the touch size, so they stay circles instead of stretching into ovals */
-@media(pointer:coarse){.xbtn,.top .ibtn,#btnMore,#btnPanels{min-width:44px;min-height:44px}}
-/* sync + updates */
-.syrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.syrow .etitle{flex:1 1 200px}
-.systat{font-weight:600;color:var(--skyink)}.systat.error,.snote.warn{color:#b45309}
-.snote ul{margin:6px 0 0;padding-left:18px}
-.updbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;background:var(--surface);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 40px rgba(15,23,42,.18);font-size:13.5px;max-width:calc(100vw - 24px);flex-wrap:wrap}
-body.gamify .updbar{border-radius:0;border:2px solid #a3e635;background:#0b0f14;color:#e2e8f0;box-shadow:5px 5px 0 #000}
-/* ---------- compact top bar ---------- */
-.top .ibtn{width:36px;height:36px;padding:0;display:inline-grid;place-items:center;font-size:15px;font-weight:600;flex:none}
-#btnHelp{margin-left:-6px;width:32px;height:32px;border-radius:50%;font-size:14px}
-.essgroup{display:inline-flex;align-items:stretch}
-.essgroup .esel{border-top-right-radius:0;border-bottom-right-radius:0;height:36px}
-.essgroup #btnUpload{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;font-size:19px;line-height:1}
-.top .mem-only:last-of-type{display:flex;align-items:center;gap:8px}
-body.gamify .essgroup .esel,body.gamify .essgroup #btnUpload{border-radius:0}
-body.gamify .essgroup #btnUpload{margin-left:6px}
-body.gamify #btnHelp{border-radius:0;width:30px;height:30px}
-/* icon buttons stay square and centred in the retro theme (no text padding) */
-body.gamify .top .ibtn{padding:0;display:inline-grid;place-items:center;line-height:0;font-size:0}
-body.gamify .top .ibtn svg{display:block;shape-rendering:crispEdges}
-body.gamify .essgroup .esel{height:36px;padding-top:0;padding-bottom:0}
-
-@media(max-width:640px){
-  #btnHelp{order:3;width:38px;height:38px;min-height:38px;min-width:38px;margin-left:0;border-radius:50%;padding:0;flex:none}
-  #btnSettings{display:none}
-  .essgroup{order:10;flex:1 1 100%;min-width:0}
-  .essgroup #essMenu{flex:1;min-width:0}
-  .essgroup .esel{width:100%;height:38px}
-  .essgroup #btnUpload{width:42px;height:38px}
-  .top>.mem-only:last-of-type{display:contents}
-}
-/* ---------- Focus tile (like the iPhone Focus / Do Not Disturb control) ---------- */
-.focustile{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 6px;padding:11px 12px;border:0;border-radius:18px;background:linear-gradient(135deg,rgba(241,245,249,.95),rgba(226,232,240,.9));color:var(--ink);text-align:left;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7);transition:transform .15s,box-shadow .25s,color .25s}
-/* pointer-following sheen (position set from JS); makes the tile feel responsive under your finger/cursor */
-.focustile::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(140px circle at var(--mx,30%) var(--my,40%),rgba(255,255,255,.75),rgba(255,255,255,0) 60%);opacity:0;transition:opacity .25s}
-.focustile:hover::before,.focustile:focus-visible::before{opacity:1}
-.focustile:active{transform:scale(.97)}
-.focustile .fi{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(15,23,42,.08);color:var(--ink2);transition:background .25s,color .25s,box-shadow .25s}
-.focustile .ft{display:flex;flex-direction:column;line-height:1.25}
-.focustile b{font-size:14.5px;font-weight:600}
-.focustile small{font-size:12px;color:var(--muted)}
-/* on: pearlescent, slowly drifting iridescence */
-.focustile[aria-pressed="true"]{color:#312e81;background:linear-gradient(115deg,#e0e7ff 0%,#fbcfe8 20%,#bae6fd 42%,#ddd6fe 62%,#fef3c7 82%,#e0e7ff 100%);background-size:260% 260%;animation:pearl 9s ease-in-out infinite;box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),0 8px 22px rgba(99,102,241,.22)}
-.focustile[aria-pressed="true"]::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 48%,transparent 66%);background-size:250% 100%;animation:pearlShine 4.5s ease-in-out infinite;mix-blend-mode:soft-light}
-.focustile[aria-pressed="true"] small{color:#4338ca}
-.focustile[aria-pressed="true"] .fi{background:rgba(255,255,255,.9);color:#4f46e5;box-shadow:0 2px 10px rgba(79,70,229,.25)}
-/* Focus on: pearlescent ripple from the tile across the page, then a faint drifting sheen while locked in */
-.lockin{position:fixed;inset:0;z-index:65;pointer-events:none;overflow:hidden}
-.lockin::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(199,210,254,.5),rgba(251,207,232,.45),rgba(186,230,253,.5),rgba(221,214,254,.45),rgba(254,243,199,.4));background-size:300% 300%;opacity:0;animation:lockWash 1.7s ease-out forwards}
-.lockin i{position:absolute;left:var(--x);top:var(--y);width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;
-  background:conic-gradient(from 30deg,#c7d2fe,#fbcfe8,#bae6fd,#ddd6fe,#fef3c7,#a5f3fc,#c7d2fe);
-  -webkit-mask:radial-gradient(circle,transparent 52%,#000 60%,#000 66%,transparent 74%);mask:radial-gradient(circle,transparent 52%,#000 60%,#000 66%,transparent 74%);
-  filter:blur(3px) saturate(1.2);opacity:0;transform:scale(.1);animation:lockRipple 1.5s cubic-bezier(.22,.7,.25,1) forwards}
-.lockin i:nth-child(2){animation-delay:.16s}.lockin i:nth-child(3){animation-delay:.32s}
-.lockin b{position:absolute;left:50%;top:22%;transform:translate(-50%,0);padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#3730a3;
-  background:linear-gradient(115deg,#e0e7ff,#fbcfe8,#bae6fd,#ddd6fe,#fef3c7);background-size:250% 250%;box-shadow:0 10px 30px rgba(99,102,241,.25),inset 0 0 0 1px rgba(255,255,255,.8);
-  opacity:0;animation:lockTag 1.9s ease forwards,pearl 3s ease-in-out infinite}
-@keyframes lockRipple{0%{opacity:0;transform:scale(.1)}12%{opacity:.85}100%{opacity:0;transform:scale(var(--s,30))}}
-@keyframes lockWash{0%{opacity:0;background-position:0% 50%}25%{opacity:.35}100%{opacity:0;background-position:100% 50%}}
-@keyframes lockTag{0%{opacity:0;transform:translate(-50%,8px) scale(.96)}20%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-6px) scale(.98)}}
-body.focus::after{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;opacity:.55;
-  background:radial-gradient(40% 35% at 18% 12%,rgba(199,210,254,.55),transparent 70%),radial-gradient(38% 34% at 86% 84%,rgba(251,207,232,.45),transparent 70%),radial-gradient(34% 30% at 76% 18%,rgba(186,230,253,.5),transparent 70%),radial-gradient(30% 28% at 22% 86%,rgba(254,243,199,.4),transparent 70%);
-  animation:lockDrift 16s ease-in-out infinite alternate,lockGlowIn 1.4s ease-out}
-@keyframes lockDrift{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(-3%,2%) rotate(4deg)}}
-@keyframes lockGlowIn{from{opacity:0}to{opacity:.55}}
-body.gamify.focus::after{display:none}
-body.gamify .lockin i{filter:none}body.gamify .lockin b{border-radius:0;font-family:var(--px);font-size:10px}
-body.reduce .lockin{display:none}body.reduce.focus::after{animation:none}
-@keyframes pearl{0%,100%{background-position:0% 40%}50%{background-position:100% 60%}}
-@keyframes pearlShine{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
-body.reduce .focustile[aria-pressed="true"],body.reduce .focustile[aria-pressed="true"]::after{animation:none}
-body.gamify .focustile::before,body.gamify .focustile::after{display:none}
-body.gamify .focustile{animation:none!important;box-shadow:none;border-radius:0;border:2px solid #2f3b4a;background:#121820;color:#e2e8f0;font-family:var(--px)}
-body.gamify .focustile b{font-size:9px}body.gamify .focustile small{font-size:7px;color:#94a3b8}
-body.gamify .focustile .fi{border-radius:0;background:#1e2833;color:#cbd5e1}
-body.gamify .focustile[aria-pressed="true"]{background:#7c3aed;border-color:#c4b5fd;color:#fff}
-body.gamify .focustile[aria-pressed="true"] .fi{background:#ede9fe;color:#7c3aed}
-/* ---------- game mode on phones: handheld console ---------- */
-.gbscreen{display:contents}
-.gbled,.gblabel,.gbhud{display:none}
-@media(max-width:640px){
-  /* order: sentence above the console, then the screen (with level + sentence count), then the choices as controls, then the tools */
-  body.gamify .card{display:flex;flex-direction:column;background:#151a21;border-radius:14px 14px 40px 14px;box-shadow:0 0 0 3px #0b0f14,0 0 0 5px #a3e635,0 18px 40px rgba(0,0,0,.5);padding-bottom:12px}
-  body.gamify .prompt{order:-3;margin:12px 12px 8px;font-size:10.5px;line-height:1.9;padding:9px 11px}
-  body.gamify .gbscreen{display:block;position:relative;order:-2;margin:0 12px 4px;padding:9px 9px 22px;background:#2a3140;border-radius:10px 10px 30px 10px;box-shadow:inset 0 0 0 2px #0b0f14}
-  body.gamify .gbscreen #game{position:relative;inset:auto;display:block;width:100%;height:min(22vh,180px);border:3px solid #0b0f14;background:#7dd3fc}
-  body.gamify .gbhud{display:block;position:absolute;left:16px;top:16px;font-family:var(--px);font-size:7px;line-height:1;padding:4px 6px;background:rgba(11,15,20,.78);color:#d9f99d;letter-spacing:.04em;pointer-events:none}
-  body.gamify .gbled{display:block;position:absolute;left:14px;bottom:9px;width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444}
-  body.gamify .gblabel{display:block;position:absolute;left:0;right:0;bottom:7px;text-align:center;font-family:var(--px);font-size:7px;letter-spacing:.08em;color:#94a3b8}
-  body.gamify .typebox{order:1;margin:8px 12px 0;min-height:52px;max-height:18vh;font-size:11px;padding:8px 10px}
-  body.gamify .choices{order:2;margin:8px 12px 0}
-  body.gamify .ch-row{gap:6px}
-  body.gamify .ch-tools{margin-top:8px}
-  body.gamify .card-head{order:3;margin:10px 12px 0;justify-content:center}
-  body.gamify .card-head>:not(.tools){display:none!important}
-  body.gamify .card-head .tools,body.gamify.choice #tools{display:inline-flex!important}
-  body.gamify .foot{order:4;margin:8px 12px 0}
-  body.gamify .meter{order:5}
-  /* the three choices are the console buttons */
-  body.gamify .ch{min-height:44px;padding:6px 12px;border:3px solid #0b0f14;border-radius:12px;background:#e2e8f0;color:#0b1324;box-shadow:0 4px 0 #0b0f14;font-family:var(--px);font-size:10px;text-align:left}
-  body.gamify .ch .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#a3e635;color:#0b1324;font-size:8px}
-  body.gamify .ch:active{transform:translateY(3px);box-shadow:0 1px 0 #0b0f14}
-  body.gamify .ch.right{background:#a3e635}body.gamify .ch.wrong{background:#fca5a5}
-  body.gamify .pet{display:none}
-  /* compact retro top bar on phones: two rows, small square icon buttons */
-  body.gamify .top{row-gap:8px}
-  body.gamify .tab{font-size:7px;padding:8px 7px}
-  body.gamify #btnHelp,body.gamify #btnMore{width:40px;height:40px;min-height:40px;min-width:40px;padding:0;display:inline-grid;place-items:center;line-height:0;font-size:0}
-  body.gamify .top{gap:6px}
-  body.gamify .brand{flex:none}
-  body.gamify .tabs{flex:0 0 auto;width:auto}
-  body.gamify #btnMore svg{width:14px;height:14px}
-  body.gamify .essgroup .esel,body.gamify .essgroup #btnUpload{height:38px}
-}
-/* controls moved below the console (game mode on phones) */
-.gbextras{display:none}
-@media(max-width:640px){
-  body.gamify .gbextras{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:14px 2px 0}
-  body.gamify .gbextras .ch-tools{margin:0;display:flex;gap:10px}
-  body.gamify .gbextras .ch-tools .spacer{display:none}
-  body.gamify .gbextras .ch-tools .btn{flex:1;justify-content:center;min-height:44px}
-  body.gamify .gbextras .tools{display:flex!important;justify-content:space-around;width:100%}
-  body.gamify .gbextras .tools .tb{flex:1}
-  body.gamify .gbextras:empty{display:none}
-  body.gamify .card-head{display:none}
-  body.gamify .card{min-height:0!important;height:auto}
-}
-/* beta site badge */
-.betatag{margin-left:6px;font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#fff;background:linear-gradient(115deg,#6366f1,#ec4899);border-radius:99px;padding:2px 6px;vertical-align:middle}
-body.gamify .betatag{border-radius:0;font-family:var(--px);font-size:7px}
-/* handwriting (Apple Pencil, iPad; beta) */
-.hwtoggle{margin:0 0 8px auto;display:flex}
-.hwoffer{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:79;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid rgba(99,102,241,.25);background:linear-gradient(115deg,#eef2ff,#fdf2f8 45%,#ecfeff);box-shadow:0 14px 40px rgba(15,23,42,.18);animation:hwUp .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes hwUp{from{opacity:0;transform:translate(-50%,16px)}}
-body:has(.updbar:not([hidden])) .hwoffer{bottom:86px} /* stack above the update bar if both show */
-body.reduce .hwoffer{animation:none}
-.hwoffer[hidden]{display:none}
-.hwo-ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:18px;box-shadow:0 2px 10px rgba(79,70,229,.18);flex:none}
-.hwo-t{display:flex;flex-direction:column;flex:1 1 220px;min-width:0;line-height:1.35}.hwo-t b{font-size:14px;color:#312e81}.hwo-t small{font-size:12.5px;color:var(--ink2)}
-body.hw #typebox,body.hw #choices,body.hw .hwtoggle{display:none!important}
-body.hw.hwmarked #typebox{display:block!important} /* after Check: the marked answer shows under the ink */
-body.hw .center{max-width:1180px;position:static} /* handwriting takes more room; side panels are closed */
-.hwpad{display:flex;flex-direction:column;gap:10px;margin-top:4px}
-.hwpad[hidden]{display:none}
-.hwsheet{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border:1.5px solid var(--line2);border-radius:18px;background:#fff;box-shadow:0 10px 40px rgba(14,116,190,.10)}
-.hwpage{position:relative;min-height:100%}
-.hwsheet{--rule:52px;--rule0:24px;--margin:56px}
-.hwsheet.lined .hwpage{background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rule) - 1px),rgba(14,116,190,.20) calc(var(--rule) - 1px) var(--rule));background-position:0 var(--rule0)}
-/* a margin line, like an exam booklet (you can still write in it) */
-.hwpage::before{content:'';position:absolute;top:0;bottom:0;left:var(--margin);width:1.5px;background:rgba(239,68,68,.35);pointer-events:none}
-body.hw .card{padding-left:clamp(10px,2vw,32px);padding-right:clamp(10px,2vw,32px)}
-/* handwriting: the toolbar (with Check) stays pinned under the top bar while the page scrolls down the paper */
-body.hw .card-head{position:sticky;top:var(--toph,64px);z-index:8;margin:-8px -6px 10px;padding:8px 6px;border-radius:14px;background:var(--glass2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-body.hw:not(.hwmarked) #foot{display:none} /* word count and keyboard hints mean nothing while writing */
-body.hw .center{max-width:1320px}
-/* one finger scrolls the paper; Apple Pencil writes (its touches are claimed by the page, so they never scroll) */
-#hwCanvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
-/* first-time download of the reader: a bar across the top of everything */
-.hwload{position:fixed;left:0;right:0;top:0;z-index:200;height:30px;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#312e81;font-size:12.5px;font-weight:600;box-shadow:0 4px 14px rgba(15,23,42,.12);overflow:hidden}
-.hwload[hidden]{display:none}
-.hwload i{position:absolute;left:0;top:0;bottom:0;width:4%;background:linear-gradient(90deg,#c7d2fe,#fbcfe8,#bae6fd);transition:width .3s}
-.hwload span{position:relative;padding:0 12px;text-align:center}
-.hwscan{position:absolute;inset:0;pointer-events:none}
-.hwl{position:absolute;border-radius:10px;transition:background .25s,box-shadow .25s}
-.hwl i{position:absolute;inset:0;border-radius:10px;overflow:hidden}
-.hwl.wait{background:rgba(148,163,184,.07)}
-.hwl.now{background:rgba(56,189,248,.10);box-shadow:inset 0 0 0 1.5px rgba(56,189,248,.45)}
-.hwl.now i::after{content:"";position:absolute;top:0;bottom:0;width:38%;left:-40%;background:linear-gradient(90deg,transparent,rgba(56,189,248,.35),rgba(167,139,250,.35),transparent);animation:hwBeam 1s ease-in-out infinite}
-.hwl.read{background:rgba(99,102,241,.06);box-shadow:inset 0 0 0 1px rgba(99,102,241,.3)}
-.hwl.read .hwread{opacity:1;transform:none;color:#4338ca}
-.hwl.done{background:rgba(16,185,129,.07);box-shadow:inset 0 0 0 1px rgba(16,185,129,.35)}
-.hwl.fix{background:rgba(245,158,11,.08);box-shadow:inset 0 0 0 1px rgba(245,158,11,.45)}
-.hwread{position:absolute;left:8px;top:100%;margin-top:1px;font-size:12px;line-height:1.3;white-space:nowrap;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;padding:1px 7px;border-radius:6px;background:rgba(255,255,255,.95);opacity:0;transform:translateY(-3px);transition:opacity .25s,transform .25s}
-.hwl.done .hwread,.hwl.fix .hwread{opacity:1;transform:none}
-.hwl.done .hwread{color:#047857}.hwl.done .hwread::before{content:"✓ "}
-.hwl.fix .hwread{color:#b45309}
-@keyframes hwBeam{to{left:100%}}
-.hwpad.busy #hwCanvas{cursor:progress}
-.hwsheet.erasing #hwCanvas{cursor:cell}
-/* after marking: red marking pen (annotations only) */
-.hwsheet.redpen{box-shadow:0 0 0 2px rgba(220,38,38,.18),0 10px 40px rgba(14,116,190,.10)}
-/* fading Pencil markup on the sentence being memorised */
-.hwmarkup{position:absolute;z-index:4;pointer-events:none} /* shows ink only: pen-down is caught over the sentence, never on the paper */
-.hwnote.red{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
-.hwsheet.erasing{box-shadow:0 0 0 3px rgba(239,68,68,.25),0 10px 40px rgba(14,116,190,.10)}
-#hwErase.on{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
-.hwbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:none}
-.hwpad{position:relative}
-/* status: a small label in the sheet's top-right corner (no extra row) */
-.hwnote{position:absolute;top:8px;right:14px;z-index:3;pointer-events:none;font-size:12px;color:var(--muted);background:rgba(255,255,255,.94);border:1px solid var(--line2);border-radius:99px;padding:2px 10px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hwnote:empty{display:none}
-/* the handwriting tools share the card's top row */
-body:not(.hw) .card-head .hwbar{display:none}
-.card-head .hwbar{margin-left:auto;gap:6px}
-.hwbar .btn.small{padding:5px 9px;font-size:12.5px}
-body.hw .card-head{margin-bottom:10px}
-.hwbar #hwDone{min-width:110px;justify-content:center}
-.hwstats{font-size:12.5px;color:#4338ca;background:#eef2ff;border-radius:99px;padding:3px 10px}
-body.reduce .hwl.now i::after{animation:none;left:0;width:100%;opacity:.4}
-/* iPad invite to the handwriting beta (a popup at the bottom, like the update bar) */
-.betainvite{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:79;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid rgba(99,102,241,.25);background:linear-gradient(115deg,#eef2ff,#fdf2f8 45%,#ecfeff);box-shadow:0 14px 40px rgba(15,23,42,.18);animation:biUp .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes biUp{from{opacity:0;transform:translate(-50%,16px)}}
-body:has(.updbar:not([hidden])) .betainvite{bottom:86px}
-body.reduce .betainvite{animation:none}
-.bi-ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:18px;box-shadow:0 2px 10px rgba(79,70,229,.18);flex:none}
-.bi-t{display:flex;flex-direction:column;flex:1 1 220px;min-width:0;line-height:1.35}.bi-t b{font-size:14px;color:#312e81}.bi-t small{font-size:12.5px;color:var(--ink2)}
-.bi-tag{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#fff;background:linear-gradient(115deg,#6366f1,#ec4899);border-radius:99px;padding:2px 6px;vertical-align:middle;margin-left:4px}
-.betainvite a.btn{text-decoration:none}
-/* report a marking mistake */
-.fblink{border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;padding:4px 6px;border-radius:8px}
-.fblink:hover,.fblink:focus-visible{color:var(--skyink);background:var(--hover)}
-#fbModal{z-index:72}
-.fbsheet{max-width:460px}
-.fbsheet h2{font-size:19px}
-.fbsub{margin:4px 0 12px;font-size:14px;color:var(--ink2)}
-.fbreasons{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
-.fbreasons label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2);padding:7px 10px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
-.fbreasons label:has(input:checked){border-color:var(--sky2);background:var(--skysoft)}
-.fbreasons label[hidden]{display:none}
-.fbnote{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
-.fbnote textarea{font:inherit;font-size:14px;border:1.5px solid var(--line2);border-radius:10px;padding:8px 10px;resize:vertical}
-.fbwhat{font-size:12px;color:var(--muted);margin:8px 0 14px}
-.fbwhat .fbhw[hidden]{display:none}
-/* NSBHS toolkit: blurred behind a password wall until unlocked */
-.tklock{position:relative;min-height:70vh}
-.tkblur{filter:blur(9px);opacity:.55;pointer-events:none;user-select:none}
-.tkfake p{color:var(--line2);letter-spacing:-.05em;overflow:hidden;white-space:nowrap}
-.tkwall{position:absolute;left:50%;top:90px;transform:translateX(-50%);width:min(420px,calc(100% - 24px));box-sizing:border-box;background:var(--surface);border:1px solid var(--line2);border-radius:20px;box-shadow:0 24px 70px rgba(15,23,42,.18);padding:24px 22px 20px;text-align:center}
-.tkicon{font-size:28px;margin-bottom:4px}
-.tkwall h2{font-size:19px;margin:0 0 6px;color:#b91c1c}
-.tkwall p{font-size:14px;color:var(--ink2);margin:0 0 14px}
-.tkfield input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line2);border-radius:12px;text-align:center}
-.tkfield input:focus{outline:none;border-color:var(--sky2)}
-.tkerr{min-height:18px;color:#b91c1c!important;font-size:13px!important;margin:8px 0 10px!important}
-.tkwall .btn{min-width:140px;justify-content:center}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-/* footer links */
-.sitefoot{flex-direction:column;gap:6px}
-.flinks{display:flex;gap:8px;justify-content:center;font-size:12.5px;color:var(--muted)}
-.flinks a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
-.flinks a:hover,.flinks a:focus-visible{color:var(--skyink);border-bottom-color:currentColor}
-/* in-app confirmation */
-#cfModal{z-index:70}
-.cfsheet{max-width:440px}
-.cfsheet h2{font-size:19px}
-.cfmsg{margin:6px 0 18px;font-size:14.5px;line-height:1.55;color:var(--ink2)}
-.cfsheet .btn.danger-solid{background:#dc2626;border-color:#dc2626;color:#fff}
-body.gamify .cfsheet .btn.danger-solid{background:#ef4444;border-color:#fecaca;color:#0b1324;box-shadow:3px 3px 0 #7f1d1d}
-/* ---------- footer + focus ---------- */
-.sitefoot{text-align:center;padding:10px 20px 34px;margin-top:-80px}
-.fmark{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--faint)}
-.fmark b{color:var(--skyink);font-weight:800}
-body.guide .sitefoot{margin-top:-50px}
-body.gamify .fmark{font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:0}
-:focus-visible{outline:2px solid var(--sky2);outline-offset:2px}
-button:focus:not(:focus-visible){outline:none}
-/* ---------- pet falcon ---------- */
-.pet{position:fixed;left:14px;bottom:12px;z-index:40;display:flex;align-items:flex-end;gap:4px;pointer-events:none;animation:petIn .7s cubic-bezier(.2,1.4,.4,1) both;animation-delay:.6s}
-@keyframes petIn{from{transform:translateY(110px);opacity:0}}
-.pet canvas{width:96px;height:72px;image-rendering:pixelated;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(14,116,190,.18));transition:transform .2s}
-.pet canvas:hover{transform:translateY(-2px) scale(1.04)}
-.pet .bub{margin-bottom:44px;max-width:200px;background:var(--surface);border:1px solid var(--line2);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px;line-height:1.35;color:var(--ink2);box-shadow:0 8px 24px rgba(15,23,42,.12);opacity:0;transform:translateY(6px) scale(.96);transform-origin:bottom left;transition:all .25s cubic-bezier(.2,.8,.2,1)}
-.pet .bub.show{opacity:1;transform:none}
-.pet .px{pointer-events:auto;position:absolute;left:0;top:-2px;width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--faint);font-size:9px;line-height:14px;padding:0;opacity:0;transition:opacity .2s}
-.pet:hover .px{opacity:1}
-.pet.hidden{display:none}
-@media(max-width:720px){.pet canvas{width:72px;height:54px}.pet .bub{margin-bottom:32px}}
-/* phones & small tablets: the game theme keeps the same compact two-row top bar as the light theme */
-@media(max-width:1100px){body.gamify .brand{font-size:0;gap:0}}
-@media(max-width:640px){
-body.gamify .top{padding:8px 10px;row-gap:6px}
-body.gamify .tab{padding:7px 9px}
-body.gamify .card-head{margin:10px 10px 8px;flex-wrap:wrap;row-gap:8px}
-body.gamify .card-head .btn{padding:6px 7px}
-}
-/* tap-to-pick: no empty answer box or word counter before the first pick */
-body.choice .typebox.empty{display:none}
-body.choice .foot:has(.wc){display:none}
-/* phones: just the card (and Don) */
-@media(max-width:640px){
-#colL,#colR,#panelsWrap,.hud,.queue{display:none!important}
-body.choice #tools{display:none!important}
-body.choice .card-head .spacer{display:none}
-.ch-row{grid-template-columns:1fr;gap:8px}
-.ch{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;text-align:left;font-size:18px;overflow-wrap:normal;word-break:normal}
-.ch .n{margin:0;flex:none;width:18px}
-body.gamify .ch{font-size:11px}
-.ch-tools .btn{padding:9px 12px}
-}
-/* ---------- game mode: every popup in the same retro style ---------- */
-body.gamify{--px:"Press Start 2P",monospace}
-body.gamify .modal{background:rgba(2,4,8,.72);backdrop-filter:none;-webkit-backdrop-filter:none}
-body.gamify .sheet{border-radius:0;border:2px solid #a3e635;background:#0b0f14;box-shadow:8px 8px 0 rgba(0,0,0,.75)}
-body.gamify .sheet-head{border-radius:0;background:#0b0f14}
-body.gamify .sheet h2{font-family:var(--px);font-size:13px;line-height:1.6;letter-spacing:0;color:#d9f99d}
-body.gamify .sheet .sub,body.gamify .mgnote{color:#94a3b8}
-body.gamify .uplab,body.gamify .ehead{font-family:var(--px);font-size:7px;letter-spacing:0;color:#a3e635}
-body.gamify .steps li::marker{font-family:var(--px);font-size:10px;color:#a3e635}
-body.gamify :is(.etitle,.essay-in,.drop){border-radius:0;border:2px solid #2f3b4a;background:#06090d}
-body.gamify :is(.etitle,.essay-in):focus{border-color:#a3e635;box-shadow:none}
-body.gamify .drop{border-style:dashed}
-body.gamify .sopt,body.gamify .libitem,body.gamify .ana .ap{border-radius:0;border:2px solid #232d3a;background:#0e1319}
-body.gamify .sopt:hover{border-color:#a3e635;background:#151c25}
-body.gamify .sopt.sel{border-color:#a3e635;background:rgba(163,230,53,.1)}
-body.gamify .sopt.l{border-left:4px solid #a3e635}
-body.gamify .startpick{border-top:2px solid #a3e635}
-body.gamify kbd{font-family:var(--px);font-size:7px;border-radius:0;background:#121820;border:2px solid #5b6b80;color:#d9f99d;padding:2px 5px}
-/* essay switcher */
-body.gamify .epop{border-color:#a3e635}
-body.gamify .eitem{border-radius:0}
-body.gamify .eitem.on{background:rgba(163,230,53,.1);box-shadow:inset 3px 0 0 #a3e635}
-body.gamify .eitem .t{color:#e2e8f0}
-/* peek overlay */
-body.gamify .peekview{background:rgba(2,4,8,.6);backdrop-filter:none;-webkit-backdrop-filter:none}
-body.gamify .pv-in{border:2px solid #a3e635;background:#0b0f14;box-shadow:8px 8px 0 rgba(0,0,0,.75)}
-body.gamify .pv-h{font-family:var(--px);font-size:8px;color:#a3e635;padding-top:16px}
-body.gamify .pv-b{font-family:"JetBrains Mono",monospace;font-size:14px;line-height:1.75;color:#e2e8f0}
-body.gamify .pv-b mark{background:#a3e635;color:#0b1324;padding:1px 3px}
-body.gamify .pv-f{font-family:var(--px);font-size:7px;color:#64748b}
-/* toast */
-body.gamify .toast{border:2px solid #a3e635;box-shadow:3px 3px 0 #000}
-/* manage list + small bits */
-body.gamify :is(.mrow,.mmain,.mk2,.mbar,.mbar i,.iconbtn,.mgcount,.eitem .bar,.eitem .bar i,.chip,.rt,.badge){border-radius:0}
-body.gamify .mrow{border:2px solid #2f3b4a;background:#0e1319}
-body.gamify .mrow.on{border-color:#a3e635;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
-body.gamify .mk2{font-family:var(--px);font-size:7px;letter-spacing:0}
-body.gamify .mgcount{font-family:var(--px);font-size:8px;background:#a3e635;color:#0b1324}
-body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
-</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="stylesheet" href="css/arcade.css">
 </head>
 <body>
+<!-- one icon set: 24px grid, 1.5px stroke, round joins (styled by .ic) -->
+<svg class="sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+<symbol id="i-rail" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15M17 8.5h1M17 11.5h1"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></symbol>
+<symbol id="i-chunks" viewBox="0 0 24 24"><path d="M4 7h4M11 7h9M4 12h7M14 12h6M4 17h10"/></symbol>
+<symbol id="i-para" viewBox="0 0 24 24"><path d="M13 4.5v15M17 4.5v15M19 4.5H9.5a4.5 4.5 0 0 0 0 9H13"/></symbol>
+<symbol id="i-essay" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h6"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5a2 2 0 0 1 2-2h11.5v15H7a2 2 0 0 0-2 2z"/><path d="M5 20.5a2 2 0 0 1 2-2h11.5v2H7M9 7.5h6"/></symbol>
+<symbol id="i-recall" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.5h3.5"/><path d="M12 8v4l2.5 2.5"/></symbol>
+<symbol id="i-cloze" viewBox="0 0 24 24"><path d="M3.5 12h3M17.5 12h3"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.5" stroke-dasharray="2 2"/></symbol>
+<symbol id="i-letter" viewBox="0 0 24 24"><path d="m4 18.5 5-13 5 13M6 14h6"/><path d="M16.5 14.5h3.5M16.5 18.5h3.5"/></symbol>
+<symbol id="i-spaced" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 16.5h.01M12 16.5h.01"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+<symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 20.5h16M6.5 17V11M11 17V6M15.5 17v-4M20 17V9"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.75"/><path d="M19.2 14.6a1.4 1.4 0 0 0 .3 1.5l.1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.4 1.4 0 0 0-1.5-.3 1.4 1.4 0 0 0-.9 1.3v.2a1.7 1.7 0 1 1-3.4 0v-.1a1.4 1.4 0 0 0-.9-1.3 1.4 1.4 0 0 0-1.5.3l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.4 1.4 0 0 0 .3-1.5 1.4 1.4 0 0 0-1.3-.9h-.2a1.7 1.7 0 1 1 0-3.4h.1a1.4 1.4 0 0 0 1.3-.9 1.4 1.4 0 0 0-.3-1.5l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.4 1.4 0 0 0 1.5.3h.1a1.4 1.4 0 0 0 .8-1.3v-.2a1.7 1.7 0 1 1 3.4 0v.1a1.4 1.4 0 0 0 .9 1.3 1.4 1.4 0 0 0 1.5-.3l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.4 1.4 0 0 0-.3 1.5v.1a1.4 1.4 0 0 0 1.3.8h.2a1.7 1.7 0 1 1 0 3.4h-.1a1.4 1.4 0 0 0-1.3.9z"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.7M12 17h.01"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M15 14.5c.2-1 .7-1.6 1.4-2.4A5.5 5.5 0 1 0 6.5 8.5c0 1.3.5 2.5 1.6 3.6.7.8 1.2 1.4 1.4 2.4"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24"><path d="m6 5.5 9 6.5-9 6.5z"/><path d="M18.5 5.5v13"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12.5 20h7.5"/><path d="M16 4.5a2 2 0 0 1 3 3L8 18.5l-4 1 1-4z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4.5h6v2M6.5 6.5l1 13h9l1-13"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+<symbol id="i-top" viewBox="0 0 24 24"><path d="M5 4.5v15M9.5 12H19M14.5 7.5 19 12l-4.5 4.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h7M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="m13 7 4 4"/></symbol>
+<symbol id="i-type" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7.5 19.5-3-3a1.5 1.5 0 0 1 0-2.1l9.4-9.4a1.5 1.5 0 0 1 2.1 0l3.6 3.6a1.5 1.5 0 0 1 0 2.1l-8.8 8.8zM20 19.5H7.5M9.5 10l5 5"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 13.5 3.5 9 8 4.5"/><path d="M3.5 9h11a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 20.5V4.5M5.5 4.5h11l-2 4 2 4h-11"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 19.5h15"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10"/></symbol>
+<symbol id="i-game" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></symbol>
+<symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.2.8a2 2 0 0 1 1.6 2.3l-.8 4.4a2 2 0 0 1-2 1.5H11a2 2 0 0 1-1.6-.8L6 14.8a1.5 1.5 0 0 1 2.2-2L9 13.5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-install" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7.5v7M9.5 12l2.5 2.5 2.5-2.5"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18.5z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.75"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".5"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+<symbol id="i-bird" viewBox="0 0 24 24"><path d="M4 15.5c3.5 0 5.5-2 6.5-5.5l1.5-3.5 2.5-1 3 1.5-1.5 1.5-1 3.5c-1 4-4.5 6.5-9 6.5L4 15.5z"/><path d="M14.5 7.5h.01M9.5 18.5l1.5 2"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+</defs></svg>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="sr" class="sr-only" aria-live="polite" aria-atomic="true"></div><div id="srAlert" class="sr-only" role="alert"></div>
 
-<header class="top">
-<div class="brand"><span class="logo"></span>Recall<b class="hsc">HSC</b><span class="betatag" title="Beta: new features being tested">BETA</span></div>
-<div class="tabs"><button class="tab on" data-view="mem">Memorise</button><button class="tab" data-view="guide">Rubric guide</button></div>
-<button class="btn ibtn" id="btnHelp" aria-label="How it works" title="How it works"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.6-3 4.6"/><path d="M12 18.2h.01"/></svg></button>
-<div class="mem-only"><div class="topbar"><div class="tb-fill" id="tbFill"></div></div><div class="toppct" id="topPct">0% memorised</div></div>
-<div class="spacer"></div>
-<div class="mem-only">
-<div class="essgroup"><div class="menu" id="essMenu"><button class="btn esel" id="essBtn" title="Switch essay"><span id="essName"></span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-<div class="menu-pop epop" id="essPop" hidden></div></div>
-<button class="btn primary ibtn" id="btnUpload" aria-label="Upload essay" title="Upload essay"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-<button class="btn ibtn" id="btnSettings" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-<div class="menu" id="panelsWrap"><button class="btn ibtn" id="btnPanels" aria-label="Panels and modes" title="Panels and modes" aria-haspopup="true"><svg class="ico-p" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-<div class="menu-pop" id="panelMenu" hidden></div></div>
+<!-- ================= SIDEBAR: library, modes, stats, settings ================= -->
+<aside class="side" id="side" aria-label="RecallHSC">
+<div class="side-head">
+<a class="brand" href="./" aria-label="RecallHSC"><img class="logo" src="icons/icon.svg" alt="" width="22" height="22"><span class="wm">Recall<b>HSC</b></span></a>
+<span class="betatag" title="Beta: new features being tested">Beta</span>
+<span class="spacer"></span>
+<button class="ibtn" id="sideClose" type="button" aria-label="Hide sidebar" title="Hide sidebar"><svg class="ic" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
 </div>
-<div class="menu" id="moreWrap"><button class="btn" id="btnMore" aria-label="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+<button class="side-search" id="btnCmdk" type="button" aria-label="Jump to an essay, mode or setting" aria-keyshortcuts="Control+K Meta+K"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Jump to…</span><kbd class="k-cmd">Ctrl K</kbd></button>
+<nav class="side-scroll" aria-label="Study">
+<div class="side-sec">
+<div class="side-h"><span id="libH">Essays</span><span class="spacer"></span><button class="ibtn sm" id="btnUpload" type="button" aria-label="Upload essay" title="Upload essay"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+<div class="menu" id="essMenu"><div class="elist" id="essPop"></div></div>
+</div>
+<div class="side-sec">
+<div class="side-h"><span>Modes</span></div>
+<button class="nav tab on" type="button" data-view="mem" data-study="chunks"><svg class="ic" aria-hidden="true"><use href="#i-chunks"/></svg><span class="nl">Memorise chunks</span></button>
+<button class="nav" type="button" data-view="mem" data-study="para"><svg class="ic" aria-hidden="true"><use href="#i-para"/></svg><span class="nl">Paragraph</span></button>
+<button class="nav" type="button" data-view="mem" data-study="essay"><svg class="ic" aria-hidden="true"><use href="#i-essay"/></svg><span class="nl">Full essay</span></button>
+<button class="nav tab" type="button" data-view="guide"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nl">Rubric guide</span></button>
+<div class="soonlist" aria-label="Coming soon" role="group">
+<button class="nav soon" type="button" aria-disabled="true" data-soon="Active recall after the essay"><svg class="ic" aria-hidden="true"><use href="#i-recall"/></svg><span class="nl">Active recall</span><span class="soon-t">Soon</span></button>
+<button class="nav soon" type="button" aria-disabled="true" data-soon="Cloze (fill the gaps)"><svg class="ic" aria-hidden="true"><use href="#i-cloze"/></svg><span class="nl">Cloze</span><span class="soon-t">Soon</span></button>
+<button class="nav soon" type="button" aria-disabled="true" data-soon="First letters"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span class="nl">First letters</span><span class="soon-t">Soon</span></button>
+<button class="nav soon" type="button" aria-disabled="true" data-soon="Spaced review"><svg class="ic" aria-hidden="true"><use href="#i-spaced"/></svg><span class="nl">Spaced review</span><span class="soon-t">Soon</span></button>
+<button class="nav soon" type="button" aria-disabled="true" data-soon="Music quotes"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span class="nl">Music quotes</span><span class="soon-t">Soon</span></button>
+</div>
+</div>
+</nav>
+<div class="side-foot">
+<button class="nav tab" type="button" data-view="stats"><svg class="ic" aria-hidden="true"><use href="#i-stats"/></svg><span class="nl">Stats</span></button>
+<button class="nav" type="button" id="btnSettings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span class="nl">Settings</span></button>
+<button class="nav" type="button" id="btnHelp"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nl">How it works</span></button>
+<footer class="sitefoot"><nav class="flinks" aria-label="About RecallHSC"><a href="privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="https://github.com/timliniscool/recallhsc" target="_blank" rel="noopener">Open source on GitHub</a></nav></footer>
+</div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="shell" id="shell">
+<!-- ================= HEADER ================= -->
+<header class="top">
+<button class="ibtn" id="btnSide" type="button" aria-label="Show sidebar" title="Sidebar" aria-controls="side" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
+<div class="crumb">
+<button class="crumb-essay" id="essBtn" type="button" title="Switch essay"><span id="essName"></span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-mode" id="crumbMode">Memorise chunks</span>
+</div>
+<div class="pos mem-only"><span class="ctx" id="ctx"></span></div>
+<span class="spacer"></span>
+<div class="hud mem-only" id="hud"></div>
+<div class="topprog mem-only" title="Memorised"><span class="toppct" id="topPct">0% memorised</span><span class="topbar"><span class="tb-fill" id="tbFill"></span></span></div>
+<div class="menu mem-only" id="panelsWrap"><button class="ibtn" id="btnPanels" type="button" aria-label="View options" title="View" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-rail"/></svg></button>
+<div class="menu-pop" id="panelMenu" hidden></div></div>
+<div class="menu" id="moreWrap"><button class="ibtn" id="btnMore" type="button" aria-label="More" title="More" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
 <div class="menu-pop" id="moreMenu" hidden>
-<button class="mitem mem-item" data-more="manage">Manage essays</button>
-<button class="mitem mem-item" data-more="start">Choose start</button>
-<button class="mitem mem-item" data-more="upload">Upload essay</button>
-<button class="mitem mem-item" data-more="choice" id="mChoice">Tap-to-pick words</button>
-<button class="mitem mem-item" data-more="game" id="mGameItem">Game mode</button>
+<button class="mitem mem-item" data-more="start"><svg class="ic" aria-hidden="true"><use href="#i-top"/></svg>Choose start</button>
+<button class="mitem mem-item" data-more="manage"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Manage essays</button>
+<button class="mitem mem-item" data-more="upload"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Upload essay</button>
 <hr class="mem-item">
-<button class="mitem" data-more="settings">Settings</button>
-<button class="mitem" data-more="install" id="mInstall" hidden>Install app</button>
-<button class="mitem" data-more="help">How it works</button>
+<button class="mitem mem-item" data-more="choice" id="mChoice"><svg class="ic" aria-hidden="true"><use href="#i-tap"/></svg><span>Tap-to-pick words</span></button>
+<button class="mitem mem-item" data-more="game" id="mGameItem"><svg class="ic" aria-hidden="true"><use href="#i-game"/></svg><span>Arcade mode</span></button>
+<hr>
+<button class="mitem" data-more="palette"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Jump to…</button>
+<button class="mitem" data-more="settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+<button class="mitem" data-more="install" id="mInstall" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install app</button>
+<button class="mitem" data-more="help"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>How it works</button>
 </div></div>
 </header>
 
-<!-- ================= MEMORISE ================= -->
-<main id="viewMem" class="layer">
+<!-- ================= MEMORISE: writing canvas + outline rail ================= -->
+<main id="viewMem" class="layer view">
 <div class="mem">
-<div class="col" id="colL">
-<section class="panel" data-panel="progress" data-name="Progress">
-<div class="ph"><h4>Progress</h4><button class="x" title="Hide">✕</button></div>
-<div class="ringwrap">
+<section class="center" aria-label="Study">
+<div class="card" id="card">
+<div class="gbscreen" aria-hidden="true"><canvas id="game"></canvas><span class="gbhud" id="gbHud"></span><span class="gbled"></span><span class="gblabel">RecallHSC · ARCADE</span></div>
+<div class="card-head">
+<span class="chip" id="chip">Build</span><span class="modebadge" id="modeBadge" title="Marking mode"></span>
+<span class="spacer"></span>
+<span class="ghud" id="ghud"></span>
+</div>
+<div class="queue" id="queue"></div>
+<div class="prompt" id="prompt"></div>
+<div class="typebox empty" id="typebox"><span class="phd" id="phd">Start typing…</span><span id="typed" aria-hidden="true"></span><span id="mark" aria-hidden="true">&#8203;</span><div id="caret" aria-hidden="true"></div></div>
+<div class="choices" id="choices" hidden><div class="ch-row" id="chRow"></div><div class="ch-tools" id="chTools"><button class="btn small" id="chUndo" title="Remove the last word"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Undo word</button><span class="spacer"></span><button class="btn small" id="chKb" title="Switch to typing"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type instead</button></div></div>
+<textarea id="ta" name="recall-notes" writingsuggestions="false" aria-label="Your answer" aria-describedby="prompt" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-autocomplete="none" enterkeyhint="done" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore></textarea>
+<div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+<div class="toast" id="toast"></div>
+</div>
+<div class="gbextras" id="gbExtras"></div>
+<div class="dock" id="dock">
+<div class="tools menu" id="tools" role="toolbar" aria-label="Task tools">
+<button class="tb" id="btnBack" aria-label="Back one step" data-tip="Back" data-k="Z"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+<i class="tsep"></i>
+<button class="tb peekb" id="btnPeekP" aria-label="Hold to see the paragraph so far" data-tip="Hold: paragraph" data-k="P"><svg class="ic" aria-hidden="true"><use href="#i-para"/></svg></button>
+<button class="tb peekb" id="btnPeekE" aria-label="Hold to see the whole essay" data-tip="Hold: whole essay" data-k="O"><svg class="ic" aria-hidden="true"><use href="#i-essay"/></svg></button>
+<button class="tb" id="btnHint" aria-label="Show the next word" data-tip="Next word" data-k="H"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></button>
+<i class="tsep"></i>
+<button class="tb" id="btnSkip" aria-label="Skip this step" data-tip="Skip"><svg class="ic" aria-hidden="true"><use href="#i-skip"/></svg></button>
+<button class="tb kbonly" id="btnKeys" aria-label="Keyboard shortcuts" aria-expanded="false" data-tip="Shortcuts" data-k="/"><svg class="ic" aria-hidden="true"><use href="#i-keys"/></svg></button>
+</div>
+<div class="foot" id="foot"></div>
+<button class="btn primary check" id="btnCheck" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Check</span><kbd>Enter</kbd></button>
+</div>
+</section>
+
+<aside class="rail" id="colR" aria-label="Outline and progress">
+<section class="panel" data-panel="map" data-name="Outline">
+<div class="ph"><h4 id="outlineH">Outline</h4><span class="ph-meta" id="mapMeta"></span><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<button class="strip-open" id="stripOpen" type="button" aria-label="Open the outline" hidden></button><div id="map" role="group" aria-labelledby="outlineH"></div><div class="maphint">Tap a sentence to jump there</div>
+</section>
+<section class="panel mini" data-panel="progress" data-name="Progress">
+<div class="ph"><h4>Progress</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="mp"><span class="mp-n" id="mpPct">0%</span><span class="mp-l">memorised</span></div>
+<div class="bar1"><i id="mpBar"></i></div>
+<div class="mp-meta" id="mpMeta"></div>
+</section>
+<section class="panel mini" data-panel="live" data-name="Live typing">
+<div class="ph"><span class="live-dot" id="mlDot"></span><h4>Live</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="trio" id="mlTrio"></div>
+</section>
+<section class="panel mini" data-panel="memory" data-name="Memory profile">
+<div class="ph"><h4>Memory</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="mlist" id="mmList"></div>
+</section>
+<section class="panel mini" data-panel="deep" data-name="Recent attempts">
+<div class="ph"><h4>Recent attempts</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="hist sm" id="mdHist" aria-hidden="true"></div><div class="histl"><span>last 60 · height = match %</span><span id="mdAvg"></span></div>
+</section>
+</aside>
+</div>
+</main>
+
+<!-- ================= STATS ================= -->
+<main id="viewStats" class="layer view">
+<div class="page">
+<div class="page-h"><div class="kick">Stats</div><h1 id="statsTitle">Your progress</h1><p class="page-sub" id="statsSub"></p></div>
+<div class="ptabs" role="tablist" id="statTabs" aria-label="Stats sections">
+<button type="button" class="ptab" role="tab" id="stab-progress" data-st="progress" aria-controls="st-progress" aria-selected="true">Progress</button><button type="button" class="ptab" role="tab" id="stab-live" data-st="live" aria-controls="st-live" aria-selected="false" tabindex="-1">Live</button><button type="button" class="ptab" role="tab" id="stab-memory" data-st="memory" aria-controls="st-memory" aria-selected="false" tabindex="-1">Memory</button><button type="button" class="ptab" role="tab" id="stab-deep" data-st="deep" aria-controls="st-deep" aria-selected="false" tabindex="-1">Deep</button>
+</div>
+<section class="stpanel" role="tabpanel" id="st-progress" aria-labelledby="stab-progress">
+<div class="sgrid">
+<div class="scell hero">
 <div class="ring">
-<svg width="112" height="112" viewBox="0 0 118 118">
-<circle cx="59" cy="59" r="50" fill="none" stroke="#e3f0fc" stroke-width="10"/>
-<circle id="ringArc" cx="59" cy="59" r="50" fill="none" stroke="url(#g)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+<svg width="132" height="132" viewBox="0 0 118 118" aria-hidden="true">
+<circle class="ring-track" cx="59" cy="59" r="50" fill="none" stroke-width="7"/>
+<circle class="ring-arc" id="ringArc" cx="59" cy="59" r="50" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
 </svg>
 <div class="val"><div><div class="big" id="ringPct">0%</div><div class="sm">memorised</div></div></div>
 </div>
@@ -1351,74 +247,37 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <div><b id="paraDone">0</b> paragraphs</div>
 </div>
 </div>
+<div class="scell"><h3 class="sh">By paragraph</h3><div class="pbars" id="paraBars"></div></div>
+</div>
 </section>
-<section class="panel" data-panel="live" data-name="Live telemetry">
-<div class="ph"><span class="live-dot" id="liveDot"></span><h4>Live telemetry</h4><button class="x" title="Hide">✕</button></div>
+<section class="stpanel" role="tabpanel" id="st-live" aria-labelledby="stab-live" hidden>
+<div class="scell">
+<div class="ph"><span class="live-dot" id="liveDot"></span><h3 class="sh">This attempt</h3></div>
 <div class="bigstat"><span class="n" id="lWpm">0</span><span class="u">wpm now</span><span class="spacer"></span><span class="u" id="lPeak"></span></div>
 <canvas id="spark" aria-hidden="true"></canvas>
 <div class="kv" id="liveKv"></div>
+</div>
 </section>
-
-</div>
-
-<section class="center">
-<div class="card" id="card">
-<div class="gbscreen" aria-hidden="true"><canvas id="game"></canvas><span class="gbhud" id="gbHud"></span><span class="gbled"></span><span class="gblabel">RecallHSC · ARCADE</span></div>
-<div class="card-head">
-<span class="chip" id="chip">Build</span>
-<span class="ctx" id="ctx"></span><span class="modebadge" id="modeBadge" title="Marking mode"></span>
-<span class="spacer"></span>
-<span class="ghud" id="ghud"></span>
-<div class="tools menu" id="tools" role="toolbar" aria-label="Task tools">
-<button class="tb" id="btnBack" aria-label="Back one step" data-tip="Back" data-k="Z"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-<i class="tsep"></i>
-<button class="tb peekb" id="btnPeekP" aria-label="Hold to see the paragraph so far" data-tip="Hold: paragraph" data-k="P"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4v16"/><path d="M17 4v16"/><path d="M19 4H9.5a4.5 4.5 0 0 0 0 9H13"/></svg></button>
-<button class="tb peekb" id="btnPeekE" aria-label="Hold to see the whole essay" data-tip="Hold: whole essay" data-k="O"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></button>
-<button class="tb" id="btnHint" aria-label="Show the next word" data-tip="Next word" data-k="H"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.1 14c.2-1 .7-1.7 1.5-2.5A6 6 0 1 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"/></svg></button>
-<i class="tsep"></i>
-<button class="tb" id="btnSkip" aria-label="Skip this step" data-tip="Skip"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg></button>
-<button class="tb kbonly" id="btnKeys" aria-label="Keyboard shortcuts" aria-expanded="false" data-tip="Shortcuts" data-k="/"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
-</div>
-</div>
-<div class="prompt" id="prompt"></div>
-<div class="typebox empty" id="typebox"><span class="phd" id="phd">Start typing…</span><span id="typed" aria-hidden="true"></span><span id="mark" aria-hidden="true">&#8203;</span><div id="caret" aria-hidden="true"></div></div>
-<div class="choices" id="choices" hidden><div class="ch-row" id="chRow"></div><div class="ch-tools" id="chTools"><button class="btn small" id="chUndo" title="Remove the last word">⌫ Undo word</button><span class="spacer"></span><button class="btn small" id="chKb" title="Switch to typing">⌨ Type instead</button></div></div>
-<textarea id="ta" name="recall-notes" writingsuggestions="false" aria-label="Your answer" aria-describedby="prompt" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-autocomplete="none" enterkeyhint="done" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore></textarea>
-<div class="meter"><div class="meter-fill" id="meterFill"></div></div>
-<div class="foot" id="foot"></div>
-<div class="toast" id="toast"></div>
-</div>
-<div class="gbextras" id="gbExtras"></div>
-<div class="hud" id="hud"></div>
-<div class="queue" id="queue"></div>
+<section class="stpanel" role="tabpanel" id="st-memory" aria-labelledby="stab-memory" hidden>
+<div class="kv kv3" id="memKv"></div>
 </section>
-
-<div class="col" id="colR">
-<section class="panel" data-panel="deep" data-name="Deep stats">
-<div class="ph"><h4>Deep stats</h4><button class="x" title="Hide">✕</button></div>
-<div class="kv" id="deepKv"></div>
+<section class="stpanel" role="tabpanel" id="st-deep" aria-labelledby="stab-deep" hidden>
+<div class="scell"><h3 class="sh">Recent attempts</h3>
 <div class="hist" id="hist"></div>
-<div class="histl"><span>last 60 attempts · height = match %</span><span id="histN"></span></div>
+<div class="histl"><span>last 60 attempts · height = match %</span><span id="histN"></span></div></div>
+<div class="kv kv4" id="deepKv"></div>
 </section>
-<section class="panel" data-panel="memory" data-name="Memory profile">
-<div class="ph"><h4>Memory profile</h4><button class="x" title="Hide">✕</button></div>
-<div class="kv" id="memKv"></div>
-</section>
-<section class="panel" data-panel="map" data-name="Sentence map">
-<div class="ph"><h4>Sentence map</h4><button class="x" title="Hide">✕</button></div>
-<div id="map"></div><div class="maphint">Click a square to start there · outlined = topic sentence · gaps = quote units</div>
-</section>
-</div>
 </div>
 </main>
 
 <!-- ================= GUIDE ================= -->
-<main id="viewGuide" class="layer">
+<main id="viewGuide" class="layer view">
 <div class="gwrap">
-<nav class="gnav" id="gnav"></nav>
+<nav class="gnav" id="gnav" aria-label="Rubric guide sections"></nav>
 <div class="gmain" id="gmain"></div>
 </div>
 </main>
+</div>
 
 <div class="menu-pop keys menu" id="keysPop" hidden role="dialog" aria-label="Keyboard shortcuts"></div>
 <div class="tip" id="tip" aria-hidden="true"></div>
@@ -1430,10 +289,25 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 </div>
 <div class="peekview" id="peekView" hidden role="dialog" aria-live="polite"><div class="pv-in"><div class="pv-h"></div><div class="pv-b"></div><div class="pv-f">Let go to hide</div></div></div>
+
+<!-- ================= COMMAND PALETTE ================= -->
+<div class="modal cmdk-modal" id="cmdk" hidden>
+<div class="sheet cmdk" aria-label="Jump to">
+<div class="cmdk-in"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="cmdkInput" type="text" placeholder="Jump to an essay, mode or setting…" aria-label="Search essays, modes and settings" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkList" aria-autocomplete="list"><button class="kbtn" type="button" id="cmdkX" aria-label="Close">Esc</button></div>
+<div class="cmdk-list" id="cmdkList" role="listbox" aria-label="Results"></div>
+<div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span class="spacer"></span><span id="cmdkCount"></span></div>
+</div>
+</div>
+
+<!-- ================= SETTINGS (split view) ================= -->
 <div class="modal" id="setModal" hidden>
 <div class="sheet setsheet">
-<div class="sheet-head sethead"><h2 id="setTitle">Settings</h2><span class="spacer"></span><button class="xbtn" id="setX" aria-label="Close settings"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-<div class="stabs" role="tablist" id="setTabs" aria-label="Settings sections"><button type="button" class="stab" role="tab" id="tab-study" data-tab="study" aria-controls="sp-study" aria-selected="false" tabindex="-1">Study</button><button type="button" class="stab" role="tab" id="tab-marking" data-tab="marking" aria-controls="sp-marking" aria-selected="false" tabindex="-1">Marking</button><button type="button" class="stab" role="tab" id="tab-display" data-tab="display" aria-controls="sp-display" aria-selected="false" tabindex="-1">Display</button><button type="button" class="stab" role="tab" id="tab-sync" data-tab="sync" aria-controls="sp-sync" aria-selected="false" tabindex="-1">Sync</button><button type="button" class="stab" role="tab" id="tab-app" data-tab="app" aria-controls="sp-app" aria-selected="false" tabindex="-1">App</button></div></div>
+<div class="set-side">
+<div class="sethead"><h2 id="setTitle">Settings</h2></div>
+<div class="stabs" role="tablist" id="setTabs" aria-label="Settings sections" aria-orientation="vertical"><button type="button" class="stab" role="tab" id="tab-study" data-tab="study" aria-controls="sp-study" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-chunks"/></svg><span>Study</span></button><button type="button" class="stab" role="tab" id="tab-marking" data-tab="marking" aria-controls="sp-marking" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Marking</span></button><button type="button" class="stab" role="tab" id="tab-display" data-tab="display" aria-controls="sp-display" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span>Display</span></button><button type="button" class="stab" role="tab" id="tab-sync" data-tab="sync" aria-controls="sp-sync" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg><span>Sync</span></button><button type="button" class="stab" role="tab" id="tab-app" data-tab="app" aria-controls="sp-app" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg><span>App</span></button></div>
+</div>
+<div class="set-main">
+<div class="set-mainhead"><h3 id="setPane" aria-hidden="true">Study</h3><span class="spacer"></span><button class="xbtn setx" id="setX" aria-label="Close settings"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 <div class="spanel" role="tabpanel" id="sp-study" aria-labelledby="tab-study">
 <section class="scard" aria-labelledby="sgPractice"><h3 id="sgPractice">Practice</h3>
 <div class="set"><span class="sl"><span class="st">Clear delay</span><small>Pause after a passed chunk before the next one</small></span><span class="rng"><input type="range" id="sDelay" min="0.5" max="4" step="0.25" aria-label="Clear delay (seconds)"><output id="oDelay"></output></span></div>
@@ -1464,10 +338,13 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </section>
 </div>
 <div class="spanel" role="tabpanel" id="sp-display" aria-labelledby="tab-display" hidden>
+<section class="scard" aria-labelledby="sgLook"><h3 id="sgLook">Appearance</h3>
+<div class="set stack"><span class="sl"><span class="st" id="lblTheme">Theme</span><small>Dark is easier on the eyes at night</small></span><div class="seg seg3" id="sTheme" role="radiogroup" aria-labelledby="lblTheme"><button type="button" data-v="auto" role="radio">Match device</button><button type="button" data-v="light" role="radio">Light</button><button type="button" data-v="dark" role="radio">Dark</button></div></div>
+</section>
 <section class="scard" aria-labelledby="sgMotion"><h3 id="sgMotion">Motion</h3>
-<div class="set stack"><span class="sl"><span class="st" id="lblReduce">Reduce motion</span></span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button data-v="auto" role="radio">Match device</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
-<label class="set"><span class="sl"><span class="st">Background motion</span><small>The drifting colours behind the page</small></span><input type="checkbox" class="sw" id="sMotion"></label>
-<div class="set stack"><span class="sl"><span class="st" id="lblLite">Lighter visuals</span><small>Faster on slower computers and iPads: a still background and no glass blur. Auto switches it on if typing is slow on this device.</small></span><div class="seg seg3" id="sLite" role="radiogroup" aria-labelledby="lblLite"><button data-v="auto" role="radio">Auto</button><button data-v="on" role="radio">On</button><button data-v="off" role="radio">Off</button></div></div>
+<div class="set stack"><span class="sl"><span class="st" id="lblReduce">Reduce motion</span></span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button type="button" data-v="auto" role="radio">Match device</button><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
+<label class="set"><span class="sl"><span class="st">Background motion</span><small>Soft ripples behind the page as you type</small></span><input type="checkbox" class="sw" id="sMotion"></label>
+<div class="set stack"><span class="sl"><span class="st" id="lblLite">Lighter visuals</span><small>Faster on slower computers and iPads: no background effects or live statistics while typing. Auto switches it on if typing is slow on this device.</small></span><div class="seg seg3" id="sLite" role="radiogroup" aria-labelledby="lblLite"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgRead"><h3 id="sgRead">Reading &amp; typing</h3>
 <div class="set"><span class="sl"><span class="st">Text size</span></span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>
@@ -1498,13 +375,16 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 </div>
 </div>
+</div>
+
+<!-- ================= START ================= -->
 <div class="modal" id="modal" hidden>
-<div class="sheet">
-<div class="sheet-head"><h2>Where do you want to start?</h2><span class="spacer"></span><button class="xbtn" id="bCloseStart" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+<div class="sheet startsheet">
+<div class="sheet-head"><h2>Where do you want to start?</h2><span class="spacer"></span><button class="xbtn" id="bCloseStart" title="Close" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 <div id="resumeBox"></div>
 <div class="startopts" id="startOpts">
-<button class="sbig" id="bFromTop"><span class="si"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v16"/><path d="m19 12-10 0"/><path d="m13 6 6 6-6 6"/></svg></span><span class="st"><b>Start from the beginning</b><span class="d">First sentence, first paragraph</span></span></button>
-<button class="sbig" id="bPickSent"><span class="si"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span><span class="st"><b>Choose a sentence</b><span class="d">Jump in anywhere</span></span></button>
+<button class="sbig" id="bFromTop"><span class="si"><svg class="ic" aria-hidden="true"><use href="#i-top"/></svg></span><span class="st"><b>Start from the beginning</b><span class="d">First sentence, first paragraph</span></span><svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></button>
+<button class="sbig" id="bPickSent"><span class="si"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="st"><b>Choose a sentence</b><span class="d">Jump in anywhere</span></span><svg class="ic chev" aria-hidden="true"><use href="#i-down"/></svg></button>
 </div>
 <div id="sentWrap" hidden><p class="sub">Tap a sentence to start there.</p><div id="sentList"></div></div>
 <div class="startpick" id="startPick" hidden>
@@ -1514,32 +394,34 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 </div>
 
+<!-- ================= HOW IT WORKS ================= -->
 <div class="modal" id="howto" hidden>
 <div class="sheet howto">
-<div class="hico"><span class="logo"></span></div>
+<div class="hico"><img class="logo" src="icons/icon.svg" alt="" width="40" height="40"></div>
 <h2>How RecallHSC works</h2>
 <ol class="steps">
-<li><b>Pick an essay</b> up top, or <b>+ Upload</b> your own.</li>
+<li><b>Pick an essay</b> in the sidebar, or <b>upload</b> your own with <b>+</b>.</li>
 <li><b>Type (or write) the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
 <li>Every so often you’ll recall the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
-<li>Spelling and punctuation don’t count. Check the marking, then <kbd>Enter</kbd> to keep going.</li>
-<li>Hold <kbd class="k-ctl">Ctrl</kbd><kbd>P</kbd> to glance at the paragraph, <kbd class="k-ctl">Ctrl</kbd><kbd>O</kbd> for the whole essay. <kbd class="k-ctl">Ctrl</kbd><kbd>Z</kbd> on an empty box steps back.</li>
+<li>Spelling and punctuation don’t count. Press <b>Check</b> or <kbd>Enter</kbd>, read the marking, then <kbd>Enter</kbd> to keep going.</li>
+<li>Hold <kbd class="k-ctl">Ctrl</kbd><kbd>P</kbd> to glance at the paragraph, <kbd class="k-ctl">Ctrl</kbd><kbd>O</kbd> for the whole essay. <kbd class="k-ctl">Ctrl</kbd><kbd>Z</kbd> on an empty box steps back. <kbd class="k-ctl">Ctrl</kbd><kbd>K</kbd> jumps anywhere.</li>
 <li><b>Handwriting (beta):</b> on an iPad with Apple Pencil, switch on <b>Handwriting with Apple Pencil</b> in Settings to write your answers by hand on lined paper, like the exam. Press <b>Check</b> when you’re done: it’s read and marked right on your iPad.</li>
 </ol>
-<p class="sub" style="margin:10px 0 16px">It all saves in this browser. Rubrics and exam tips are in the <b>Rubric guide</b> tab.</p>
-<button class="btn primary" id="bHowto" style="width:100%;justify-content:center;padding:10px">Got it, let’s go</button>
+<p class="sub">It all saves in this browser. Rubrics and exam tips are in the <b>Rubric guide</b>.</p>
+<button class="btn primary wide" id="bHowto">Got it, let’s go</button>
 </div>
 </div>
 
+<!-- ================= UPLOAD ================= -->
 <div class="modal" id="upModal" hidden>
 <div class="sheet upsheet">
-<div class="sheet-head"><h2>Upload an essay</h2><span class="spacer"></span><button class="xbtn" id="upX" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+<div class="sheet-head"><h2>Upload an essay</h2><span class="spacer"></span><button class="xbtn" id="upX" title="Close" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 <label class="uplab" for="upTitle">Title</label>
 <input id="upTitle" class="etitle" placeholder="e.g. Mod A · Hamlet + Dickinson" maxlength="60" autocomplete="off">
 <div class="uplab">Text</div>
 <div class="drop" id="upDrop">
-<textarea id="upText" placeholder="Paste your essay here…"></textarea>
-<div class="drophint" id="upHint"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>Paste text, or drop a .txt / .md file</b><span>or <label class="link">browse<input type="file" id="upFile" accept=".txt,.md,text/plain" hidden></label></span></div>
+<textarea id="upText" placeholder="Paste your essay here…" aria-label="Essay text"></textarea>
+<div class="drophint" id="upHint"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><b>Paste text, or drop a .txt / .md file</b><span>or <label class="link">browse<input type="file" id="upFile" accept=".txt,.md,text/plain" hidden></label></span></div>
 </div>
 <div class="uplab">Type</div>
 <div class="seg up-seg" id="upKind"><button data-v="essay" class="on">Essay</button><button data-v="creative">Creative / discursive</button></div>
@@ -1550,19 +432,20 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 </div>
 
+<!-- ================= LIBRARY ================= -->
 <div class="modal" id="essayModal" hidden>
 <div class="sheet mgsheet">
-<div class="sheet-head"><button class="xbtn mgback" id="mgBack" title="All essays" aria-label="Back to all essays" hidden><svg width="12" height="12" viewBox="0 0 12 12"><path d="M8 1L3 6l5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="mgH">Your essays</h2><span class="mgcount" id="mgCount"></span><span class="spacer"></span><button class="xbtn" id="bCloseEssay" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+<div class="sheet-head"><button class="xbtn mgback" id="mgBack" title="All essays" aria-label="Back to all essays" hidden><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button><h2 id="mgH">Your essays</h2><span class="mgcount" id="mgCount"></span><span class="spacer"></span><button class="xbtn" id="bCloseEssay" title="Close" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 <div id="mgListView">
 <div class="mglist" id="mgList"></div>
 <p class="mgnote">Only saved in this browser. <b>Back up</b> to keep a copy or move it to another device.</p>
-<div class="sheet-foot"><button class="btn small" id="bExport">Back up</button><label class="btn small">Restore<input type="file" id="bImport" accept=".json,application/json" hidden></label><button class="btn small" id="mgSample" hidden>Bring back sample</button><span class="spacer"></span><button class="btn primary" id="bNew">+ Upload essay</button></div>
+<div class="sheet-foot"><button class="btn small" id="bExport"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Back up</button><label class="btn small"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Restore<input type="file" id="bImport" accept=".json,application/json" hidden></label><button class="btn small" id="mgSample" hidden>Bring back sample</button><span class="spacer"></span><button class="btn primary" id="bNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Upload essay</button></div>
 </div>
 <div id="mgEditView" hidden>
 <label class="uplab" for="mgTitle">Title</label>
 <input id="mgTitle" class="etitle" maxlength="60" autocomplete="off">
 <div class="uplab">Text</div>
-<div class="drop has"><textarea id="mgText"></textarea></div>
+<div class="drop has"><textarea id="mgText" aria-label="Essay text"></textarea></div>
 <div class="uplab">Type</div>
 <div class="seg up-seg" id="mgKind"><button data-v="essay">Essay</button><button data-v="creative">Creative / discursive</button></div>
 <p class="uphelp" id="mgWarn"></p>
@@ -1572,9 +455,8 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 </div>
 </div>
 
-<footer class="sitefoot layer"><span class="fmark">Recall<b>HSC</b></span><nav class="flinks" aria-label="About RecallHSC"><a href="privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="https://github.com/timliniscool/recallhsc" target="_blank" rel="noopener">Open source on GitHub</a></nav></footer>
-<noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#f4f9ff;font:16px system-ui;z-index:99">RecallHSC needs JavaScript turned on.</div></noscript>
-<div class="pet" id="pet"><button class="px" id="petX" title="Hide Don (bring back from Panels)">✕</button><canvas id="petCv" aria-hidden="true" width="32" height="24" title="Don the falcon · click for a cookie"></canvas><div class="bub" id="petBub"></div></div>
+<noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#f5f7f9;font:16px system-ui;z-index:99">RecallHSC needs JavaScript turned on.</div></noscript>
+<div class="pet" id="pet"><button class="px" id="petX" title="Hide Don (bring back from the View menu)" aria-label="Hide Don"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><canvas id="petCv" aria-hidden="true" width="32" height="24" title="Don the falcon · click for a cookie"></canvas><div class="bub" id="petBub"></div></div>
 
 <script src="js/engine/text.js"></script>
 <script src="js/engine/chunker.js"></script>
@@ -1587,6 +469,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 <script src="js/app.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/game.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/boot.js"></script>
 <script src="js/a11y/dialogs.js"></script>
 <script src="js/sync/config.js"></script>
