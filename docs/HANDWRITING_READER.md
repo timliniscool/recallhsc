@@ -58,7 +58,7 @@ flowchart LR
     G --> H["Normal marking<br/>(same engine as typing)"]
 ```
 
-1. **Capture.** A pen always writes. Until a pen has been used on the device, a finger or a mouse writes too (two fingers scroll). Once a pen is seen, touches count as a hand resting on the screen (palm rejection): they never draw, and a finger scrolls. Touches with a large contact area (over about 30 CSS px) are palms and never draw. Every pen sample is kept, with pressure.
+1. **Capture.** A pen always writes. Until a pen has been used on the device, a finger or a mouse writes too (two fingers scroll). Once a pen is seen in a visit, touches count as a hand resting on the screen (palm rejection): they never draw, and a finger scrolls. Touches with a large contact area (over about 30 CSS px) are palms and never draw. Every pen sample is kept, with pressure.
 2. **Crossings-out.** Strokes that zig-zag back and forth over their own width are treated as scribbles, and they and the word underneath are left out, so crossed-out words don't turn into nonsense.
 3. **Lines.** On lined paper, each point votes for the ruled line it sits on, so descenders (*g, p, y*) and ascenders (*h, l, t*) stay with their own word. On blank paper, strokes are clustered by height.
 4. **Line images.** Each line is cropped and rendered as black ink on white, about 96 px tall, which is plenty for the model and quick to process.

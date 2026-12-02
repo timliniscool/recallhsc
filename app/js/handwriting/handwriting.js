@@ -133,13 +133,14 @@ function seg(s){
 }
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);strokes.forEach(seg)}
 const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure>0?e.pressure:.5]};
-/* Which pointers draw (palm rejection). A pen always draws. Until a pen has been seen (in this visit, or remembered
-   from an earlier one), a finger or a mouse draws too: laptops, and tablets used without a pen. Once a pen is seen,
+/* Which pointers draw (palm rejection). A pen always draws. Until a pen has been seen IN THIS VISIT, a finger or a
+   mouse draws too: laptops, and tablets used without a pen (a pen from an earlier visit may have gone flat, so the
+   remembered pen only counts towards the tablet default, never against a finger). Once a pen is seen,
    touches are a hand resting on the screen: they never draw, and a finger scrolls the page (touch-action: pan-y).
    A touch with a large contact area is a palm and never draws; nor does a second finger (that's a gesture: two-finger
    scroll, or a two-finger tap for the eraser), which also takes back the stroke the first finger had just started. */
 const PALM=30; // CSS px of contact: a fingertip reports well under this, a resting hand far more
-const penMode=()=>penNow||penSeen;
+const penMode=()=>penNow;
 const palm=e=>e.pointerType==='touch'&&((+e.width||0)>PALM||(+e.height||0)>PALM);
 const touches=new Set(); // touch pointers currently down on the sheet
 function drop(s){const i=strokes.indexOf(s);if(i>=0){strokes.splice(i,1);redraw()}if(cur===s)cur=null}

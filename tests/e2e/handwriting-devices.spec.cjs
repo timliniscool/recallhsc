@@ -141,16 +141,19 @@ test.describe('palm rejection',()=>{
     await ctx.close();
   });
 
-  test('once a pen is seen, touches are ignored for drawing (and a finger scrolls again); the pen and a mouse still draw',async({browser})=>{
+  test('once a pen is seen in this visit, touches are ignored for drawing (and a finger scrolls again); the pen and a mouse still draw',async({browser})=>{
     const {ctx,page}=await open(browser,tablet);
     await draw(page,'pen');expect(await n(page)).toBe(1);
     expect(await page.evaluate(()=>[HW._penMode(),$('hwSheet').classList.contains('fingers'),getComputedStyle($('hwCanvas')).touchAction])).toEqual([true,false,'pan-y']);
     await draw(page,'touch',{y:120});expect(await n(page)).toBe(1); // the hand resting on the screen
     await draw(page,'mouse',{y:200});expect(await n(page)).toBe(2);
     await draw(page,'pen',{y:260});expect(await n(page)).toBe(3);
-    // remembered: the next visit starts with touches ignored
+    // a new visit: the remembered pen keeps the tablet default, but a finger can write again until a pen shows up
+    // (the pen may have gone flat)
     await page.reload();await page.waitForFunction(()=>self.HW);
-    await draw(page,'touch');expect(await n(page)).toBe(0);
+    expect(await page.evaluate(()=>[localStorage.getItem('essayRecall2.penSeen'),HW._penMode(),$('hwSheet').classList.contains('fingers')])).toEqual(['1',false,true]);
+    await draw(page,'touch');expect(await n(page)).toBe(1);
+    await draw(page,'pen',{y:200});await draw(page,'touch',{y:300});expect(await n(page)).toBe(2);
     await ctx.close();
   });
 
