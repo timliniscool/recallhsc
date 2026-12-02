@@ -1,0 +1,57 @@
+/* Handwritten notation, checked against the known figure. Strokes are synthetic (tests/helpers/ink.cjs). */
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const M=require('../../app/js/music/figure.js');require('../../app/js/music/render.js');require('../../app/js/music/match.js');require('../../app/js/music/recog.js');
+const {ink}=require('../helpers/ink.cjs');
+const n=(step,oct,alter=0)=>({step,oct,alter,tie:false});
+const ev=(dur,notes,dots=0)=>notes?{dur,dots,notes}:{dur,dots,rest:true};
+const FIG=()=>M.normalise({key:-1,time:[4,4],bars:2,staves:[
+  {name:'Violin',clef:'treble',bars:[[ev('q',[n('A',4)]),ev('8',[n('B',4,-1)]),ev('8',[n('C',5)]),ev('h',[n('D',5)])],[ev('q',[n('F',4,1)],1),ev('8',[n('G',4)]),ev('q',null),ev('q',[n('E',4)])]]},
+  {name:'Viola',clef:'alto',bars:[[ev('h',[n('C',4),n('E',4)]),ev('h',[n('D',4)])],[ev('w',[n('C',4)])]]}]});
+function check(fig,strokes,hint){const L=M.padLayout(fig,{hint:hint||'a'}).L;const r=M.readInk(strokes,L,fig,{hint:hint||'a'});return{r,m:M.match(fig,r.fig)}}
+const strokesFor=(fig,o)=>{const L=M.padLayout(fig,{hint:(o&&o.hint)||'a'}).L;return ink(M,fig,L,o)};
+
+test('correct handwriting reads back as the figure (heads first, stems later)',()=>{
+  const f=FIG(),{r,m}=check(f,strokesFor(f));
+  assert.equal(m.pct,100,JSON.stringify(m.marks)+' '+JSON.stringify(r.fig.staves.map(s=>s.bars)));
+});
+test('stroke order does not matter',()=>{
+  const f=FIG(),{m}=check(f,strokesFor(f,{order:'reverse',seed:3}));assert.equal(m.pct,100);
+});
+test('different wobble seeds still read correctly',()=>{
+  for(const seed of [11,12,13,14,15]){const f=FIG(),{m}=check(f,strokesFor(f,{seed}));assert.ok(m.pct>=90,'seed '+seed+': '+m.pct+' '+JSON.stringify(m.marks))}
+});
+test('a wrong pitch is marked on that note only',()=>{
+  const f=FIG(),w=JSON.parse(JSON.stringify(f));w.staves[0].bars[0][3].notes[0]=n('F',5);  // D5 written as F5
+  const {m}=check(f,strokesFor(w));assert.equal(m.marks['0:0:3'],'pitch');assert.equal(m.counts.ok,m.n-1);
+});
+test('a wrong rhythm is marked (crotchet written as a minim)',()=>{
+  const f=FIG(),w=JSON.parse(JSON.stringify(f));w.staves[0].bars[1][3].dur='h';
+  const {m}=check(f,strokesFor(w));assert.equal(m.marks['0:1:3'],'rhythm');assert.equal(m.counts.ok,m.n-1);
+});
+test('a missing note is marked missing',()=>{
+  const f=FIG(),w=JSON.parse(JSON.stringify(f));w.staves[0].bars[0].splice(0,1);
+  const {m}=check(f,strokesFor(w));assert.equal(m.marks['0:0:0'],'missing');assert.equal(m.counts.ok,m.n-1);
+});
+test('a head slightly off its line (under 0.3 staff spaces) still counts',()=>{
+  const f=FIG(),L=M.padLayout(f).L,s=ink(M,f,L,{wobble:.02});
+  s[0]=s[0].map(p=>[p[0],p[1]+.27]);   // first head written a little low
+  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).pct,100);
+});
+test('stave lines only: the student’s own barlines split the bars',()=>{
+  const f=FIG(),{m}=check(f,strokesFor(f,{hint:'b',barlines:true}),'b');assert.equal(m.pct,100);
+});
+test('a classifier can replace the built-in heuristics',()=>{
+  let called=0;M.setClassifier({classify(g){called++;return null}});
+  try{const f=FIG();check(f,strokesFor(f));assert.ok(called>0)}finally{M.setClassifier(null)}
+});
+test('blank paper: the student’s own stave lines are found and used',()=>{
+  const f=FIG(),L=M.padLayout(f,{hint:'c'}).L,base=ink(M,f,L,{barlines:true});
+  // the student's staves sit a little lower and are drawn 1.3x bigger than the pad's
+  const k=1.3,dy=1.2,sys=L.systems[0],px=sys.prefix;
+
+  const own=base.map(s=>{const b=s.reduce((a,p)=>a+p[1],0)/s.length;let best=null;for(const sv of sys.staves){const d=Math.abs(b-(sv.top+2));if(!best||d<best.d)best={d,sv}}const t=best.sv.top;return s.map(p=>[px+(p[0]-px)*k,t+dy+(p[1]-t)*k])});
+  for(const sv of sys.staves)for(let i=0;i<5;i++)own.push([[px-2,sv.top+dy+i*k],[sys.x1*k,sv.top+dy+i*k+.05]]);
+
+  const r=M.readInk(own,L,f,{hint:'c'});assert.equal(r.notes.length,0,r.notes.join());assert.ok(M.match(f,r.fig).pct>=90,JSON.stringify(M.match(f,r.fig).marks));
+});

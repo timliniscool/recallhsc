@@ -1,0 +1,306 @@
+/* RecallHSC Music · guided recognition of handwritten notation.
+   The expected figure is known, so this verifies rather than reads freely. Everything is spatial and order-independent
+   (students write all the noteheads first, then go back for stems, beams, dots and accidentals, then dynamics), and
+   nothing is judged until Check.
+
+   read(strokes, layout, expected, opts) -> {fig, detected:[…], notes:[…messages], overlay:[{x,y,status}]}
+     strokes  [[x,y],[x,y],…][]  in staff-space units of the pad's layout (render(...).L)
+     layout   the pad's layout: staves and bars where the student writes
+     expected the figure being recalled (used for the bar count, time, key, clefs, and to settle near-misses)
+     opts     {hint:'a'|'b'|'c'}
+
+   Pipeline
+     1 groupStrokes: split strokes at long straight runs (a stem drawn on from its head, a beam drawn on from a stem),
+       then join small touching pieces (a notehead coloured in with several strokes, the bars of a sharp)
+     2 classify: each group gets a label: head-filled, head-hollow, vline, hline, curve, dot, blob, zigzag, scribble…
+     3 assemble: stems attach to heads; beams and flags count on stem ends; dots, accidentals, ledger lines, rests,
+       barlines and dynamics are found by where they sit relative to heads and staves
+     4 pitch = notehead centre snapped to the stave's lines and spaces (clef aware); rhythm = head + stem + flags/beams + dots
+     5 guided settle: detected events are aligned with the expected ones per stave and bar (left to right); a head within
+       0.3 staff spaces of the expected line/space takes the expected pitch, and an accidental that is clearly there but
+       hard to read takes the expected one
+   A trained symbol classifier can replace steps 1–2: setClassifier({groupStrokes(strokes,ctx), classify(group,ctx)})
+   where classify returns {label, prob, heads:[{x,y}]} with the labels above. */
+(function(M){
+'use strict';
+const {ticks,barTicks,posOf,fromDn,CLEFS,keyMap,durOfTicks,splitTicks}=M;
+
+/* ---------- geometry ---------- */
+function bbox(pts){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}return{x0,y0,x1,y1,w:x1-x0,h:y1-y0,cx:(x0+x1)/2,cy:(y0+y1)/2}}
+const plen=pts=>{let l=0;for(let i=1;i<pts.length;i++)l+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return l};
+function resample(pts,step){
+  if(pts.length<2)return pts.map(p=>[p[0],p[1]]);
+  const out=[[pts[0][0],pts[0][1]]];let acc=0;
+  for(let i=1;i<pts.length;i++){let a=out[out.length-1],b=pts[i];let d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    while(acc+d>=step){const t=(step-acc)/d;const q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];out.push(q);a=q;d=Math.hypot(b[0]-a[0],b[1]-a[1]);acc=0}
+    acc+=d}
+  const l=pts[pts.length-1];if(Math.hypot(l[0]-out[out.length-1][0],l[1]-out[out.length-1][1])>step*.3)out.push([l[0],l[1]]);
+  return out;
+}
+const reversals=(pts,axis)=>{let n=0,dir=0;for(let i=1;i<pts.length;i++){const d=pts[i][axis]-pts[i-1][axis];if(Math.abs(d)<.03)continue;const s=Math.sign(d);if(dir&&s!==dir)n++;dir=s}return n};
+const inter=(a,b,m)=>a.x0-m<=b.x1&&b.x0-m<=a.x1&&a.y0-m<=b.y1&&b.y0-m<=a.y1;
+
+/* ---------- 1 grouping ---------- */
+// split a stroke into pieces at long straight vertical or horizontal-ish runs
+function segment(stroke){
+  const P=resample(stroke,.1);if(P.length<4)return[P];
+  const dirOf=i=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)];return Math.atan2(b[1]-a[1],b[0]-a[0])};
+  const kind=P.map((_,i)=>{const a=dirOf(i),v=Math.abs(Math.abs(a)-Math.PI/2)<.33,h=Math.abs(Math.sin(a))<.5;return v?'v':h?'h':''});
+  const runs=[];let s=0;
+  for(let i=1;i<=P.length;i++){if(i===P.length||kind[i]!==kind[s]){runs.push({k:kind[s],a:s,b:i-1});s=i}}
+  const cuts=[];
+  for(const r of runs){if(!r.k)continue;const len=plen(P.slice(r.a,r.b+1));const chord=Math.hypot(P[r.b][0]-P[r.a][0],P[r.b][1]-P[r.a][1]);
+    if(len>=(r.k==='v'?1.7:1.6)&&chord/len>.85)cuts.push([r.a,r.b])}
+  if(!cuts.length)return[P];
+  const out=[];let at=0;
+  for(const[a,b]of cuts){if(a-at>=3)out.push(P.slice(at,a+1));out.push(P.slice(a,b+1));at=b}
+  if(P.length-at>=3)out.push(P.slice(at));
+  return out.filter(p=>p.length>=2||plen(p)>0||p.length===1);
+}
+function defaultGroup(strokes){
+  const pieces=[];strokes.forEach((s,si)=>{if(!s||!s.length)return;for(const p of segment(s))pieces.push({pts:p,si,bb:bbox(p),len:plen(p)})});
+  // small pieces that touch join up (a coloured-in head; the bars of a sharp); long straight lines stay alone
+  const big=p=>Math.max(p.bb.w,p.bb.h)>2.6||(p.len>1.5&&straightness(p.pts)>.9&&Math.max(p.bb.w,p.bb.h)>1.5);
+  const par=pieces.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));
+  for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){
+    const a=pieces[i],b=pieces[j];if(big(a)||big(b))continue;
+    if(!inter(a.bb,b.bb,.05))continue;
+    const u=bbox(a.pts.concat(b.pts));if(u.w>2.6||u.h>2.4)continue;
+    par[find(i)]=find(j);
+  }
+  const g=new Map();pieces.forEach((p,i)=>{const r=find(i);if(!g.has(r))g.set(r,[]);g.get(r).push(p)});
+  return[...g.values()].map(ps=>{const pts=ps.flatMap(p=>p.pts);return{pieces:ps,pts,bb:bbox(pts),len:ps.reduce((a,p)=>a+p.len,0)}});
+}
+function straightness(pts){const l=plen(pts);if(l<1e-6)return 1;return Math.hypot(pts[pts.length-1][0]-pts[0][0],pts[pts.length-1][1]-pts[0][1])/l}
+
+/* ---------- 2 classification (heuristic default) ---------- */
+// ink coverage of the middle of a shape on a fine grid: coloured-in heads are full, open heads are empty in the middle
+function innerInk(g){
+  const b=g.bb,cell=.12,W=Math.max(1,Math.ceil(b.w/cell)),H=Math.max(1,Math.ceil(b.h/cell)),grid=new Uint8Array(W*H);
+  for(const p of g.pieces)for(const q of resample(p.pts,.05)){const x=Math.min(W-1,Math.floor((q[0]-b.x0)/cell)),y=Math.min(H-1,Math.floor((q[1]-b.y0)/cell));grid[y*W+x]=1}
+  let all=0,inn=0,innN=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=grid[y*W+x];all+=v;const ix=(x+.5)/W,iy=(y+.5)/H;if(ix>.3&&ix<.7&&iy>.3&&iy<.7){innN++;inn+=v}}
+  return{inner:innN?inn/innN:1,fill:all/(W*H)};
+}
+function closedLoop(g){if(g.pieces.length!==1)return false;const p=g.pieces[0].pts,b=g.bb,d=Math.hypot(p[0][0]-p[p.length-1][0],p[0][1]-p[p.length-1][1]);return d<=Math.max(.35,.45*Math.max(b.w,b.h))}
+function defaultClassify(g){
+  const b=g.bb,mx=Math.max(b.w,b.h),mn=Math.min(b.w,b.h),one=g.pieces.length===1,st=one?straightness(g.pieces[0].pts):0;
+  if(mx<=.55)return{label:'dot',prob:.8};
+  if(one&&st>.88&&mx>=1){
+    const ang=Math.atan2(b.h,b.w);
+    if(b.h>=1.2&&b.w<=.75&&ang>1.1)return{label:'vline',prob:.85};
+    const p=g.pieces[0].pts,slope=Math.abs((p[p.length-1][1]-p[0][1])/((p[p.length-1][0]-p[0][0])||1e-6));
+    if(slope<=.8)return{label:'hline',prob:.8,slope};
+  }
+  if(mx<=2.4&&mn>=.32&&b.w>=.55&&b.h<=1.45&&b.w>=b.h*.8){
+    if(b.h<.62&&b.w/b.h>1.8&&innerInk(g).fill>.45)return{label:'block',prob:.6};
+    const ink=innerInk(g),loop=closedLoop(g);
+    if(g.len/Math.max(.1,mx)>3.6&&ink.inner>.38)return{label:'head-filled',prob:.75,heads:[{x:b.cx,y:b.cy}]};
+    if(ink.inner>.55)return{label:'head-filled',prob:.65,heads:[{x:b.cx,y:b.cy}]};
+    if(loop||ink.inner<.25)return{label:'head-hollow',prob:loop?.75:.55,heads:[{x:b.cx,y:b.cy}]};
+    return{label:'head-filled',prob:.4,heads:[{x:b.cx,y:b.cy}]};
+  }
+  if(b.h>=1.6&&b.w<=1.8&&reversals(g.pts,0)>=3)return{label:'zigzag',prob:.6};
+  if(mx>3&&b.h<1.6)return{label:'longcurve',prob:.5};
+  return{label:'curve',prob:.4};
+}
+let CLASSIFIER=null;
+function setClassifier(c){CLASSIFIER=c&&typeof c.classify==='function'?c:null}
+
+/* ---------- 3–5 assembly ---------- */
+function staffOf(L,x,y){
+  let best=null;
+  L.systems.forEach((sy,si)=>{if(x<-1||x>sy.x1+2)return;sy.staves.forEach((sv,s)=>{const d=y<sv.top?sv.top-y:y>sv.top+4?y-sv.top-4:0;if(!best||d<best.d)best={d,si,s,top:sv.top,sy}})});
+  return best;
+}
+/* blank paper (hint c): the student draws their own stave lines. Find them (long flat strokes in groups of 3–5), then
+   map every other stroke onto the pad's staves so the rest of the reading works unchanged. Returns null if the drawn
+   staves can't be matched to the figure's staves. */
+function ownStaves(strokes,L,N){
+  const lines=[],rest=[];
+  for(const st of strokes){if(!st.length){continue}const b=bbox(st);if(b.w>=4&&b.h<=Math.max(.7,b.w*.06))lines.push({st,b,y:b.cy});else rest.push(st)}
+  if(lines.length<3)return null;
+  lines.sort((a,c)=>a.y-c.y);
+  const groups=[];let g=[lines[0]];
+  for(const l of lines.slice(1)){const gap=l.y-g[g.length-1].y;if(gap>.35&&gap<2.6&&g.length<5)g.push(l);else{groups.push(g);g=[l]}}
+  groups.push(g);
+  const staves=groups.filter(x=>x.length>=3).map(x=>({top:x[0].y,gap:(x[x.length-1].y-x[0].y)/(x.length-1),x0:Math.min(...x.map(l=>l.b.x0)),x1:Math.max(...x.map(l=>l.b.x1))}));
+  const slots=[];L.systems.forEach((sy,si)=>sy.staves.forEach((sv,s)=>slots.push({si,s,top:sv.top,sy})));
+  if(staves.length!==slots.length)return null;
+  const map=(pt)=>{let k=0,best=1e9;staves.forEach((st,i)=>{const d=pt[1]<st.top?st.top-pt[1]:pt[1]>st.top+4*st.gap?pt[1]-st.top-4*st.gap:0;if(d<best){best=d;k=i}});
+    const st=staves[k],sl=slots[k],px=sl.sy.prefix;return[px+(pt[0]-px)/st.gap,sl.top+(pt[1]-st.top)/st.gap,k]};
+  const unmap=(pt,k)=>{const st=staves[k],sl=slots[k],px=sl.sy.prefix;return[px+(pt[0]-px)*st.gap,st.top+(pt[1]-sl.top)*st.gap]};
+  // each stroke is mapped with the stave its middle is nearest to
+  const out=rest.map(st=>{const b=bbox(st),k=map([b.cx,b.cy])[2],sl=slots[k],stv=staves[k],px=sl.sy.prefix;return st.map(p=>[px+(p[0]-px)/stv.gap,sl.top+(p[1]-stv.top)/stv.gap])});
+  return{strokes:out,unmap,map};
+}
+function read(strokes,L,exp,opts){
+  opts=opts||{};const hint=opts.hint||'a',notes=[];
+  let own=null;
+  if(hint==='c'){own=ownStaves(strokes,L,exp.staves.length);if(own)strokes=own.strokes;else notes.push('Couldn’t find your stave lines (draw five long lines for each stave), so the notes were read against where the staves would be.')}
+  const ctx={L,exp,hint};
+  const groups=(CLASSIFIER&&CLASSIFIER.groupStrokes?CLASSIFIER.groupStrokes(strokes,ctx):defaultGroup(strokes)).map(g=>g.bb?g:Object.assign(g,{bb:bbox(g.pts)}));
+  for(const g of groups){const c=(CLASSIFIER?CLASSIFIER.classify(g,ctx):null)||defaultClassify(g);Object.assign(g,{label:c.label,prob:c.prob,heads:c.heads||null,slope:c.slope});g.used=false}
+  // the stave each group belongs to, and drop anything in the clef/key/time area
+  const prefixX=sy=>sy.prefix-.2;
+  for(const g of groups){const f=staffOf(L,g.bb.cx,g.bb.cy);g.st=f;if(!f||g.bb.cx<prefixX(f.sy)||f.d>6)g.ignore=true}
+  const live=groups.filter(g=>!g.ignore);
+
+  // heads (a long head-like blob can be two heads of a second stacked: keep it simple: one head per blob)
+  const heads=[];
+  for(const g of live)if(g.label==='head-filled'||g.label==='head-hollow'){for(const h of g.heads||[{x:g.bb.cx,y:g.bb.cy}])heads.push({x:h.x,y:h.y,w:g.bb.w,h:g.bb.h,filled:g.label==='head-filled',g,st:g.st,stem:null,flags:0,beams:0,dots:0,acc:null,art:null});g.used=true}
+
+  // stems: vertical lines with a head at one end
+  const vlines=live.filter(g=>g.label==='vline');
+  for(const v of vlines){
+    const sx=v.bb.cx;let best=null;
+    for(const h of heads){if(h.st.si!==v.st.si)continue;
+      const dx=Math.abs(sx-h.x);if(dx>h.w/2+.55)continue;
+      const dBot=Math.abs(v.bb.y1-h.y),dTop=Math.abs(v.bb.y0-h.y);const d=Math.min(dBot,dTop);
+      if(d>1.0)continue;const sc=d+dx*.3;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
+    if(best){v.used=true;v.stem=true;v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
+      // a stem shared by a chord: every head along it
+      for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem)h.stem=v;}
+  }
+  const stems=vlines.filter(v=>v.stem);
+  // beams: lines (or flat scribbles) that reach the free ends of stems; flags: curves from a free end
+  for(const g of live){
+    if(g.used)continue;
+    const flatBlob=(g.label==='block'||g.label==='curve'||g.label==='longcurve'||g.label==='head-filled')&&g.bb.w>=1.4&&g.bb.h<=Math.max(1.1,g.bb.w*.45);
+    if(g.label==='hline'||flatBlob){
+      const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=1.9&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
+      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;for(const s of hit)s.beams=(s.beams||0)+1;continue}
+    }
+    if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
+      const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
+      if(s){g.used=true;s.flags=(s.flags||0)+(g.bb.h>2.5?2:1);continue}
+    }
+  }
+  for(const h of heads)if(h.stem){h.beams=h.stem.beams||0;h.flags=h.stem.flags||0}
+  // dots: just right of a head (rhythm), or above/below it (staccato)
+  for(const g of live){if(g.used||g.label!=='dot')continue;
+    let best=null;for(const h of heads){if(h.st.si!==g.st.si||h.st.s!==g.st.s)continue;const dx=g.bb.cx-h.x,dy=g.bb.cy-h.y;
+      if(dx>.45&&dx<2.6&&Math.abs(dy)<=.9){const sc=dx+Math.abs(dy);if(!best||sc<best.sc)best={h,sc,k:'dot'}}
+      else if(Math.abs(dx)<.9&&Math.abs(dy)>.5&&Math.abs(dy)<2.4){const sc=Math.abs(dy)+3;if(!best||sc<best.sc)best={h,sc,k:'stacc'}}}
+    if(best){g.used=true;if(best.k==='dot')best.h.dots++;else best.h.art='staccato'}}
+  // accidentals: what's left just left of a head
+  for(const h of heads){
+    const zone=live.filter(g=>!g.used&&g.st&&g.st.si===h.st.si&&g.label!=='zigzag'&&g.label!=='block'&&g.bb.x1<=h.x-h.w/2+.35&&g.bb.x1>=h.x-h.w/2-1.7&&g.bb.cy>=h.y-2.2&&g.bb.cy<=h.y+2.2&&g.bb.h<=3.8);
+    if(!zone.length)continue;
+    // only the nearest cluster (the bars of one accidental)
+    zone.sort((a,b)=>b.bb.x1-a.bb.x1);const cl=[zone[0]];let grew=true;while(grew){grew=false;for(const z of zone)if(!cl.includes(z)&&cl.some(c=>inter(c.bb,z.bb,.35))){cl.push(z);grew=true}}
+    const bb=bbox(cl.flatMap(c=>c.pts));if(bb.h<1.1)continue;
+    const v=cl.reduce((a,c)=>a+c.pieces.filter(p=>p.bb.h>=1&&p.bb.w<=.7&&straightness(p.pts)>.8).length,0);
+    const hz=cl.reduce((a,c)=>a+c.pieces.filter(p=>p.bb.w>=.45&&p.bb.h<=Math.max(.7,p.bb.w*.8)&&straightness(p.pts)>.8).length,0);
+    const curvy=cl.reduce((a,c)=>a+c.pieces.filter(p=>straightness(p.pts)<.75&&p.bb.h<1.6).length,0);
+    let acc='?';
+    if(v>=2&&hz>=2)acc=1;else if(v>=2&&hz>=1)acc=0;else if(v>=1&&curvy>=1&&bb.w<1.6)acc=-1;else if(v===1&&hz===0&&curvy===0&&bb.w<.7)acc='?';
+    h.acc=acc;h.accBox=bb;cl.forEach(c=>c.used=true);
+  }
+  // ledger lines, ties and barlines: recognised so they don't count as anything else
+  for(const g of live){if(g.used)continue;
+    if(g.label==='hline'&&g.bb.w<=3.6&&heads.some(h=>Math.abs(h.x-g.bb.cx)<1.6&&Math.abs(h.y-g.bb.cy)<1.2)){g.used=true;g.ledger=true;continue}
+    if((g.label==='longcurve'||g.label==='curve'||g.label==='hline')&&g.bb.w>=1.6&&g.bb.h<=1.3&&heads.filter(h=>Math.abs(h.y-g.bb.cy)<1.6&&h.x>=g.bb.x0-1.2&&h.x<=g.bb.x1+1.2).length>=2){g.used=true;g.tie=true}
+  }
+  const barlines=[];
+  for(const v of vlines){if(v.used)continue;const t=v.st.top;if(v.bb.y0<=t+.9&&v.bb.y1>=t+3.1){v.used=true;barlines.push({si:v.st.si,s:v.st.s,x:v.bb.cx,y0:v.bb.y0,y1:v.bb.y1})}}
+  // rests: unattached shapes inside a stave
+  const rests=[];
+  for(const g of live){if(g.used||!g.st)continue;const t=g.st.top,inStave=g.bb.cy>t-.6&&g.bb.cy<t+4.6;if(!inStave)continue;
+    let r=null;
+    if(g.label==='block')r={dur:g.bb.cy<t+1.55?'w':'h'};
+    else if(g.label==='zigzag'||(g.bb.h>=1.9&&g.bb.h<=3.8&&g.bb.w<=1.8&&reversals(g.pts,0)>=2))r={dur:'q'};
+    else if((g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h>=.9&&g.bb.h<=3&&g.bb.w<=1.8){const hooks=g.pieces.filter(p=>Math.max(p.bb.w,p.bb.h)<.8).length;r={dur:hooks>=2||g.bb.h>2.2?'16':'8'}}
+    if(r){g.used=true;rests.push({x:g.bb.cx,y:g.bb.cy,dur:r.dur,dots:0,st:g.st,rest:true,g})}}
+  for(const r of rests)for(const g of live)if(!g.used&&g.label==='dot'&&g.st&&g.st.si===r.st.si&&g.bb.cx-r.x>.4&&g.bb.cx-r.x<2.2&&Math.abs(g.bb.cy-r.y)<1.5){g.used=true;r.dots++}
+  // dynamics and hairpins below a stave: only that something is there (and a hairpin's direction)
+  const exprs=[];
+  for(const g of live){if(g.used||!g.st)continue;const t=g.st.top;if(g.bb.cy>t+4.4&&g.bb.cy<t+9){
+    if(g.label==='hline'||g.label==='longcurve'){exprs.push({x0:g.bb.x0,x1:g.bb.x1,y:g.bb.cy,k:'line',g,st:g.st})}
+    else exprs.push({x0:g.bb.x0,x1:g.bb.x1,y:g.bb.cy,k:'mark',g,st:g.st});g.used=true}}
+
+  /* events per stave: chords = heads sharing a stem (or stacked at the same x) */
+  const fig=M.blankOf(exp),detected=[];
+  const N=exp.staves.length,BT=barTicks(exp.time);
+  for(let si=0;si<L.systems.length;si++)for(let s=0;s<N;s++){
+    const sy=L.systems[si],top=sy.staves[s].top;
+    const hs=heads.filter(h=>h.st.si===si&&h.st.s===s).sort((a,b)=>a.x-b.x),evs=[];
+    for(const h of hs){const e=evs.find(e=>(h.stem&&e.heads.some(k=>k.stem===h.stem))||(Math.abs(e.x-h.x)<.8&&!e.rest));if(e){e.heads.push(h);e.x=Math.min(e.x,h.x)}else evs.push({x:h.x,heads:[h]})}
+    for(const r of rests.filter(r=>r.st.si===si&&r.st.s===s))evs.push({x:r.x,rest:r});
+    evs.sort((a,b)=>a.x-b.x);
+    for(const e of evs){
+      if(e.rest){e.ev={dur:e.rest.dur,dots:Math.min(2,e.rest.dots),rest:true};continue}
+      const filled=e.heads.some(h=>h.filled),hasStem=e.heads.some(h=>h.stem),tails=Math.max(...e.heads.map(h=>Math.max(h.beams,h.flags))),dots=Math.min(2,Math.max(...e.heads.map(h=>h.dots)));
+      const dur=!filled?(hasStem?'h':'w'):(tails>=3?'32':tails===2?'16':tails===1?'8':'q');
+      e.ev={dur,dots,notes:e.heads.map(h=>({pf:(top+4-h.y)*2,acc:h.acc,h}))};
+      e.top=top;
+    }
+    // bars: the student's own barlines when there are the right number, otherwise the given ones (hint a),
+    // otherwise filled by duration
+    const sysBars=sy.bars.map(b=>b.b);
+    let bl=barlines.filter(b=>b.si===si&&(b.s===s||(b.y0<=top+.9&&b.y1>=top+3.1))).map(b=>b.x).sort((a,b)=>a-b);
+    bl=bl.filter((x,i)=>i===0||x-bl[i-1]>1.2).filter(x=>x>sy.prefix+.8);
+    const inner=bl.filter(x=>x<sy.x1-1.5&&(evs.length?x<evs[evs.length-1].x+.01||true:true));
+    let assign;
+    if(hint==='a')assign=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]};
+    else if(inner.filter(x=>evs.length&&x<evs[evs.length-1].x).length===sysBars.length-1){const cuts=inner.filter(x=>x<evs[evs.length-1].x);assign=e=>sysBars[cuts.filter(x=>x<e.x).length]}
+    else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=BT-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
+    for(const e of evs){const b=assign(e);e.b=b;e.s=s;e.si=si;detected.push(e)}
+  }
+  /* guided settle against the expected figure, then pitches */
+  const overlay=[];
+  for(let s=0;s<N;s++){const clef=exp.staves[s].clef;for(let b=0;b<exp.bars;b++){
+    const D=detected.filter(e=>e.s===s&&e.b===b).sort((x,y)=>x.x-y.x),E=exp.staves[s].bars[b]||[];
+    const pair=guidedAlign(E,D,clef);const out=[];
+    D.forEach((e,i)=>{const x=pair.get(i);let ev=e.ev;
+      if(!ev.rest){const exE=x!=null?E[x]:null,state={};
+        ev={dur:ev.dur,dots:ev.dots,notes:ev.notes.map(n=>settle(n,exE,clef,exp.key,state))};
+        const seen=new Set();ev.notes=ev.notes.filter(n=>{const k=n.step+n.oct;if(seen.has(k))return false;seen.add(k);return true}).sort((a,c)=>M.dn(a)-M.dn(c));
+        for(const n of e.ev.notes)overlay.push({x:n.h.x,y:n.h.y,s,b,i:out.length})}
+      else overlay.push({x:e.x,y:e.rest.y,s,b,i:out.length,rest:true});
+      // ties written as curves: carry the expected tie (not marked anyway)
+      out.push(ev)});
+    fig.staves[s].bars[b]=out;
+  }}
+  // expression (soft): a mark or hairpin under an event
+  for(const x of exprs){const evsS=detected.filter(e=>e.si===x.st.si&&e.s===x.st.s);if(!evsS.length)continue;
+    const near=evsS.reduce((a,e)=>Math.abs(e.x-x.x0)<Math.abs(a.x-x.x0)?e:a);const bar=fig.staves[near.s].bars[near.b],i=detected.filter(e=>e.s===near.s&&e.b===near.b).sort((p,q)=>p.x-q.x).indexOf(near);
+    const ev=bar&&bar[i];if(!ev)continue;
+    if(x.k==='line'){const pair=exprs.find(y=>y!==x&&y.k==='line'&&Math.abs(y.x0-x.x0)<1.5&&Math.abs(y.x1-x.x1)<1.5);
+      if(pair){const left=Math.abs(pairY(x,'l')-pairY(pair,'l')),right=Math.abs(pairY(x,'r')-pairY(pair,'r'));ev.hp=left<right?'<':'>'}}
+    else{const exE=(exp.staves[near.s].bars[near.b]||[])[i];ev.dyn=exE&&exE.dyn?exE.dyn:'p';ev._dynGuess=true}}
+  if(own)for(const o of overlay){const k=own.map([o.x,o.y])[2];const q=own.unmap([o.x,o.y],k);o.x=q[0];o.y=q[1]}
+  return{fig,detected,notes,overlay,groups};
+}
+function pairY(e,side){const p=e.g.pts,l=p.reduce((a,q)=>q[0]<a[0]?q:a),r=p.reduce((a,q)=>q[0]>a[0]?q:a);return side==='l'?l[1]:r[1]}
+function yAt(g,x){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p[0],b=p[p.length-1];if(Math.abs(b[0]-a[0])<.2)return g.bb.cy;const t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(-.2,Math.min(1.2,t))}
+// align detected events with expected ones by order and closeness of pitch: returns Map(detectedIndex -> expectedIndex)
+function guidedAlign(E,D,clef){
+  const n=E.length,m=D.length,C=[];for(let i=0;i<=n;i++)C.push(new Array(m+1).fill(0));const B=[];for(let i=0;i<=n;i++)B.push(new Array(m+1).fill(''));
+  for(let i=1;i<=n;i++){C[i][0]=i;B[i][0]='d'}for(let j=1;j<=m;j++){C[0][j]=j;B[0][j]='i'}
+  const cost=(e,d)=>{if(!!e.rest!==!!d.ev.rest)return .9;if(e.rest)return e.dur===d.ev.dur?0:.4;
+    const ep=e.notes.map(x=>posOf(x,clef)),dp=d.ev.notes.map(x=>x.pf);let c=0;for(const p of dp)c+=Math.min(...ep.map(q=>Math.min(1,Math.abs(q-p)/4)));return Math.min(.95,c/dp.length+(e.notes.length!==dp.length?.15:0))};
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const a=C[i-1][j-1]+cost(E[i-1],D[j-1]),b=C[i-1][j]+1,c=C[i][j-1]+1;if(a<=b&&a<=c){C[i][j]=a;B[i][j]='s'}else if(b<=c){C[i][j]=b;B[i][j]='d'}else{C[i][j]=c;B[i][j]='i'}}
+  const map=new Map();let i=n,j=m;while(i>0||j>0){const o=B[i][j];if(o==='s'){map.set(j-1,i-1);i--;j--}else if(o==='d')i--;else j--}
+  return map;
+}
+// one detected head -> a pitch. Near the expected pitch (0.3 staff spaces = 0.6 positions) it takes that pitch.
+function settle(n,exE,clef,key,state){
+  const bottom=(CLEFS[clef]||CLEFS.treble).bottom;
+  let pos=Math.round(n.pf),target=null;
+  if(exE&&exE.notes){let best=null;for(const x of exE.notes){const p=posOf(x,clef),d=Math.abs(p-n.pf);if(!best||d<best.d)best={d,x,p}}if(best&&best.d<=.6){pos=best.p;target=best.x}}
+  const p=fromDn(pos+bottom),k=p.step+p.oct;
+  let alter=k in state?state[k]:(keyMap(key)[p.step]||0);
+  if(n.acc===1||n.acc===-1||n.acc===0)alter=n.acc;
+  else if(n.acc==='?'&&target)alter=target.alter|0; // an accidental is clearly written but hard to read: take the expected one
+  if(n.acc!=null&&n.acc!=='?')state[k]=alter;
+  return{step:p.step,oct:p.oct,alter,tie:!!(target&&target.tie)};
+}
+/* the writing area for a figure: its staves with roomy bars (handwriting is bigger than print) */
+function padLayout(fig,o){
+  o=o||{};let most=1;for(let b=0;b<fig.bars;b++)for(const st of fig.staves)most=Math.max(most,(st.bars[b]||[]).length);
+  return M.render(M.blankOf(fig),{hint:o.hint||'a',minBarW:Math.max(12,most*3.4+4),gap:9.5,maxW:o.maxW,stretch:o.maxW,sp:o.sp||10,fixed:o.fixed,top:1,label:'Writing area'});
+}
+Object.assign(M,{padLayout,readInk:read,setClassifier,_recog:{defaultGroup,defaultClassify,segment,bbox,innerInk}});
+})(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});
+if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallMusic;
