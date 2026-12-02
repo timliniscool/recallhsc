@@ -43,3 +43,16 @@ test('the unscoped shell names used before are cleaned up',async()=>{
   const d=await activate('https://timliniscool.github.io/recallhsc/',['recallhsc-shell-2.0.0-cccccccccccc']);
   assert.deepEqual(d,['recallhsc-shell-2.0.0-cccccccccccc']);
 });
+
+test("handwriting model caches: each site keeps its own, and only its own old ones are removed",async()=>{
+  const main='https://timliniscool.github.io/recallhsc/',beta='https://timliniscool.github.io/recallhsc/beta/';
+  const caches=['recallhsc-model-recallhsc@r7','recallhsc-model-recallhsc@r8','recallhsc-model-recallhsc-beta@r8','recallhsc-model-recallhsc-beta@r7'];
+  const byMain=await activate(main,caches);
+  assert.deepEqual(byMain,['recallhsc-model-recallhsc@r7']); // never the current model, never the beta's
+});
+
+test('typing-only visits cost nothing extra: no model, runtime or wasm file is precached',()=>{
+  const list=eval(SRC.match(/const PRECACHE=(\[[\s\S]*?\]);/)[1]);
+  assert.ok(list.includes('js/handwriting/handwriting.js')&&list.includes('js/handwriting/hw.worker.js')); // small scripts only
+  for(const u of list)assert.ok(!/^models\/|\.wasm$|\.onnx$|vendor\//.test(u),u);
+});

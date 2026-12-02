@@ -1,18 +1,16 @@
 'use strict';
-/* The main site invites iPad users to the handwriting beta, and never serves its own copy at the beta address. */
+/* Handwriting is built into the main site now, so it no longer invites iPad users to the beta for it; and it never
+   serves its own copy at the beta address. */
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 const IPAD_UA='Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
 
-test('iPad: a popup at the bottom invites to the beta; Not now keeps it away',async({browser})=>{
+test('iPad: no invite to the beta (handwriting is built in)',async({browser})=>{
   const ctx=await browser.newContext({userAgent:IPAD_UA,hasTouch:true,viewport:{width:820,height:1180}});
   const page=await ctx.newPage();await openApp(page);
-  await expect(page.locator('#betaInvite')).toBeVisible({timeout:5000});
-  await expect(page.locator('#biTry')).toHaveAttribute('href','beta/');
-  await page.locator('#biNo').click();
+  await page.waitForTimeout(2200);
   await expect(page.locator('#betaInvite')).toHaveCount(0);
-  await page.reload();await page.waitForTimeout(2200);
-  await expect(page.locator('#betaInvite')).toHaveCount(0);
+  expect(await page.evaluate(()=>HW.on())).toBe(true); // handwriting is right here instead
   await ctx.close();
 });
 
