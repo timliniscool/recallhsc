@@ -27,9 +27,9 @@ This page covers what the reader is, how a page of ink becomes text, and how the
 | **Model** | TrOCR-small (vision Transformer encoder + text decoder), fine-tuned in seven rounds |
 | **Runs** | On the iPad, in a Web Worker, with [Transformers.js](https://github.com/huggingface/transformers.js) + ONNX Runtime Web (both bundled in the repo, not loaded from a CDN) |
 | **Hardware** | Image encoder in fp16 on **WebGPU** when available; text decoder quantised to **8-bit** on the CPU. Falls back to CPU for everything if WebGPU is missing |
-| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-r7`) that survives app updates |
-| **Current version** | **r7**, live on the beta |
-| **Accuracy** | 13.7% marked-word errors on writers the model never saw (round 6: 14.2%, round 5: 15.7% on the same lines), before guidance |
+| **Download** | One time, then offline. Cached by the service worker in its own versioned cache (`recallhsc-model-r8`) that survives app updates |
+| **Current version** | **r8**, live on the beta |
+| **Accuracy** | 10.2% marked-word errors on writers the model never saw (round 7: 13.7%, round 6: 14.2%, round 5: 15.7% on the same lines), before guidance |
 | **Privacy** | Reading is fully on-device. Optional writing samples are write-only and can be switched off |
 
 **Model files** ([`app/models/recallhsc-trocr/onnx/`](https://github.com/timliniscool/recallhsc/tree/beta/app/models/recallhsc-trocr/onnx)):
@@ -111,7 +111,7 @@ Training happens offline, separately from this repository. Each round produces a
  Export to ONNX · quantise decoder to 8-bit · fp16 encoder
               │
               ▼
- Ship as a new versioned model (r2 … r7)
+ Ship as a new versioned model (r2 … r8)
 ```
 
 ### 4.1 Data
@@ -172,9 +172,12 @@ Round 6 was tested on a fresh held-out set: 168 lines written while signed out (
 | Round 2 | 17.9% |
 | Round 5 (was live) | 15.7% |
 | Round 6 recipe | 14.2% |
-| **Round 7 recipe** | **13.7%** |
+| Round 7 recipe | 13.7% |
+| **Round 8 (averaged model)** | **10.2%** |
 
-On general iPad-style handwriting, the character error rate is about **6.8%** for round 7 (round 6: 7.8%).
+On general iPad-style handwriting, the character error rate is about **7.0%** for round 8 (round 7: 6.8%, round 6: 7.8%); on the held-out real lines it is 4.5%.
+
+Round 8 adds 503 newly labelled beta lines, the GNHK handwriting photo set (CC BY 4.0) and lines drawn in open-licence handwriting fonts, and averages four training recipes chosen on a separate set of 56 whole attempts held out from training. The download size and reading speed are unchanged.
 
 In the app, guided reading and the rescue step sit on top of this, so a correct-but-messy word is accepted far more often than these raw numbers suggest. A genuinely wrong word still fails.
 
