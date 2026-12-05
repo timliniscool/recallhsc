@@ -318,18 +318,17 @@ function step(body){
   st.step=total();
   body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Submit</b>, then send the file to the training computer the same way as last time (for example Mail or Messages to yourself).</p>
 <p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p>`;
-  const bar=$('calNav');bar.hidden=false;document.body.classList.add('calnav-on');
-  bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Submit</button>`;
-  $('calSave2').onclick=()=>save();bar.querySelector('[data-a="back"]').onclick=()=>{st.step=total()-1;saveDraft();render()};
+  body.insertAdjacentHTML('beforeend',`<p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="back">Back</button><button class="btn primary" id="calSave2">Submit</button></p><p class="snote">Your samples stay in this browser until you save them.</p>`);
+  $('calSave2').onclick=()=>save();body.querySelector('[data-a="back"]').onclick=()=>{st.step=total()-1;saveDraft();render()};
 }
 // the action bar for a writing step (always visible under the scrolling body): Back, Undo, Clear, Skip and the primary
 // action — "Next", or on the last step "Finish and submit" (keeps the step, shows the end and opens the save at once)
 function nav(body,onNext){
   stage.commit=onNext;   // keeps what is on screen (Next, Back, Save, Close, go)
-  const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;document.body.classList.add('calnav-on');
-  bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="erase" aria-pressed="false">Eraser</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and submit':'Next'}</button>`;
+  // one toolbar, at the top under the title (a bar pinned to the bottom of the screen hid under the iPad's own bars)
+  const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=true;bar.innerHTML='';document.body.classList.remove('calnav-on');
   const hn=$('calHeadNav');
-  if(hn)hn.innerHTML=`<button class="btn small" data-a="back">Back</button><button class="btn small" data-a="undo">Undo</button><button class="btn small" data-a="erase" aria-pressed="false">Eraser</button><button class="btn small" data-a="clear">Clear</button><button class="btn small primary" data-a="next">${last?'Finish':'Next'}</button>`;
+  if(hn)hn.innerHTML=`<button class="btn small" data-a="back">‹ Back</button><button class="btn small" data-a="undo">↶ Undo</button><button class="btn small" data-a="erase" aria-pressed="false">Eraser</button><button class="btn small" data-a="clear">Clear</button><span class="calgap"></span><button class="btn small" data-a="skip">Skip</button><button class="btn small primary" data-a="next">${last?'Finish and submit':'Next'}</button>`;
   const handler=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
     if(k==='erase'){const on=!(stage&&stage._er);if(stage)stage._er=on;document.querySelectorAll('[data-a="erase"]').forEach(x=>{x.setAttribute('aria-pressed',String(on));x.classList.toggle('primary',on);x.textContent=on?'Eraser on':'Eraser'});stage.setEraser&&stage.setEraser(on);return}
     if(k==='undo')stage.undo();else if(k==='clear')stage.clear();
@@ -340,7 +339,7 @@ function nav(body,onNext){
   diag();
 }
 // a one-line status in the header, for screenshots: is the bottom bar shown, and where is it
-function diag(){try{const b=$('calNav'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);
+function diag(){const v=$('calBuild');if(v){v.textContent='';v.hidden=true}return;try{const b=$('calNav'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);
   $('calBuild').textContent=`v11 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v11 · '+e.message}}
 
 /* one symbol: a stave with REPS boxes, one sample per box */

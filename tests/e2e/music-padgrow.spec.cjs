@@ -53,8 +53,8 @@ test('dense bars: the pad grows and the strokes in the new system are saved with
   const getL=()=>MusicCalib.pad().layout,sel='#calModal .calpad .mpad';
   const L0=await page.evaluate(getL);expect(L0.systems.filter(s=>s.extra).length).toBe(1);
   for(let k=1;k<=3;k++){await writeInLast(page,sel,getL);await expect.poll(()=>page.evaluate(()=>MusicCalib.pad().layout.systems.length)).toBe(L0.systems.length+k)}
-  for(const a of ['back','undo','clear','skip','next'])await expect(page.locator(`#calNav [data-a="${a}"]`)).toBeInViewport();
-  await page.locator('#calNav [data-a="next"]').click();
+  for(const a of ['back','undo','clear','skip','next'])await expect(page.locator(`#calHeadNav [data-a="${a}"]`)).toBeInViewport();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('messiest');
   const x=await page.evaluate(()=>MusicCalib._build());
   const d=x.dense.find(d=>d.take==='neat');expect(d.strokes.length).toBe(3);
@@ -63,7 +63,7 @@ test('dense bars: the pad grows and the strokes in the new system are saved with
   // every stroke sits on its own (extra) system, below the passage's own staves
   const ys=d.strokes.map(s=>Math.max(...s.map(p=>p[1])));expect(Math.min(...ys)).toBeGreaterThan(L0.systems[L0.base].y);
   // going back shows the ink again, with the room it needs
-  await page.locator('#calNav [data-a="back"]').click();
+  await page.locator('#calHeadNav [data-a="back"]').click();
   await expect.poll(()=>page.evaluate(()=>MusicCalib.pad().layout.systems.length)).toBe(L0.systems.length+3);
   expect(errors).toEqual([]);
 });

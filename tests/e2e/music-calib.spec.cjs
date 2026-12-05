@@ -34,7 +34,7 @@ test('collect samples from the menu and save them as one JSON file',async({page}
   await page.locator('#calGo').click();
   await expect(page.locator('#calBody')).toContainText('crotchet');
   await writeInBox(page,0);await writeInBox(page,1);
-  await page.locator('#calNav [data-a="next"]').click();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('minim');
   await writeInBox(page,2);
   // jump to the figure (the last step): the normal writing pad with the figure's staves
@@ -44,7 +44,7 @@ test('collect samples from the menu and save them as one JSON file',async({page}
   await expect(page.locator('#calModal .mpad > svg')).toBeVisible();
   await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.42,pad.y+pad.height*.2,{steps:5});await page.mouse.up();
-  await page.locator('#calNav [data-a="next"]').click();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');   // the dense bars come after the figures
   await page.evaluate(()=>{const s=MusicCalib.state();MusicCalib.go(s.prompts.length+1+MusicCalib.DENSE.length*2)});
   await expect(page.locator('#calBody')).toContainText('All done');
@@ -92,7 +92,7 @@ test('dense bars: each original passage is engraved above a blank stave and writ
   await expect(page.locator('#calModal .calpad .mpad > svg')).toBeVisible();
   await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   for(const fx of [.3,.5]){await page.mouse.move(pad.x+pad.width*fx,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*(fx+.02),pad.y+pad.height*.25,{steps:5});await page.mouse.up()}
-  await page.locator('#calNav [data-a="next"]').click();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('messiest');
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.3,{steps:4});await page.mouse.up();
@@ -120,15 +120,15 @@ test('the action bar is always visible on every writing screen, and the last tak
   for(const step of [0,np-1,np,np+1,np+2,np+5,total-1]){
     await page.evaluate(n=>MusicCalib.go(n),step);
     await expect(page.locator('#calModal .calpad canvas, #calModal .calpad .mpad').first()).toBeVisible();
-    for(const a of ['back','undo','clear','skip','next'])await inView(`#calNav [data-a="${a}"]`);
+    for(const a of ['back','undo','clear','skip','next'])await inView(`#calHeadNav [data-a="${a}"]`);
     await inView('#calSave');
-    await expect(page.locator('#calNav [data-a="next"]')).toHaveText(step===total-1?'Finish and submit':'Next');
+    await expect(page.locator('#calHeadNav [data-a="next"]')).toHaveText(step===total-1?'Finish and submit':'Next');
   }
   // the last take: write, then Finish and submit -> the end screen and the share sheet with the file
   await page.evaluate(()=>{window.__shared=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{window.__shared=o.files[0].name}});
   await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
-  await page.locator('#calNav [data-a="next"]').click();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('All done');
   await expect.poll(()=>page.evaluate(()=>window.__shared)).toMatch(/^recallhsc-music-samples-\d{8}-\d{4}\.json$/);
   await inView('#calSave2');await expect(page.locator('#calSave2')).toHaveText('Submit');
@@ -157,11 +157,11 @@ test('the Eraser removes a stroke, and Submit is in the header on every step',as
   await page.locator('#calGo').click();
   await writeInBox(page,0);await writeInBox(page,1);
   expect(await page.evaluate(()=>document.querySelectorAll('#calModal canvas').length)).toBe(1);
-  await page.locator('#calNav [data-a="erase"]').click();
-  await expect(page.locator('#calNav [data-a="erase"]')).toHaveText('Eraser on');
+  await page.locator('#calHeadNav [data-a="erase"]').click();
+  await expect(page.locator('#calHeadNav [data-a="erase"]')).toHaveText('Eraser on');
   await writeInBox(page,0);   // drawn with the eraser on: rubs out the strokes it touches in box 1
-  await page.locator('#calNav [data-a="erase"]').click();
-  await page.locator('#calNav [data-a="next"]').click();
+  await page.locator('#calHeadNav [data-a="erase"]').click();
+  await page.locator('#calHeadNav [data-a="next"]').click();
   const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('recallhsc.musicCalib.v1')).rows[0].length);
   expect(rows).toBe(2);   // box 2's two strokes stay; box 1's are gone
   await expect(page.locator('#calSave')).toBeVisible();
@@ -173,7 +173,7 @@ test('a draft saved by an older version (no dense bars yet) opens the dense bars
   await page.locator('#btnMore').click();await page.locator('#mCalib').click();
   await page.locator('#calDense').click();
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
-  await expect(page.locator('#calNav [data-a="next"]')).toBeVisible();
+  await expect(page.locator('#calHeadNav [data-a="next"]')).toBeVisible();
   await expect(page.locator('#calHeadNav [data-a="next"]')).toBeVisible();
   await expect(page.locator('#calBuild')).not.toContainText('error');
 });
