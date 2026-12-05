@@ -14,10 +14,12 @@ async function ipad(browser,viewport=LAND,extra={}){
 // nothing on the page is wider than the window (no sideways scrolling, nothing cut off)
 const overflow=page=>page.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-innerWidth));
 const box=(page,sel)=>page.locator(sel).first().boundingBox();
+// handwriting is on by default on an iPad: tests of the typing box switch it off first (the student's choice)
+const TYPING={raw:{hw:'0'}};
 
 test.describe('iPad',()=>{
   test('the essay is the hero: one column, navigation in a sheet, outline on demand, Check big enough to tap',async({browser})=>{
-    const{ctx,page}=await ipad(browser);const errors=await openApp(page);
+    const{ctx,page}=await ipad(browser);const errors=await openApp(page,TYPING);
     await expect(page.locator('#side')).toBeHidden();                    // a sheet, not a permanent column
     await expect(page.locator('#colR')).toBeHidden();                    // the outline only on demand
     const card=await box(page,'#card'),prompt=await box(page,'#prompt'),tb=await box(page,'#typebox');
@@ -73,7 +75,7 @@ test.describe('iPad',()=>{
   });
 
   test('rotation, resizing and split view: no sideways scrolling, nothing hidden, sheets close',async({browser})=>{
-    const{ctx,page}=await ipad(browser);await openApp(page);
+    const{ctx,page}=await ipad(browser);await openApp(page,TYPING);
     await page.evaluate(()=>Shell.toggleSide(true));
     // iPad Air landscape, portrait, 13-inch, Split View halves and thirds, Slide Over
     for(const vp of [PORT,{width:1366,height:1024},{width:1024,height:1366},{width:678,height:820},{width:590,height:820},{width:507,height:1180},{width:375,height:820},{width:320,height:1180},LAND]){
@@ -91,7 +93,7 @@ test.describe('iPad',()=>{
   });
 
   test('on-screen keyboard: the dock rides on the keyboard and the line being typed stays in view',async({browser})=>{
-    const{ctx,page}=await ipad(browser,PORT);await openApp(page);
+    const{ctx,page}=await ipad(browser,PORT);await openApp(page,TYPING);
     await page.locator('#ta').focus();
     // a 380px keyboard (iPad portrait), as iPadOS reports it: the visual viewport shrinks, the layout doesn't
     await page.evaluate(()=>RecallViewport._source(()=>({h:innerHeight-380,top:0,ih:innerHeight})));
@@ -133,15 +135,22 @@ test.describe('handwriting on iPad',()=>{
     ev('pointerdown',80);for(let i=1;i<6;i++)ev('pointermove',80+i*15);ev('pointerup',160);return HW._strokes().length},[type,id]);
   test('palm rejection and Pencil still work after turning the iPad and opening sheets',async({page})=>{
     await fakeReader(page);await openApp(page);
-    await page.evaluate(()=>HW.setOn(true));
-    await expect(page.locator('#hwPad')).toBeVisible();
+    await expect(page.locator('#hwPad')).toBeVisible();                // on by default on an iPad
     await expect(page.locator('#side')).toBeHidden();
-    expect(await pen(page,'touch')).toBe(0);           // a palm or finger never writes
-    expect(await pen(page,'pen')).toBe(1);
+    expect(await page.evaluate(()=>document.getElementById('hwSheet').classList.contains('fingers'))).toBe(true);
+    expect(await pen(page,'touch')).toBe(1);           // no Pencil yet in this visit: a finger writes
+    await page.evaluate(()=>HW._strokes().length=0);
+    expect(await pen(page,'pen')).toBe(1);             // the Pencil arrives: palm rejection from now on
+    expect(await pen(page,'touch',10)).toBe(1);        // a palm or finger no longer writes
     await page.setViewportSize(LAND);await page.waitForTimeout(450);
     await page.evaluate(()=>{Shell.openRail();Shell.closeRail()});
-    expect(await pen(page,'touch',11)).toBe(1);
+    expect(await page.evaluate(()=>[HW._penMode(),document.getElementById('hwSheet').classList.contains('fingers'),getComputedStyle(document.getElementById('hwCanvas')).touchAction])).toEqual([true,false,'pan-y']);
+    expect(await pen(page,'touch',11)).toBe(1);        // still palm rejection after turning
     expect(await pen(page,'pen',12)).toBe(2);
+    await page.setViewportSize(PORT);await page.waitForTimeout(450);  // and back again
+    expect(await pen(page,'touch',13)).toBe(2);
+    expect(await pen(page,'pen',14)).toBe(3);
+    await page.setViewportSize(LAND);await page.waitForTimeout(450);
     // the canvas matches its box after the rotation, so ink lands under the pencil
     expect(await page.evaluate(()=>{const c=document.getElementById('hwCanvas'),r=c.getBoundingClientRect();return Math.abs(c.width-Math.round(r.width*Math.min(1.5,devicePixelRatio)))<=1})).toBe(true);
     const don=await box(page,'#petCv');expect(don.width).toBeLessThanOrEqual(48);expect(don.x+don.width).toBeLessThanOrEqual(LAND.width); // Don shrinks into the corner

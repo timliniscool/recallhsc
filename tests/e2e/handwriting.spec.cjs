@@ -1,7 +1,9 @@
 'use strict';
-/* Handwriting with Apple Pencil (iPad only; beta). Runs as an iPad: iPadOS Safari reports a Mac with touch points.
+/* Handwriting: on by default on tablets, off (with a switch) on computers and phones. Most tests run as an iPad:
+   iPadOS Safari reports a Mac, here with a touch screen and no hover (a tablet by the device rule).
    The on-device reader (a 60–85 MB model) can't run in CI, so a stand-in worker answers like the real one:
-   it "reads" the expected answer back (or a given wrong answer), line by line. */
+   it "reads" the expected answer back (or a given wrong answer), line by line.
+   This is the beta: writing samples are shared by default (opt-in on the main site), and Focus is on by default. */
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 
@@ -31,41 +33,46 @@ async function fakeReader(page){
     };
   });
 }
-// write with Apple Pencil (or a finger) on the sheet: a short wavy stroke on ruled line `line`
-async function stroke(page,pointerType,line=0,x0=40){
-  await page.evaluate(([type,line,x0])=>{
+// write with a pen, a finger or a mouse on the sheet: a short wavy stroke on ruled line `line`
+// (`size`: the contact width/height a touch reports; a resting palm is large)
+async function stroke(page,pointerType,line=0,x0=40,size=1){
+  await page.evaluate(([type,line,x0,size])=>{
     const cv=document.getElementById('hwCanvas'),r=cv.getBoundingClientRect(),[R_,R0]=HW._rule(),y=R0+line*R_+Math.round(R_*.55);
-    const ev=(n,x,yy)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:type,pointerId:7,clientX:r.left+x,clientY:r.top+yy,pressure:.6,bubbles:true,cancelable:true}));
+    const ev=(n,x,yy)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:type,pointerId:7,clientX:r.left+x,clientY:r.top+yy,pressure:.6,width:size,height:size,button:n==='pointermove'?-1:0,bubbles:true,cancelable:true}));
     ev('pointerdown',x0,y);for(let i=1;i<=10;i++)ev('pointermove',x0+i*12,y+Math.sin(i)*6);ev('pointerup',x0+120,y);
-  },[pointerType,line,x0]);
+  },[pointerType,line,x0,size]);
 }
 const nStrokes=page=>page.evaluate(()=>HW._strokes().length);
 
-test('iPad: offered on the main screen; a big sheet in the card, tools on top; only Apple Pencil draws',async({page})=>{
+test('tablet: on by default, a big sheet in the card with the tools on top; nothing downloads until writing starts',async({page})=>{
   await fakeReader(page);await openApp(page);
-  await expect(page.locator('#hwOffer')).toBeVisible();
-  await page.locator('#hwTry').click();
   await expect(page.locator('#hwPad')).toBeVisible();
+  await expect(page.locator('#hwOffer')).toBeHidden();                 // no popup: it's already on
   const sheet=await page.locator('#hwSheet').boundingBox(),bar=await page.locator('.hwbar').boundingBox(),card=await page.locator('#card').boundingBox();
   expect(sheet.height).toBeGreaterThan(420);expect(sheet.width).toBeGreaterThan(card.width-80); // big, and inside the card
   expect(bar.y).toBeLessThan(sheet.y);                                 // Check and the tools sit above the paper
   await expect(page.locator('#prompt')).toBeVisible();                  // the normal page around it
-  await stroke(page,'touch');expect(await nStrokes(page)).toBe(0);  // fingers and palms are ignored
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(()=>[HW._started(),__hwMsgs.length])).toEqual([false,0]); // the reader isn't started on load
+  await expect(page.locator('#hwLoad')).toBeHidden();
   await stroke(page,'pen');
   expect(await page.evaluate(()=>[HW._strokes().length,HW._strokes()[0].pts.length])).toEqual([1,11]); // pen-down + 10 moves
-  await expect(page.locator('#hwOffer')).toBeHidden();
+  expect(await page.evaluate(()=>[HW._started(),__hwMsgs[0]])).toEqual([true,'load']); // writing started it
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.settings')||'{}').focus)).not.toBe(true); // the saved Focus setting is untouched
 });
 
 test('normal mode only, focus-style: game mode and the stats panels are off while handwriting',async({page})=>{
-  await fakeReader(page);await openApp(page);
+  await fakeReader(page);await openApp(page,{raw:{betaFocus:'0'}}); // the beta's Focus default switched off, to see the layout change
   await page.evaluate(()=>setGame(true));
   await page.evaluate(()=>HW.setOn(true));
-  expect(await page.evaluate(()=>[SET.gamify,document.body.classList.contains('gamify'),SET.focus])).toEqual([false,false,true]);
+  // focus layout while handwriting, without changing the saved Focus setting
+  expect(await page.evaluate(()=>[SET.gamify,document.body.classList.contains('gamify'),document.body.classList.contains('focus'),SET.focus])).toEqual([false,false,true,false]);
   await page.evaluate(()=>setGame(true)); // refused while handwriting
   expect(await page.evaluate(()=>SET.gamify)).toBe(false);
   await page.locator('#hwType').click(); // back to typing
   await expect(page.locator('#hwPad')).toBeHidden();
   await expect(page.locator('#typebox')).toBeVisible();
+  expect(await page.evaluate(()=>[document.body.classList.contains('focus'),localStorage.getItem('essayRecall2.betaFocus')])).toEqual([false,'0']); // the panels come back; the setting never changed
 });
 
 test('eraser removes whole strokes; paper button shows the other style; Clear asks first',async({page})=>{
@@ -112,28 +119,11 @@ test('a wrong answer is marked wrong (nothing is auto-corrected towards the essa
   await page.waitForFunction(()=>phase==='fail');
 });
 
-test('not an iPad (other tablets included): no handwriting at all',async({browser})=>{
-  const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131 Safari/537.36',hasTouch:true});
-  const page=await ctx.newPage();
-  await openApp(page);
-  expect(await page.evaluate(()=>!!document.getElementById('hwPad')||!!document.getElementById('hwOffer')||!!self.HW)).toBe(false);
-  await ctx.close();
-});
-
-test('Chrome on iPad is detected too (its user agent says iPad)',async({browser})=>{
+test('Chrome on iPad is detected too (its user agent says iPad): on by default',async({browser})=>{
   const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',hasTouch:true,viewport:{width:1024,height:768}});
   const page=await ctx.newPage();await openApp(page);
-  await expect(page.locator('#hwOffer')).toBeVisible();
-  await ctx.close();
-});
-
-test('elsewhere, Settings explains handwriting is iPad-only and shows what the device reports',async({browser})=>{
-  const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36'});
-  const page=await ctx.newPage();await openApp(page);
-  await page.evaluate(()=>openSettings('app'));
-  await expect(page.locator('#hwRow')).toBeVisible();
-  await expect(page.locator('#hwRow')).toContainText('touch points');
-  await expect(page.locator('#sHw')).toBeDisabled();
+  expect(await page.evaluate(()=>[HW.deviceClass(),HW.on()])).toEqual(['tablet',true]);
+  await expect(page.locator('#hwPad')).toBeVisible();
   await ctx.close();
 });
 
@@ -226,11 +216,12 @@ test('after marking, the pen turns into a red marking pen whose ink is never rea
   expect(await page.evaluate(()=>HW._lines().length)).toBe(1); // only the black writing counts
 });
 
-test('reports from handwriting include pictures of the lines; samples go signed in or out, unless switched off',async({page})=>{
+test('reports from handwriting include pictures of the lines; samples (on by default on the beta) go signed in or out, and stop when switched off',async({page})=>{
   const posts=[];
   await page.route('**/rest/v1/feedback',async route=>{posts.push({...JSON.parse(route.request().postData()),_auth:route.request().headers().authorization});await route.fulfill({status:201,body:''})});
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>null;HW.setOn(true)}); // signed out
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe(null); // nothing chosen: the beta's default (on)
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForFunction(()=>HW._lastReport()&&HW._lastReport().images.length===1);
   // signed out: the sample is still sent, anonymously (with the public key, so no account is attached)
@@ -241,17 +232,40 @@ test('reports from handwriting include pictures of the lines; samples go signed 
   const rep=posts.find(p=>p.kind==='marking');
   expect(rep.reason).toBe('misread');expect(rep.images[0]).toMatch(/^data:image\/png;base64,/);
   expect(rep.app_version).toMatch(/^(beta|main) · reader r\d+$/); // which model read it
-  // signed in, samples on (the default): a sample is sent with each check
+  // signed in, samples on: a sample is sent with each check
   await page.evaluate(()=>{self.RecallCloudAuth=async()=>'token';retry()});
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
   expect(posts.filter(p=>p.kind==='hw_sample')[1]._auth).toBe('Bearer token');
   expect(posts.find(p=>p.kind==='hw_sample').app_version).toMatch(/^(beta|main) · reader r\d+$/);
-  // switched off in Settings: none
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','off');retry()});
+  // switched off in Settings (App > Privacy): none
+  await page.evaluate(()=>openSettings('app'));await expect(page.locator('#sHwSamples')).toBeChecked();
+  await page.locator('#hwSampleRow').click();await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('off');
+  await page.evaluate(()=>retry());
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForTimeout(800);
   expect(posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
+});
+
+test('beta: samples are on by default (Settings shows it), no invitation line, and an explicit "on" from the main site is kept',async({page})=>{
+  const posts=[];
+  await page.route('**/rest/v1/feedback',async route=>{posts.push(JSON.parse(route.request().postData()));await route.fulfill({status:201,body:''})});
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>'token';HW.setOn(true)});
+  await page.evaluate(()=>openSettings('app'));
+  await expect(page.locator('#sHwSamples')).toBeChecked();
+  await page.keyboard.press('Escape');
+  for(let i=0;i<3;i++){
+    await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();
+    await page.waitForFunction(n=>S.hw&&S.hw.att===n,i+1);
+    await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(i+1); // one sample per check, by default
+  }
+  await expect(page.locator('#hwAsk')).toHaveCount(0); // the main site's invitation never shows on the beta
+  // a student who switched sharing on (e.g. on the main site; one origin) stays on here
+  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','on');retry()});
+  await stroke(page,'pen',0);await page.locator('#hwDone').click();
+  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(4);
 });
 
 test('Pencil markup on the sentence being memorised fades away after a few seconds',async({page})=>{
