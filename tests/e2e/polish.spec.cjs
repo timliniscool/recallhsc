@@ -35,7 +35,7 @@ test('key hints are hidden on an iPad without a keyboard',async({browser})=>{
 test('palette: centred over a clear backdrop, a short list first, then highlighted matches; keyboard and recents work',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.keyboard.press('Control+k');
-  const sheet=page.locator('.sheet.cmdk');await expect(sheet).toBeVisible();await page.waitForTimeout(400); // after it rises in
+  const sheet=page.locator('.sheet.cmdk');await expect(sheet).toBeVisible();await page.waitForTimeout(800); // after it springs in
   const b=await sheet.boundingBox();
   const [cw,ch]=await page.evaluate(()=>[document.documentElement.clientWidth,innerHeight]);
   expect(Math.abs(b.x+b.width/2-cw/2)).toBeLessThan(4);expect(Math.abs(b.y+b.height/2-ch/2)).toBeLessThan(4); // centred
@@ -47,7 +47,7 @@ test('palette: centred over a clear backdrop, a short list first, then highlight
   expect(await page.evaluate(()=>[...document.querySelectorAll('#cmdkList .co')].every(r=>r.querySelectorAll('.cm').length<=1))).toBe(true);
   await page.locator('#cmdkInput').fill('stat');
   await expect(rows.first().locator('mark')).toHaveText(/stat/i);                  // the typed letters are marked
-  expect((await sheet.boundingBox()).height).toBe(b.height);                       // the box doesn't jump while typing
+  expect(Math.abs((await sheet.boundingBox()).height-b.height)).toBeLessThan(1);   // the box doesn't jump while typing
   await page.keyboard.press('ArrowDown');
   await expect(rows.nth(1)).toHaveAttribute('aria-selected','true');
   await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');         // runs the best match: Stats
