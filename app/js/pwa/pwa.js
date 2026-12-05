@@ -38,8 +38,11 @@ async function install(){
   deferred=null;refreshUI();
 }
 /* ---------- updates ---------- */
+function hideUpdate(){const b=$('updBar');if(b)b.hidden=true;document.body.classList.remove('upd-on')}
 function showUpdate(w){
+  if(!w||w.state==='redundant'||w.state==='activated'){hideUpdate();return}
   waiting=w;
+  w.addEventListener('statechange',()=>{if(w.state==='redundant'||(w.state==='activated'&&w!==waiting))hideUpdate()});
   let bar=$('updBar');
   if(!bar){
     bar=document.createElement('div');bar.id='updBar';bar.className='updbar';bar.setAttribute('role','status');
@@ -52,7 +55,9 @@ function showUpdate(w){
 }
 const STASH='essayRecall2m.updateStash';
 function applyUpdate(){
-  if(!waiting)return;
+  hideUpdate();
+  if(!waiting||waiting.state==='redundant'||waiting.state==='activated'){location.reload();return}
+  setTimeout(()=>location.reload(),2500);
   try{
     // keep an answer in progress so it can be put back after the reload
     if(typeof phase!=='undefined'&&phase==='type'&&typeof typed==='string'&&typed.trim()&&task)

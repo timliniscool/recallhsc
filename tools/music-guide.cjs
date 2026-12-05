@@ -45,8 +45,11 @@ function tidy(L,{drop=[]}={}){
 function bullets(L){
   const out=[];
   for(const s of L){
-    if(/^\s*[●∙]/.test(s)){
-      for(const part of s.split(/\s*[●∙]\s*/).filter(x=>x.trim()))out.push('- '+part.trim()),out.push('');
+    // U+F0B7 is the Symbol-font bullet Word exports; it showed as a box
+    if(/[●∙]/.test(s)&&(/^\s*[●∙]/.test(s)||//.test(s))){
+      const parts=s.split(/\s*[●∙]\s*/);
+      if(parts[0].trim())out.push(parts[0].trim(),'');
+      for(const part of parts.slice(1).filter(x=>x.trim()))out.push('- '+part.trim()),out.push('');
     }else out.push(s);
   }
   return out;
@@ -195,6 +198,9 @@ add('workbook','Concepts & analysis','Concepts and Techniques Reference Workbook
     const s=R[i];
     if(/^# Senior Music Aural Concepts/.test(s))continue;
     if(i<10)continue; // the table of contents of the chapter
+    // the chapter's own section names (from its contents list) as headings
+    const H={14:'## Unity',18:'### Unity answer',40:'## Contrast',44:'## Other words',78:'### Contrast answer'};
+    if(H[i])L.push(H[i],'');
     if(/^\|/.test(s)){
       const para=[];
       while(i<R.length&&/^\|/.test(R[i])){if(!/^\|[\s:|-]+\|?$/.test(R[i]))para.push(...R[i].replace(/^\||\|\s*$/g,'').split('|').map(x=>x.trim()).filter(Boolean));i++}
@@ -204,7 +210,8 @@ add('workbook','Concepts & analysis','Concepts and Techniques Reference Workbook
       for(const p of para){if(/^(Variety|Repetition|Variation|Tension|Climax|Interest|Development)$/.test(p)){flush();L.push('### '+p,'')}else buf.push(p)}
       flush();continue;
     }
-    L.push(s);
+    // the concept names that start each paragraph inside the long Unity and Contrast passages
+    L.push(i===14||i===40?s.replace(/([.?!])\s+(Duration|Pitch: Melody|Pitch: Harmony|Structure|Texture|Tone Colour|Dynamics and Expressive Techniques)\s+(?=[A-Z])/g,'$1\n\n#### $2\n\n'):s);
   }
   add('unity','Concepts & analysis','Unity, contrast and others','Senior Music Aural Concepts (Literacy Works), Chapter 7: Unity, Contrast & Others',finish(L.map(s=>s.replace(/^# Chapter 7$/,'').replace(/^# (PITCH|TONE|DYNAMICS) (.*)$/,(m,a,b)=>'**'+(a+' '+b).replace(/\*/g,'').replace(/\s+/g,' ').trim()+'**'))));
 }
@@ -247,6 +254,31 @@ add('dictation','Aural skills','Melodic dictation','Melodic Dictation (handout)'
   add('essays','Student work','2025 student essays and notes','2025 NSBHS Student Essays (names and student numbers removed)',md);
 }
 
-for(const d of docs)if(!/^[a-z]{1,20}$/.test(d.id))throw new Error('bad id '+d.id);
-fs.writeFileSync(OUT,JSON.stringify({v:1,docs},null,0)+'\n');
-console.log(`Wrote ${path.relative(process.cwd(),OUT)}: ${docs.length} documents, ${(fs.statSync(OUT).size/1024).toFixed(0)} KB`);
+/* Exemplar essays: clean Markdown already (fenced text-notation figures stay as they are) */
+add('exemplars','Student work','Exemplar essays (10/10)','Exemplar essays (transcribed)',read('Exemplar essays (transcribed).md').slice(1).join('\n').trim()+'\n');
+
+/* ---------- the guide as the student sees it: fewer top-level entries, each with one line ---------- */
+const byId=Object.fromEntries(docs.map(d=>[d.id,d]));
+const shift=md=>md.replace(/^(#{1,5}) /gm,'#$1 ');
+// several documents as one, each a top-level section
+const merged=(parts)=>parts.map(([id,title])=>'# '+(title||byId[id].title)+'\n\n'+shift(byId[id].md)).join('\n');
+const FINAL=[
+  {id:'sculthorpe',title:'Sculthorpe — String Quartet No. 16',line:'His background, how the work began, Movements 1 and 5, and his characteristic techniques.',
+   source:'Music 2 Hub: About Sculthorpe; Genesis of the work; Movement 1 – Loneliness; Movement 5 – Freedom; Characteristic techniques of Sculthorpe.',
+   md:merged([['sqabout'],['sqgenesis'],['sqloneliness'],['sqfreedom'],['sqtechniques']])},
+  {...byId.exemplars,line:'Two full-mark essays on Kats-Chernin, Sculthorpe and Ross Edwards, with teacher feedback and the figures.'},
+  {...byId.essays,line:'Concept-by-concept notes on Berlioz, Grieg, Kats-Chernin, Sculthorpe and Prokofiev, and an essay paragraph.'},
+  {...byId.concepts,line:'Each concept defined, with questions to ask and words for describing effect.'},
+  {...byId.workbook,line:'Tables of terms for every concept, analytical ideas and period styles, with space for your examples.'},
+  {...byId.unity,line:'How to write about unity and contrast, and about variety, repetition, variation, tension and climax.'},
+  {...byId.aural,line:'What an average answer says about each concept, and what a top answer adds.',note:'Written for the aural exam; the advice applies to essays too.'},
+  {...byId.dictation,line:'Seven steps for taking melodic dictation, and how to practise.'},
+  {id:'nesa',title:'NESA marking guidelines and sample exam',line:'Musicology essay marking criteria, and a sample aural paper with sample answers.',
+   source:'NSW Education Standards Authority (NESA): Music 2 11–12 Syllabus (2025) marking guidelines (submitted musicology essay) and annotated sample examination materials. © NESA. Score attachments, timings, marks and the mapping grid are not reproduced.',
+   note:'From the new 2025 syllabus (first examined 2028): marks and exam details may differ from yours.',
+   md:merged([['marking','Marking guidelines: submitted musicology essay'],['sample','Sample examination: Aural Skills, with sample answers']])},
+].map(({id,title,line,source,note,md})=>({id,title,line,source,...(note?{note}:{}),md}));
+for(const d of FINAL)if(!/^[a-z]{1,20}$/.test(d.id))throw new Error('bad id '+d.id);
+const docsOut=FINAL;
+fs.writeFileSync(OUT,JSON.stringify({v:2,docs:docsOut},null,0)+'\n');
+console.log(`Wrote ${path.relative(process.cwd(),OUT)}: ${docsOut.length} documents, ${(fs.statSync(OUT).size/1024).toFixed(0)} KB`);
