@@ -36,14 +36,14 @@ test('phone: game mode console',async({browser})=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,bypassCSP:true});const page=await ctx.newPage();
   await openApp(page,{seed:{settings:{choice:true,gamify:true}}});await scan(page,'phone game mode');await ctx.close();
 });
-test('music: imported figure, self-marked list after Check',async({page})=>{
+test('music: imported figure, the result after Check (marking, not-checked note)',async({page})=>{
   // a figure imported from the synthetic test score (built here in Node with the vendored Verovio)
   const fs=require('fs'),M=require('../../app/js/music/figure.js');require('../../app/js/music/render.js');require('../../app/js/music/score.js');
   const V=require('../helpers/vrv.cjs');const mei=await V.toMEI(M.readFile(fs.readFileSync(path.join(__dirname,'..','fixtures','modern-synthetic.musicxml'))).text);
   const fig=M.normalise(Object.assign(M.extract(mei),{id:'fx1',src:{fmt:'mei',data:mei}}));
   await openApp(page,{seed:{lib:[{id:'m2',title:'Modern',text:'The texture thins (Fig. 1) [[fig:fx1]] at the end.',kind:'essay',updated:1}],figs:{fx1:fig},active:'m2','state.m2':{startG:0,g:1,ti:0,learned:[],started:true}},raw:{figMode:'"tap"'}});
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-x li').first()).toBeVisible();
+  await expect(page.locator('.frec-nc')).toBeVisible();
   await expect(page.locator('#frecRight .definition-scale')).toBeVisible({timeout:30000});
   await scan(page,'music result','#card');
 });
