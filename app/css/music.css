@@ -169,3 +169,6 @@ body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#
 .calnav.calnav-fixed[hidden]{display:none!important}
 .calnav.calnav-fixed:not([hidden]){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface,#fff)!important;position:fixed!important;left:50%!important;transform:translateX(-50%)!important;bottom:max(8px,env(safe-area-inset-bottom))!important;width:min(980px,calc(100vw - 16px))!important;z-index:2147483000!important;border-radius:0 0 var(--r4,16px) var(--r4,16px);border-top:1px solid var(--line2,#ddd);padding:10px 18px!important;box-sizing:border-box}
 body.calnav-on .modal.calmodal .sheet.calsheet{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+
+.calheadnav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.calheadnav .btn{min-height:40px}

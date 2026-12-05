@@ -259,7 +259,7 @@ function ensureModal(){
   // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
   modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
-<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v8 · bar pinned</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
+<span id="calHeadNav" class="calheadnav"></span><span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v9</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
 <div id="calBody" class="calbody"></div></div>`;
   document.body.appendChild(modal);
   // the action bar lives directly in <body> (not inside the sheet or the dimmed backdrop), pinned to the bottom of the screen
@@ -289,7 +289,7 @@ function total(){return st.prompts.length+figList().length+DENSE.length*TAKES.le
 function render(){
   if(stage&&stage.destroy)stage.destroy();stage=null;
   const body=$('calBody'),nf=figList().length;
-  $('calNav').hidden=true;$('calNav').innerHTML='';$('calNav').onclick=null;document.body.classList.remove('calnav-on');body.scrollTop=0;
+  $('calNav').hidden=true;$('calNav').innerHTML='';$('calNav').onclick=null;if($('calHeadNav'))$('calHeadNav').innerHTML='';document.body.classList.remove('calnav-on');body.scrollTop=0;
   $('calProg').textContent=st.step<0?'':`${Math.min(st.step+1,total())} of ${total()}`;
   if(st.step<0){
     st.dense=st.dense||{};
@@ -304,6 +304,9 @@ function render(){
     return;
   }
   st.lastStep=st.step;
+  try{return step(body)}catch(e){$('calBuild').textContent='v9 · error: '+(e&&e.message||e);throw e}
+}
+function step(body){
   if(st.step<st.prompts.length)return renderSymbol(body,st.prompts[st.step]);
   const fi=st.step-st.prompts.length,figs=figList();
   if(fi<figs.length)return renderFigure(body,figs[fi],fi,figs.length);
@@ -322,13 +325,20 @@ function nav(body,onNext){
   stage.commit=onNext;   // keeps what is on screen (Next, Back, Save, Close, go)
   const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;document.body.classList.add('calnav-on');
   bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="erase" aria-pressed="false">Eraser</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and submit':'Next'}</button>`;
-  bar.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
-    if(k==='erase'){const on=a.getAttribute('aria-pressed')!=='true';a.setAttribute('aria-pressed',String(on));a.classList.toggle('primary',on);a.textContent=on?'Eraser on':'Eraser';stage.setEraser&&stage.setEraser(on);return}
+  const hn=$('calHeadNav');
+  if(hn)hn.innerHTML=`<button class="btn small" data-a="back">Back</button><button class="btn small" data-a="undo">Undo</button><button class="btn small" data-a="erase" aria-pressed="false">Eraser</button><button class="btn small" data-a="clear">Clear</button><button class="btn small primary" data-a="next">${last?'Finish':'Next'}</button>`;
+  const handler=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+    if(k==='erase'){const on=!(stage&&stage._er);if(stage)stage._er=on;document.querySelectorAll('[data-a="erase"]').forEach(x=>{x.setAttribute('aria-pressed',String(on));x.classList.toggle('primary',on);x.textContent=on?'Eraser on':'Eraser'});stage.setEraser&&stage.setEraser(on);return}
     if(k==='undo')stage.undo();else if(k==='clear')stage.clear();
     else if(k==='back'){onNext(false);st.step=Math.max(-1,st.step-1);saveDraft();render()}
     else if(k==='skip'){st.step++;saveDraft();render()}
     else if(k==='next'){onNext(true);st.step++;saveDraft();render();if(last)save()}};
+  bar.onclick=handler;if(hn)hn.onclick=handler;
+  diag();
 }
+// a one-line status in the header, for screenshots: is the bottom bar shown, and where is it
+function diag(){try{const b=$('calNav'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);
+  $('calBuild').textContent=`v9 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v9 · '+e.message}}
 
 /* one symbol: a stave with REPS boxes, one sample per box */
 function renderSymbol(body,p){

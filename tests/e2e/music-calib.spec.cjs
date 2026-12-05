@@ -13,7 +13,7 @@ const seed=()=>({lib:[{id:'m1',title:'Music essay',text:ESSAY,kind:'essay',updat
 // draw a small crotchet-like mark in box k of the symbol stave (staff-space geometry from calib.js)
 async function writeInBox(page,k){
   const cv=page.locator('#calModal .calpad canvas');
-  const box=await cv.boundingBox();
+  await cv.scrollIntoViewIfNeeded();const box=await cv.boundingBox();
   const {BOXW,X0}=await page.evaluate(()=>({BOXW:MusicCalib.boxW(),X0:MusicCalib.X0}));
   const W=X0*2+BOXW*4,u=box.width/W,top=4.5;
   const X=s=>box.x+(X0+k*BOXW+s)*u,Y=s=>box.y+(top+s)*u;
@@ -42,7 +42,7 @@ test('collect samples from the menu and save them as one JSON file',async({page}
   await page.evaluate(n=>MusicCalib.go(n),nPrompts);
   await expect(page.locator('#calBody')).toContainText('Fig. 1');
   await expect(page.locator('#calModal .mpad > svg')).toBeVisible();
-  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.42,pad.y+pad.height*.2,{steps:5});await page.mouse.up();
   await page.locator('#calNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');   // the dense bars come after the figures
@@ -90,7 +90,7 @@ test('dense bars: each original passage is engraved above a blank stave and writ
   await expect(page.locator('#calBody')).toContainText('neatly');
   await expect(page.locator('#calModal .caldense svg').first()).toBeVisible({timeout:120000});   // engraved by Verovio
   await expect(page.locator('#calModal .calpad .mpad > svg')).toBeVisible();
-  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   for(const fx of [.3,.5]){await page.mouse.move(pad.x+pad.width*fx,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*(fx+.02),pad.y+pad.height*.25,{steps:5});await page.mouse.up()}
   await page.locator('#calNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('messiest');
@@ -126,7 +126,7 @@ test('the action bar is always visible on every writing screen, and the last tak
   }
   // the last take: write, then Finish and submit -> the end screen and the share sheet with the file
   await page.evaluate(()=>{window.__shared=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{window.__shared=o.files[0].name}});
-  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
   await page.locator('#calNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('All done');
@@ -143,7 +143,7 @@ test('dense bars alone can be saved (no symbols or figures written)',async({page
   await page.evaluate(()=>MusicCalib.open());
   await page.locator('#calDense').click();
   await expect(page.locator('#calModal .calpad .mpad > svg')).toBeVisible();
-  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.locator('#calModal .calpad .mpad').evaluate(e=>e.scrollIntoView({block:'start'}));const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
   const r=await page.evaluate(async()=>{let got=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{got=JSON.parse(await o.files[0].text())};const r=await MusicCalib.save();return{r,dense:got&&got.dense.length}});
   expect(r).toEqual({r:'shared',dense:1});
