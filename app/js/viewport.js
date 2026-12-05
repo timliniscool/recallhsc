@@ -16,8 +16,9 @@ function measure(){
   raf=0;
   const v=source(),h=Math.round(v.h),top=Math.max(0,Math.round(v.top));
   kb=Math.max(0,Math.round(v.ih-h-top));
-  // a keyboard, not just Safari's bars changing: at least 120px covered while something takes text
-  const now=kb>120&&editing();
+  // a real on-screen keyboard (at least 260px), not Safari's bars or the small floating shortcut/AutoFill bar that
+  // iPadOS shows with a Pencil or hardware keyboard: the dock only rides up for a real keyboard
+  const now=kb>260&&editing();
   root.style.setProperty('--vvh',h+'px');root.style.setProperty('--vvt',top+'px');root.style.setProperty('--kb',(now?kb:0)+'px');
   if(now!==open){open=now;body.classList.toggle('kb',open)}
   placeDock(v);

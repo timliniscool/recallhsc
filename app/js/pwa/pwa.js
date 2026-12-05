@@ -42,7 +42,7 @@ function hideUpdate(){const b=$('updBar');if(b)b.hidden=true;document.body.class
 function showUpdate(w){
   if(!w||w.state==='redundant'||w.state==='activated'){hideUpdate();return}
   waiting=w;
-  w.addEventListener('statechange',()=>{if(w.state==='redundant'||(w.state==='activated'&&w!==waiting))hideUpdate()});
+  if(w.addEventListener)w.addEventListener('statechange',()=>{if(w.state==='redundant'||(w.state==='activated'&&w!==waiting))hideUpdate()});
   let bar=$('updBar');
   if(!bar){
     bar=document.createElement('div');bar.id='updBar';bar.className='updbar';bar.setAttribute('role','status');
