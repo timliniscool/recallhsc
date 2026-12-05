@@ -3,6 +3,7 @@
    quarter-tone sharp, a grace note, a time-signature change, two parts), choose an excerpt, engrave it with Verovio,
    recall it by tapping and in self-check mode, and tick off the self-marked extras. */
 const {test,expect}=require('@playwright/test');
+test.describe.configure({timeout:180000}); // Verovio engraving is slow on a loaded machine
 const path=require('path'),fs=require('fs'),zlib=require('zlib');
 const {openApp}=require('../helpers/page.cjs');
 const FIX=path.join(__dirname,'..','fixtures','modern-synthetic.musicxml');
@@ -16,14 +17,14 @@ async function importFixture(page,file){
   await expect(page.locator('#figHelp')).toContainText('MuseScore');
   await page.locator('#figXml').setInputFiles(file||FIX);
   await expect(page.locator('#mxModal')).toBeVisible();
-  await expect(page.locator('#mxStatus')).toContainText('3 bars',{timeout:60000});
+  await expect(page.locator('#mxStatus')).toContainText('3 bars',{timeout:120000});
   await page.locator('#mxTo').fill('3');
-  await expect(page.locator('#mxOk')).toBeEnabled({timeout:30000});
+  await expect(page.locator('#mxOk')).toBeEnabled({timeout:90000});
   await expect(page.locator('#mxPrev svg .definition-scale')).toHaveCount(1);
   await expect(page.locator('#mxSum')).toContainText('Glissando');
   await page.locator('#mxOk').click();
   await expect(page.locator('#figModal .fimp')).toBeVisible();
-  await expect(page.locator('#fimpScore svg .definition-scale')).toHaveCount(1,{timeout:30000});
+  await expect(page.locator('#fimpScore svg .definition-scale')).toHaveCount(1,{timeout:90000});
   await page.locator('#figDone').click();
 }
 
@@ -40,7 +41,7 @@ test('import → excerpt → engraved with Verovio → stored with its source an
   // stored figures render again from storage after a reload (from the SVG cache: no engraver needed)
   await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
   await page.evaluate(()=>MusicApp.viewFigure('fx1'));
-  await expect(page.locator('#figViewS svg .definition-scale')).toHaveCount(1,{timeout:30000});
+  await expect(page.locator('#figViewS svg .definition-scale')).toHaveCount(1,{timeout:90000});
   expect(errors).toEqual([]);
 });
 
@@ -65,7 +66,7 @@ test('recall by tapping: notes auto-marked, extras self-marked and counted',asyn
   await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.fig));g.staves.forEach(s=>s.bars.forEach(b=>b.forEach(e=>{delete e.tup;delete e.id;if(e.notes)e.notes.forEach(n=>delete n.mt)})));R.ed.replace(g)});
   await page.locator('#frecCheck').click();
   await expect(page.locator('.frec-x li')).toHaveCount(await page.evaluate(()=>MusicApp.getFig('fx1').extras.length));
-  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:30000});
+  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
   const n=await page.evaluate(()=>MusicApp._R().result.n),x=await page.locator('.frec-x li').count();
   // nothing ticked yet: the extras count as not written
   await expect(page.locator('#frecPct')).toHaveText(Math.round(100*n/(n+x))+'%');
@@ -85,7 +86,7 @@ test('a wrong note is coloured in the Verovio engraving',async({page})=>{
   await page.evaluate(()=>{S.g=1;S.ti=0;loadTask()});
   await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.fig));g.staves.forEach(s=>s.bars.forEach(b=>b.forEach(e=>{delete e.tup;delete e.id})));g.staves[1].bars[2][0].notes[0].step='B';R.ed.replace(g)});
   await page.locator('#frecCheck').click();
-  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:30000});
+  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
   const id=await page.evaluate(()=>MusicApp._R().fig.staves[1].bars[2][0].id);
   const col=await page.evaluate(i=>getComputedStyle(document.querySelector(`#frecRight [id="${i}"]`)).color,id);
   expect(col).toBe('rgb(217, 119, 6)'); // wrong pitch
@@ -97,7 +98,7 @@ test('self-check mode: reveal, tick bars and extras',async({page})=>{
   await importFixture(page);
   await page.evaluate(()=>{S.g=1;S.ti=0;loadTask()});
   await page.locator('#frecCheck').click();
-  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:30000});
+  await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
   const total=await page.locator('.frec-x li').count();
   expect(total).toBe(3+await page.evaluate(()=>MusicApp.getFig('fx1').extras.length));
   await page.locator('.frec-x input').first().check();

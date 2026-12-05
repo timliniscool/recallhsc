@@ -13,3 +13,6 @@ See docs/MUSIC_MODE.md (Credits and licences) in the repository.
 grouping.json: learned stroke-pair grouping used by js/music/symnet.js (round 2). Trained on synthetic scenes built
 with HOMUS symbols (Calvo-Zaragoza & Oncina 2014; research use) and UJI Pen Characters v2 letters (Prat, Castro,
 Llorens, Marzal & Vilar; CC BY 4.0). Same non-commercial terms as the classifier.
+
+Drop 3: music-symbols.onnx is the round-1 classifier fine-tuned on the student's own writing samples (collected with
+"Train the reader on my writing"); grouping.json was also trained on MUSCIMA++ training-writer pages (CC BY-NC-SA 4.0).

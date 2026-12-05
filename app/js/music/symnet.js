@@ -25,7 +25,7 @@
 (function(M){
 'use strict';
 const R=M._recog;
-const MODEL_REV='s2';       // bump with MUSICSYM in sw.js when the model changes
+const MODEL_REV='s3';       // bump with MUSICSYM in sw.js when the model changes
 const MIN_PROB=.3,SURE=.8,ALT_PROB=.1,WAIT_MS=8000;
 
 /* ---------- port of the reference client (musicsym.js); strokes are [[x,y],…] in staff spaces, so ss = 1 ---------- */
@@ -49,7 +49,7 @@ function render(strokes){
   }
   return{img,feat:new Float32Array([Math.log(w+.1),Math.log(h+.1)]),tf:{cx,cy,sc}};
 }
-/* ---------- grouping (round 2): a verbatim copy of the reference client's (training repo out/r2g/musicsym.js), so the
+/* ---------- grouping (round 2): a verbatim copy of the reference client's (training repo out/musicsym.js of the current drop), so the
    groups are identical. With the learned pair model (model/grouping.json) two strokes join when a small tree model
    says they are one symbol (p > 0.6; the rules' own decision is one of its inputs); without it, the rules. */
 function trimmed(p, ss) {
@@ -280,7 +280,7 @@ function groupStrokesRef(strokes, staffSpace, params = GROUP_PARAMS) {
   const parent = info.map((_, i) => i);
   const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
-  const model = params.pairModel || null, thr = params.pairThreshold ?? 0.5;
+  const model = params.pairModel || null, thr = (model && model.threshold) || (params.pairThreshold ?? 0.5); // the model's own threshold if it has one
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       if (!near(info[i], info[j], ss)) continue;                     // quick reject

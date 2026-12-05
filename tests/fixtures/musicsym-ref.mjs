@@ -309,7 +309,7 @@ export function groupStrokes(strokes, staffSpace, params = GROUP_PARAMS) {
   const parent = info.map((_, i) => i);
   const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
-  const model = params.pairModel || null, thr = params.pairThreshold ?? 0.5;
+  const model = params.pairModel || null, thr = (model && model.threshold) || (params.pairThreshold ?? 0.5); // the model's own threshold if it has one
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       if (!near(info[i], info[j], ss)) continue;                     // quick reject
