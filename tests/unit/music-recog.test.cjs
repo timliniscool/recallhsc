@@ -33,10 +33,12 @@ test('a missing note is marked missing',()=>{
   const f=FIG(),w=JSON.parse(JSON.stringify(f));w.staves[0].bars[0].splice(0,1);
   const {m}=check(f,strokesFor(w));assert.equal(m.marks['0:0:0'],'missing');assert.equal(m.counts.ok,m.n-1);
 });
-test('a head slightly off its line (under 0.3 staff spaces) still counts',()=>{
+test('a head slightly off its line (0.2 staff spaces) still counts; nearer the next line it is a wrong note',()=>{
   const f=FIG(),L=M.padLayout(f).L,s=ink(M,f,L,{wobble:.02});
-  s[0]=s[0].map(p=>[p[0],p[1]+.27]);   // first head written a little low
-  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).pct,100);
+  const low=d=>{const t=s.slice();t[0]=s[0].map(p=>[p[0],p[1]+d]);return M.match(f,M.readInk(t,L,f,{hint:'a'}).fig)};
+  assert.equal(low(.2).pct,100);          // first head written a little low
+  const m=low(.38);                        // nearer the space below: read as that pitch, never pulled back onto the right one
+  assert.equal(m.marks['0:0:0'],'pitch');
 });
 test('stave lines only: the student’s own barlines split the bars',()=>{
   const f=FIG(),{m}=check(f,strokesFor(f,{hint:'b',barlines:true}),'b');assert.equal(m.pct,100);

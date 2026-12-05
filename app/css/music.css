@@ -74,9 +74,15 @@ body.figtask .prompt{min-height:0}
 .frec-area{position:relative}
 .frec-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .frec-foot .btn{min-height:44px}
-/* writing: the actions stay on screen (sticky at the bottom), whatever the pad's height or the iPad's toolbars */
-body.figtask .frec-foot{position:sticky;bottom:0;z-index:6;background:var(--surface);margin:0 -10px -6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);border-radius:0 0 14px 14px}
-body.figtask .frec-foot:empty{display:none}
+/* the figure's actions (Undo, Eraser, Clear, Check…) live in the dock with Back and Skip: the dock is sticky at the
+   bottom, so they stay on screen whatever the pad's height, and nothing covers the dock's own buttons */
+body.figtask:not(.kb) .dock{position:sticky;bottom:0}
+/* handwriting mode hides the dock's result line until its own marking: a figure's result (Retry, Continue) must show */
+body.hw.figtask #foot{display:flex}
+.dock .frec-foot{flex:1 1 auto;min-width:0;justify-content:flex-end}
+.dock .frec-foot:empty,body:not(.figtask) .dock .frec-foot{display:none}
+.dock .frec-foot .frec-note{flex:1 1 160px;min-width:0}
+@media(max-width:760px){.dock .frec-foot{order:-1;flex-basis:100%}}
 body:is(.figtask,.calopen) :is(.hwoffer,.betainvite,.pet){display:none!important}
 body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom))}
 /* "Train the reader on my writing": header, a scrolling body and an action bar that is always visible */

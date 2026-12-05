@@ -17,7 +17,7 @@
        barlines and dynamics are found by where they sit relative to heads and staves
      4 pitch = notehead centre snapped to the stave's lines and spaces (clef aware); rhythm = head + stem + flags/beams + dots
      5 guided settle: detected events are aligned with the expected ones per stave and bar (left to right); a head within
-       0.3 staff spaces of the expected line/space takes the expected pitch, and an accidental that is clearly there but
+       0.2 staff spaces of the expected line/space takes the expected pitch, and an accidental that is clearly there but
        hard to read takes the expected one
    A trained symbol classifier can replace steps 1–2: setClassifier({groupStrokes(strokes,ctx), classify(group,ctx)})
    where classify returns {label, prob, heads:[{x,y}]} with the labels above (null: the heuristics decide). It may also
@@ -312,11 +312,13 @@ function guidedAlign(E,D,clefs){
   const map=new Map();let i=n,j=m;while(i>0||j>0){const o=B[i][j];if(o==='s'){map.set(j-1,i-1);i--;j--}else if(o==='d')i--;else j--}
   return map;
 }
-// one detected head -> a pitch. Near the expected pitch (0.3 staff spaces = 0.6 positions) it takes that pitch.
+// one detected head -> a pitch: the nearest line or space. Only a head within 0.2 staff spaces (0.4 positions) of the
+// expected line/space is treated as aiming at it (its tie, a hard-to-read accidental); a head nearer another line or
+// space is never pulled onto the expected pitch, so a wrong note stays wrong.
 function settle(n,exE,clef,key,state){
   const bottom=(CLEFS[clef]||CLEFS.treble).bottom;
   let pos=Math.round(n.pf),target=null;
-  if(exE&&exE.notes){let best=null;for(const x of exE.notes){const p=posOf(x,clef),d=Math.abs(p-n.pf);if(!best||d<best.d)best={d,x,p}}if(best&&best.d<=.6){pos=best.p;target=best.x}}
+  if(exE&&exE.notes){let best=null;for(const x of exE.notes){const p=posOf(x,clef),d=Math.abs(p-n.pf);if(!best||d<best.d)best={d,x,p}}if(best&&best.d<=.4){pos=best.p;target=best.x}}
   const p=fromDn(pos+bottom),k=p.step+p.oct;
   let alter=k in state?state[k]:(keyMap(key)[p.step]||0);
   if(n.acc===1||n.acc===-1||n.acc===0)alter=n.acc;

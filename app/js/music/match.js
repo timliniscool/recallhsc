@@ -41,29 +41,46 @@ function alignEvents(E,A,o){
   while(i>0||j>0){const op=B[i][j];if(op==='sub'){ops.push({op,e:i-1,a:j-1,st:status(E[i-1],A[j-1],o)});i--;j--}else if(op==='del'){ops.push({op,e:i-1});i--}else{ops.push({op:'ins',a:j-1});j--}}
   return ops.reverse();
 }
+/* The whole stave is aligned at once (bars flattened in order), so a note the reader put in the wrong bar (or a bar
+   that was written too long) is still paired with the note it stands for and marked wrong, not counted as one
+   missing and one extra. Pairing across a barline costs a little more, so the bars still decide when they agree. */
+const CROSS=.3;
+function flatOf(f,s,bars){const out=[];for(let b=0;b<bars;b++)((f&&f.staves[s]&&f.staves[s].bars[b])||[]).forEach((e,i)=>out.push({e,b,i}));return out}
+function alignStave(E,A,o){
+  const n=E.length,m=A.length,D=[],B=[];
+  for(let i=0;i<=n;i++){D.push(new Array(m+1).fill(0));B.push(new Array(m+1).fill(''))}
+  for(let i=1;i<=n;i++){D[i][0]=i;B[i][0]='del'}for(let j=1;j<=m;j++){D[0][j]=j;B[0][j]='ins'}
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    const st=status(E[i-1].e,A[j-1].e,o),a=D[i-1][j-1]+COST[st]+(E[i-1].b!==A[j-1].b?CROSS:0),b=D[i-1][j]+1,c=D[i][j-1]+1;
+    if(a<=b&&a<=c){D[i][j]=a;B[i][j]='sub'}else if(b<=c){D[i][j]=b;B[i][j]='del'}else{D[i][j]=c;B[i][j]='ins'}
+  }
+  const ops=[];let i=n,j=m;
+  while(i>0||j>0){const op=B[i][j];if(op==='sub'){ops.push({op,e:E[i-1],a:A[j-1],st:status(E[i-1].e,A[j-1].e,o)});i--;j--}else if(op==='del'){ops.push({op,e:E[i-1]});i--}else{ops.push({op:'ins',a:A[j-1]});j--}}
+  return ops.reverse();
+}
 function match(exp,got,o){
-  o=o||{};const marks={},extra=[],exprMarks={},expr={n:0,ok:0};
+  o=o||{};const marks={},extra=[],exprMarks={},expr={n:0,ok:0},pairs={};
   const exprCheck=(e,a,k)=>{for(const f of ['dyn','hp','art']){if(!e[f])continue;expr.n++;if(a&&a[f]===e[f])expr.ok++;else exprMarks[k]=(exprMarks[k]||[]).concat(f)}};const counts={ok:0,pitch:0,rhythm:0,wrong:0,missing:0,extra:0};let n=0;
   exp.staves.forEach((st,s)=>{
-    for(let b=0;b<exp.bars;b++){
-      const E=st.bars[b]||[],A=(got&&got.staves[s]&&got.staves[s].bars[b])||[];
-      // a bar that is all rest in the expected figure: a written whole-bar rest of any length counts
-      for(const op of alignEvents(E,A,o)){
-        if(op.op==='sub'){exprCheck(E[op.e],A[op.a],s+':'+b+':'+op.e);let stt=op.st;if(E[op.e].rest&&A[op.a].rest&&E.length===1&&A.length===1)stt='ok';marks[s+':'+b+':'+op.e]=stt;counts[stt]++;n++}
-        else if(op.op==='del'){exprCheck(E[op.e],null,s+':'+b+':'+op.e);marks[s+':'+b+':'+op.e]='missing';counts.missing++;n++}
-        else{extra.push({s,b,i:op.a});counts.extra++}
-      }
+    const gb=Math.max(exp.bars,(got&&got.bars)||0);
+    for(const op of alignStave(flatOf(exp,s,exp.bars),flatOf(got,s,gb),o)){
+      if(op.op==='sub'){const k=s+':'+op.e.b+':'+op.e.i;exprCheck(op.e.e,op.a.e,k);let stt=op.st;
+        // a bar that is all rest in the expected figure: a written whole-bar rest of any length counts
+        if(op.e.e.rest&&op.a.e.rest&&(exp.staves[s].bars[op.e.b]||[]).length===1)stt='ok';
+        marks[k]=stt;pairs[k]=s+':'+op.a.b+':'+op.a.i;counts[stt]++;n++}
+      else if(op.op==='del'){const k=s+':'+op.e.b+':'+op.e.i;exprCheck(op.e.e,null,k);marks[k]='missing';counts.missing++;n++}
+      else{extra.push({s,b:op.a.b,i:op.a.i});counts.extra++}
     }
   });
   // half credit for a right pitch with the wrong rhythm (and the reverse); extras cost half an event each
   const score=counts.ok+.5*(counts.pitch+counts.rhythm);
   const pct=n?Math.max(0,Math.round(100*score/(n+.5*counts.extra))):0;
-  return{marks,extra,n,ok:counts.ok,counts,pct,pass:pct>=(o.pass||80),expr,exprMarks};
+  return{marks,extra,n,ok:counts.ok,counts,pct,pass:pct>=(o.pass||80),expr,exprMarks,pairs};
 }
 /* the same alignment seen from the attempt's side: {'s:b:i' (written event): status | 'extra'} */
 function attemptMarks(exp,got,o){
-  const out={};exp.staves.forEach((st,s)=>{for(let b=0;b<exp.bars;b++){const E=st.bars[b]||[],A=(got.staves[s]&&got.staves[s].bars[b])||[];
-    for(const op of alignEvents(E,A,o)){if(op.op==='sub')out[s+':'+b+':'+op.a]=op.st;else if(op.op==='ins')out[s+':'+b+':'+op.a]='extra'}}});
+  const out={};exp.staves.forEach((st,s)=>{const gb=Math.max(exp.bars,got.bars||0);
+    for(const op of alignStave(flatOf(exp,s,exp.bars),flatOf(got,s,gb),o)){if(op.op==='sub')out[s+':'+op.a.b+':'+op.a.i]=op.st;else if(op.op==='ins')out[s+':'+op.a.b+':'+op.a.i]='extra'}});
   return out;
 }
 Object.assign(M,{attemptMarks,match,alignEvents,samePitch,sameRhythm});

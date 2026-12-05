@@ -198,7 +198,7 @@ const checkable=f=>f.staves.some(s=>s.bars.some(b=>b.length));
 const defaultMode=f=>{if(f&&!checkable(f))return'self';const m=ls.get('figMode');return m==='tap'||m==='write'||m==='self'?m:(self.RecallPen||navigator.maxTouchPoints>1?'write':'tap')};
 function renderTask(task,promptEl){
   const fig=getFig(task.fig),nums=activeNumbers(),label=labelOf(task.fig,nums);
-  document.body.classList.add('figtask');
+  document.body.classList.add('figtask');if($('frecFoot'))$('frecFoot').innerHTML='';
   if(!fig||(M.isEmpty(fig)&&!fig.src)){
     promptEl.innerHTML=`<div class="frec"><div class="frec-h"><b>${h(label)}</b><span>This figure has no notes yet.</span></div><p class="frec-empty">Open <b>Manage essays → Edit</b> and tap the ${h(label)} chip to enter it (or import MusicXML). It’s skipped until then.</p></div>`;
     R={task,fig:null};return;
@@ -211,8 +211,8 @@ function renderTask(task,promptEl){
 <div class="frec-h"><b class="frec-n">${h(label)}</b><span class="frec-cue">${ctx?`…${h(ctx)}`:''}</span><span class="spacer"></span>
 <div class="seg frec-mode" role="radiogroup" aria-label="Answer by"><button type="button" role="radio" data-mode="write">✎ Write</button><button type="button" role="radio" data-mode="tap">Tap notes</button><button type="button" role="radio" data-mode="self">Self-check</button></div></div>
 <div class="frec-opts"><span class="frec-l">Given:</span><div class="seg frec-hint" role="radiogroup" aria-label="What's given">${Object.entries(HINTS).map(([k,v])=>`<button type="button" role="radio" data-hint="${k}">${v}</button>`).join('')}</div></div>
-<div class="frec-area" id="frecArea"></div>
-<div class="frec-foot" id="frecFoot"></div></div>`;
+<div class="frec-area" id="frecArea"></div></div>`;
+  $('frecFoot').innerHTML='';
   promptEl.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);if(b.dataset.mode!=='self'&&!checkable(fig))b.disabled=true});
   promptEl.querySelectorAll('[data-hint]').forEach(b=>{const on=b.dataset.hint===hint;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
   promptEl.querySelector('.frec-mode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.disabled||b.dataset.mode===R.mode)return;R.mode=b.dataset.mode;lsTry('figMode',R.mode);renderTask(task,promptEl)};
@@ -301,7 +301,7 @@ function bindSelf(x,pctOf,o){
   $('frecDone').onclick=()=>{const p=upd();boxes.forEach(b=>b.disabled=true);$('frecFoot').innerHTML='';
     if(self.figDone)figDone({pct:p,pass:p>=80,res:o.res||null,self:boxes.filter(b=>b.checked).length,selfN:x.length})};
 }
-function leaveTask(){document.body.classList.remove('figtask');if(R&&R.ed)R.ed.destroy();if(R&&R.pad&&R.pad.destroy)R.pad.destroy();R=null}
+function leaveTask(){document.body.classList.remove('figtask');if($('frecFoot'))$('frecFoot').innerHTML='';if(R&&R.ed)R.ed.destroy();if(R&&R.pad&&R.pad.destroy)R.pad.destroy();R=null}
 
 /* ---------- import: MusicXML (.musicxml/.xml), compressed .mxl or MEI -> choose bars and staves -> excerpt ----------
    The whole score is read once by Verovio (MEI). The excerpt (chosen bars and staves, with the clefs, key and time in
