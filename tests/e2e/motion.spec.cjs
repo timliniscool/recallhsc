@@ -15,12 +15,22 @@ test('the opening: every launch, never on a reload in the same session, only an 
   expect(d).toEqual({launch:true,reload:false,tabletDefaultLite:true,liteChosen:false,reduce:false,deep:false,bot:false,force:true});
   // the session flag is set on launch, so a reload in this tab doesn't replay it
   expect(await page.evaluate(()=>sessionStorage.getItem('essayRecall2m.introShown'))).toBe('1');
-  // ?intro plays it: the curtain, the masked letters, the counter; then it lifts into the app
+  // ?intro plays it: the logo mark assembling, the wordmark rising letter by letter; then it lifts into the app
   await page.goto('./?intro');
   await expect(page.locator('#intro.go')).toBeVisible();
+  await expect(page.locator('#introMark')).toBeVisible();
   await expect(page.locator('#introWord span')).toHaveCount(9);
-  await expect(page.locator('#introCount')).toBeVisible();
+  await expect(page.locator('#introWord')).toHaveAttribute('aria-label','RecallHSC');
+  // the curtain is the page's own colour in each theme, so nothing flashes before it draws or after it lifts
+  const bg=await page.evaluate(()=>[getComputedStyle(document.getElementById('intro')).backgroundColor,getComputedStyle(document.documentElement).backgroundColor]);
+  expect(bg[0]).toBe(bg[1]);
+  // the finished lockup is centred: the mark glides aside by half the wordmark
+  await page.waitForTimeout(1300);
+  const box=await page.evaluate(()=>{const m=document.getElementById('introMark').getBoundingClientRect(),w=document.getElementById('introWord').getBoundingClientRect();return{l:m.left,r:w.right,vw:innerWidth}});
+  expect(Math.abs((box.l+box.r)/2-box.vw/2)).toBeLessThan(4);
   await expect(page.locator('#intro')).toHaveCount(0,{timeout:4000});
+  // the page underneath has finished settling before the classes come off (no jump at the end)
+  await expect(page.locator('html.introing')).toHaveCount(0,{timeout:1000});
 });
 
 test('the opening reads the settings: lighter visuals chosen skips it, the tablet default and auto-lite do not',async({page})=>{
