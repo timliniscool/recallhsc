@@ -165,6 +165,12 @@ test('chord button: tap above a note adds to its chord; delete in the middle lea
   const m=await pointFor(page,4,{col:1});await page.touchscreen.tap(m.x,m.y);   // select the middle note
   await page.locator('#__edhost [data-act=del]').tap();
   expect(await shapes(page)).toEqual(['nq','rq','nq']);
+  // a sharp armed from the toolbar goes on the next tapped note only; the tapped rest is replaced by the note
+  await page.locator('#__edhost [data-act=esc]').tap();
+  await page.locator('#__edhost [data-acc="1"]').tap();
+  const r=await pointFor(page,3,{col:1});await page.touchscreen.tap(r.x,r.y);
+  expect(await page.evaluate(()=>window.__ed.fig.staves[0].bars[0][1].notes.map(x=>x.step+x.alter+x.oct).join())).toBe('A14');
+  await expect(page.locator('#__edhost [data-acc="1"]')).toHaveAttribute('aria-pressed','false');
 });
 
 test('in the figure task the toolbar, the stave and the dock do not overlap',async({page})=>{
