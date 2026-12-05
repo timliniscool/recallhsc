@@ -132,7 +132,7 @@ test('the action bar is always visible on every writing screen, and the last tak
   await expect(page.locator('#calBody')).toContainText('All done');
   await expect.poll(()=>page.evaluate(()=>window.__shared)).toMatch(/^recallhsc-music-samples-\d{8}-\d{4}\.json$/);
   await inView('#calSave2');await expect(page.locator('#calSave2')).toHaveText('Submit');
-  await expect(page.locator('#calBody')).toContainText('OneDrive');
+  await expect(page.locator('#calBody')).toContainText('training computer');
   expect(errors).toEqual([]);
 });
 });
