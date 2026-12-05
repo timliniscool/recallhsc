@@ -1,7 +1,7 @@
 # Publishes the site to GitHub Pages:
 #   main -> https://timliniscool.github.io/recallhsc/
 #   beta -> https://timliniscool.github.io/recallhsc/beta/   (when the branch exists; not indexed by search engines)
-#   beta-music -> https://timliniscool.github.io/recallhsc/beta/music/   (music-essay trial; same rules as beta)
+#   beta-music -> https://timliniscool.github.io/recallhsc/music/   (music essays; /beta/music/ redirects there)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
 name: Pages
 
@@ -79,13 +79,27 @@ jobs:
             grep -q 'content="noindex"' _site/beta/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/index.html
             rm -f _site/beta/robots.txt _site/beta/sitemap.xml _site/beta/google*.html
           fi
-          if [ -d beta-music ] && [ -d _site/beta ]; then
-            rm -rf _site/beta/music
-            publish beta-music _site/beta/music
-            rm -rf _site/beta/music/models   # it uses the beta's model files
-            sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/beta/music/index.html
-            grep -q 'content="noindex"' _site/beta/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/music/index.html
-            rm -f _site/beta/music/robots.txt _site/beta/music/sitemap.xml _site/beta/music/google*.html
+          if [ -d beta-music ]; then
+            # the music site: /recallhsc/music/ (it shares the main site's handwriting model at ../models/)
+            rm -rf _site/music
+            publish beta-music _site/music
+            rm -rf _site/music/models
+            sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/music/index.html
+            grep -q 'content="noindex"' _site/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/music/index.html
+            rm -f _site/music/robots.txt _site/music/sitemap.xml _site/music/google*.html
+            # the old address (/recallhsc/beta/music/) sends people on, and retires the old installed copy there
+            mkdir -p _site/beta/music
+            cat > _site/beta/music/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music has moved</title>
+          <meta http-equiv="refresh" content="0;url=../../music/">
+          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/beta\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../../music/'+location.search+location.hash)</script>
+          <p>RecallHSC Music has moved to <a href="../../music/">/recallhsc/music/</a>.</p>
+          HTML
+            cat > _site/beta/music/sw.js <<'JS'
+          self.addEventListener('install',function(){self.skipWaiting()});
+          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/music/')})())});
+          JS
+            sed -i 's/^          //' _site/beta/music/index.html _site/beta/music/sw.js
           fi
           touch _site/.nojekyll
 
