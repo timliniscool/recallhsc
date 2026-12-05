@@ -971,3 +971,55 @@ body.drill .sp i.cur{height:6px;margin-top:0;background:var(--ink-2);opacity:.7;
   body.hw .hwbar .btn:not(.primary) .ic{width:19px;height:19px}
   body.hw .hwbar #hwDone{min-width:104px}
 }
+
+/* ---------- signature effects (js/fx.js) ----------
+   Reveal (clip-path), dust (a canvas over the answer box), momentum (springs on presses, Don's flick) and the cylinder
+   picker. body.fx-full: all of it · body.fx-fade (lighter visuals chosen, or turned on because typing was slow): each one
+   a simple fade · body.fx-off (reduced motion): none. Transform, opacity and clip-path only. */
+@keyframes fxCircle{from{-webkit-clip-path:circle(0px at var(--fx-x) var(--fx-y));clip-path:circle(0px at var(--fx-x) var(--fx-y))}to{-webkit-clip-path:circle(var(--fx-r) at var(--fx-x) var(--fx-y));clip-path:circle(var(--fx-r) at var(--fx-x) var(--fx-y))}}
+@keyframes fxSweep{from{-webkit-clip-path:inset(0 0 100% 0);clip-path:inset(0 0 100% 0)}to{-webkit-clip-path:inset(0);clip-path:inset(0)}}
+@keyframes fxSide{from{-webkit-clip-path:inset(0 0 0 100%);clip-path:inset(0 0 0 100%)}to{-webkit-clip-path:inset(0);clip-path:inset(0)}}
+@keyframes fxFadeIn{from{opacity:0}}
+@keyframes fxFadeOut{to{opacity:0}}
+/* pages, Settings and the outline sheet: a circle grows from the control that was tapped; no tap, a sweep */
+.fx-wipe{animation:fxCircle var(--dur-4) var(--ease-out) backwards!important}
+.fx-sweep{animation:fxSweep var(--dur-4) var(--ease-in-out) backwards!important}
+.fx-side{animation:fxSide var(--dur-4) var(--ease-out) backwards!important}
+.fx-fadein{animation:fxFadeIn var(--dur-2) var(--ease-out) backwards!important}
+.fx-done{animation:none!important}
+/* a new chunk of the essay: the underlined words wipe in left to right, just after the sentence settles */
+@keyframes fxChunk{from{-webkit-clip-path:inset(-.3em 100% -.45em -.1em);clip-path:inset(-.3em 100% -.45em -.1em)}to{-webkit-clip-path:inset(-.3em -.1em -.45em -.1em);clip-path:inset(-.3em -.1em -.45em -.1em)}}
+body.fx-full .prompt.enter mark.fx-chunk{animation:fxChunk .5s .16s var(--ease-out) backwards}
+body.fx-fade .prompt.enter mark.fx-chunk{animation:fxFadeIn var(--dur-3) .1s var(--ease-out) backwards}
+/* the passed answer's dust: above the box, under the dock and header, never in the way of a tap */
+.fx-dust{position:fixed;z-index:14;pointer-events:none;transition:opacity .12s linear}
+.fx-dust.out{opacity:0}
+.fx-dust.fade{animation:fxFadeOut .3s var(--ease-out) forwards}
+/* presses: the spring (js) replaces the CSS squash where it can run; lighter visuals dim instead of squashing */
+html.fx-scale body.fx-full :is(.btn,.tb,.ibtn,.tbtn,.xbtn,.ch,.sbig,.mopt,.mitem,.nav,.seg>button):active:not(:disabled),
+body.fx-fade :is(.btn,.tb,.ibtn,.tbtn,.xbtn,.ch,.sbig,.mopt,.mitem,.nav,.seg>button):active:not(:disabled){transform:none}
+.pet canvas{transform-origin:50% 80%}
+.pet.fx-flick canvas{cursor:grabbing}
+/* the cylinder: rows on a drum seen through a lens; the fades top and bottom are static (nothing but the drum moves) */
+.cyl{position:relative;height:calc(var(--row,46px) * 5.6);margin:4px 0 12px;perspective:820px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:var(--r3);cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}
+.cyl.cyl-moving{cursor:grabbing}
+.cyl:focus-visible{box-shadow:0 0 0 2px var(--focus)}
+.cyl::before,.cyl::after{content:"";position:absolute;left:0;right:0;height:36%;z-index:2;pointer-events:none}
+.cyl::before{top:0;background:linear-gradient(var(--surface),rgba(255,255,255,0))}
+.cyl::after{bottom:0;background:linear-gradient(rgba(255,255,255,0),var(--surface))}
+:root.dark .cyl::before{background:linear-gradient(var(--surface),transparent)}
+:root.dark .cyl::after{background:linear-gradient(transparent,var(--surface))}
+.cyl-lens{position:absolute;left:0;right:0;top:50%;height:var(--row,46px);margin-top:calc(var(--row,46px) / -2);border-radius:var(--r2);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.cyl-drum{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.cyl-row{position:absolute;left:6px;right:6px;top:50%;height:var(--row,46px);margin-top:calc(var(--row,46px) / -2);display:flex;align-items:center;gap:10px;padding:0 12px;-webkit-backface-visibility:hidden;backface-visibility:hidden;font:400 var(--t5)/1.2 var(--serif);color:var(--muted);white-space:nowrap;overflow:hidden;cursor:pointer}
+.cyl-row .n{flex:none;min-width:54px;font:600 var(--t2)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--faint)}
+.cyl-row .rt{flex:none;font-size:var(--t2)}
+.cyl-row .rt::before{display:none}
+.cyl-row .tx{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cyl-row.front{color:var(--ink)}
+.cyl-row.front .n{color:var(--accent-ink)}
+.cyl.flat{perspective:none}
+.cyl.flat .cyl-drum{transform-style:flat}
+.cyl-drum.cyl-step .cyl-row.front{animation:fxFadeIn var(--dur-2) var(--ease-out)}
+.cyl-foot{display:flex;margin-bottom:4px}
+body.gamify .cyl-lens{border-radius:0}

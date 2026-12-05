@@ -77,7 +77,8 @@ test('motion hooks: Check wrong shakes and lights up the slips one after another
 test('views and sheets move; lighter visuals keep the motion, reduced motion removes it',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.evaluate(()=>setView('stats'));
-  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewStats .page')).animationName)).toBe('viewIn');
+  // (the page change itself is a clip-path sweep now, js/fx.js; no tap here, so a sweep rather than a circle)
+  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewStats .page')).animationName)).toBe('fxSweep');
   await page.evaluate(()=>setView('mem'));
   await page.evaluate(()=>openPalette());
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('.sheet.cmdk')).animationName)).toBe('rise');

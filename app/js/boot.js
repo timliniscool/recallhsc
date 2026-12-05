@@ -11,6 +11,7 @@ SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
 for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
 if(self.Shell)Shell.sync();
+if(self.FX)FX.view(v,was); // the new page wipes in from the control that was tapped (js/fx.js)
 if(!(opt&&opt.history===false)){
   const want=v==='mem'?'':'#'+v;
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}

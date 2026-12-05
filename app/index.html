@@ -341,7 +341,7 @@
 <section class="scard" aria-labelledby="sgMotion"><h3 id="sgMotion">Motion</h3>
 <div class="set stack"><span class="sl"><span class="st" id="lblReduce">Reduce motion</span></span><div class="seg seg3" id="sReduce" role="radiogroup" aria-labelledby="lblReduce"><button type="button" data-v="auto" role="radio">Match device</button><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
 <label class="set"><span class="sl"><span class="st">Background motion</span><small>Soft ripples behind the page as you type</small></span><input type="checkbox" class="sw" id="sMotion"></label>
-<div class="set stack"><span class="sl"><span class="st" id="lblLite">Lighter visuals</span><small>Faster on slower computers and iPads: no background effects or live statistics while typing. Auto switches it on if typing is slow on this device.</small></span><div class="seg seg3" id="sLite" role="radiogroup" aria-labelledby="lblLite"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
+<div class="set stack"><span class="sl"><span class="st" id="lblLite">Lighter visuals</span><small>Faster on slower computers and iPads: no background effects or live statistics while typing, and simple fades in place of the wipes, dust and springs. Auto switches it on if typing is slow on this device.</small></span><div class="seg seg3" id="sLite" role="radiogroup" aria-labelledby="lblLite"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
 </section>
 <section class="scard" aria-labelledby="sgRead"><h3 id="sgRead">Reading &amp; typing</h3>
 <div class="set"><span class="sl"><span class="st">Text size</span></span><span class="rng"><input type="range" id="sFs" min="0.9" max="1.4" step="0.05" aria-label="Text size"><output id="oFs"></output></span></div>
@@ -380,7 +380,7 @@
 <button class="sbig" id="bFromTop"><span class="si"><svg class="ic" aria-hidden="true"><use href="#i-top"/></svg></span><span class="st"><b>Start from the beginning</b><span class="d">First sentence, first paragraph</span></span><svg class="ic chev" aria-hidden="true"><use href="#i-right"/></svg></button>
 <button class="sbig" id="bPickSent"><span class="si"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="st"><b>Choose a sentence</b><span class="d">Jump in anywhere</span></span><svg class="ic chev" aria-hidden="true"><use href="#i-down"/></svg></button>
 </div>
-<div id="sentWrap" hidden><p class="sub">Tap a sentence to start there.</p><div id="sentList"></div></div>
+<div id="sentWrap" hidden><p class="sub">Swipe or scroll to a sentence (or use the arrow keys), then start there.</p><div id="sentList"></div><div class="cyl-foot"><button class="btn primary wide cyl-go" id="bCylGo" type="button">Start here</button></div></div>
 <div class="startpick" id="startPick" hidden>
 <p id="startPickQ"></p>
 <div class="sp-btns"><button class="btn" id="bLater">I’ll come back to it later</button><button class="btn primary" id="bKnown">I already know it</button></div>
@@ -463,6 +463,7 @@
 <script src="js/pet.js"></script>
 <script src="js/game.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/viewport.js"></script>
 <script src="js/boot.js"></script>
 <script src="js/a11y/dialogs.js"></script>

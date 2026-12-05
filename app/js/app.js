@@ -300,7 +300,7 @@ if(promptTask&&promptTask!==task&&prompt.textContent.trim()&&!still()&&prompt.of
 promptTask=task;
 prompt.classList.remove('enter');void prompt.offsetWidth;prompt.classList.add('enter');
 if(task.type==='build'){
-prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}</mark>`:`<span class="old">${esc(p)}</span>`).join(' ')+
+prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark class="fx-chunk">${esc(p)}</mark>`:`<span class="old">${esc(p)}</span>`).join(' ')+
 (task.next?` <span class="nextc" aria-hidden="true" title="Coming next: no need to memorise yet">${esc(task.next)}${task.k+1<task.n?' …':''}</span>`:'')+
 (task.half===2&&task.k===1?`<div class="phint">…after “${esc(task.pre.split(/\s+/).slice(-3).join(' '))}”</div>`:'');
 }else{
@@ -686,7 +686,10 @@ const note=passed?(keys?'Passed. Have a quick look at what slipped.':''):'Have a
 prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<span>${note}</span></div>`;
 prompt.querySelectorAll('.diff .sub,.diff .del').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,12))); // the slips light up one after another
 }
-function advance(){clearTimeout(passT);passT=0;$('card').classList.remove('flash-ok');if(phase==='ok'||phase==='review')next()}
+function advance(){clearTimeout(passT);passT=0;$('card').classList.remove('flash-ok');if(phase==='ok'||phase==='review'){
+  // the passed answer dissolves into specks on a canvas over the box; the next step loads in the same moment (no wait)
+  if(self.FX)try{FX.dissolve()}catch(_){}
+  next()}}
 /* Back one step (Ctrl+Z on an empty box, or the ← button). In the box itself Ctrl+Z keeps its normal
 job of undoing typing; it only steps back once there is nothing left to undo, or while marking is shown. */
 /* a double tap (or a bounce on an old iPad) must not step back or skip twice */
@@ -1086,23 +1089,28 @@ $('startOpts').querySelector('#bResume')?.remove();
 if(canResume)$('startOpts').insertAdjacentHTML('afterbegin',`<button class="sbig wide rec" id="bResume"><span class="si">${ic('play')}</span><span class="st"><b>Pick up where you left off</b><span class="d">¶${SENTS[S.g].p+1}, sentence ${SENTS[S.g].s+1}</span></span>${ic('right','chev')}</button>`);
 $('bFromTop').classList.toggle('rec',!canResume);
 if($('bResume'))$('bResume').onclick=closeModal;
-$('sentList').innerHTML=PARAS.map((ss,p)=>`<div class="pgroup"><h5>Paragraph ${p+1}</h5>${ss.map((t,s)=>{const g=PSTART[p]+s,w=t.split(/\s+/),x=SENTS[g];
-return `<button class="sopt ${S.learned[g]?'l':''}" data-g="${g}"><span class="n">${s+1}</span><span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>${esc(w.slice(0,12).join(' '))}${w.length>12?'…':''}</button>`}).join('')}</div>`).join('');
+// the sentences on a drum (js/fx.js cylinder): swipe, scroll or arrow keys; the row at the front is where you'd start
+const gs=SENTS.map((_,g)=>g);
+CYL=FX.cylinder($('sentList'),gs,{label:'Sentences',start:Math.min(S.g,SENTS.length-1),
+  render:g=>{const x=SENTS[g],w=x.text.split(/\s+/);return `<span class="n">¶${x.p+1} · ${x.s+1}</span><span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span><span class="tx${S.learned[g]?' l':''}">${esc(w.slice(0,14).join(' '))}${w.length>14?'…':''}</span>`},
+  onFront:g=>{const x=SENTS[g];$('bCylGo').textContent=`Start at ¶${x.p+1}, sentence ${x.s+1}`;if(!$('startPick').hidden&&g!==pickG)$('startPick').hidden=true},
+  onPick:g=>pickSentence(g)});
 $('sentWrap').hidden=true;$('startPick').hidden=true;$('bPickSent').classList.remove('on');
 $('modal').hidden=false;setTimeout(()=>($('bResume')||$('bFromTop')).focus({preventScroll:true}),50);
 }
 function closeModal(){$('modal').hidden=true;$('startPick').hidden=true;focusTa()}
-$('sentList').addEventListener('click',e=>{
-const b=e.target.closest('.sopt');if(!b)return;const g=+b.dataset.g;
+let CYL=null;
+function pickSentence(g){
 if(g===0){setStart(0);return}                       // nothing before it to ask about
-pickG=g;document.querySelectorAll('.sopt.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+pickG=g;
 const x=SENTS[g];
 $('startPickQ').innerHTML=`Starting at <b>¶${x.p+1}, sentence ${x.s+1}</b>. What about everything before it?`;
 $('startPick').hidden=false;$('bKnown').focus({preventScroll:true});
-});
+}
+$('bCylGo').onclick=()=>{if(CYL)pickSentence(CYL.front)};
 $('bLater').onclick=()=>setStart(pickG,false);
 $('bFromTop').onclick=()=>setStart(0);
-$('bPickSent').onclick=()=>{const w=$('sentWrap');w.hidden=!w.hidden;$('bPickSent').classList.toggle('on',!w.hidden);if(!w.hidden){const c=document.querySelector('.sopt.cur')||$('sentList').firstElementChild;if(c)c.scrollIntoView({block:'nearest'})}};
+$('bPickSent').onclick=()=>{const w=$('sentWrap');w.hidden=!w.hidden;$('bPickSent').classList.toggle('on',!w.hidden);if(!w.hidden){if(CYL)CYL.repaint();$('sentList').scrollIntoView({block:'nearest'});$('sentList').focus({preventScroll:true})}};
 $('bKnown').onclick=()=>setStart(pickG,true);
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal'&&S.started)closeModal()});
 
@@ -1397,7 +1405,7 @@ const tabs=[...$('setTabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(b=>
 const j={ArrowRight:i+1,ArrowDown:i+1,ArrowLeft:i-1,ArrowUp:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
 setTab(tabs[(j+tabs.length)%tabs.length].dataset.tab,true);
 });
-function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;
+function openSettings(tab){let t=tab;if(!t)try{t=localStorage.getItem(SETTAB)}catch(_){}setTab(t||'study');syncModeRadios();$('setModal').hidden=false;if(self.FX)FX.sheet($('setModal').querySelector('.sheet'));
 requestAnimationFrame(()=>{const b=$('setTabs').querySelector('[aria-selected=true]');if(b&&!$('setModal').hidden)b.focus({preventScroll:true})}); /* start on the open section */if(window.RecallPWA)RecallPWA.refreshUI();if(window.RecallSyncUI)RecallSyncUI.render()}
 function closeSettings(){$('setModal').hidden=true}
 $('setX').onclick=closeSettings;
@@ -1437,6 +1445,10 @@ function applyA11y(){
   // the light theme's faint glow: off when lighter visuals are switched on (or turned on because typing was slow), not
   // merely because this is a tablet (the glow is a static picture, it costs nothing while typing)
   document.body.classList.toggle('noglow',SET.lite===true||(SET.lite==null&&autoLite()));
+  // the signature effects (js/fx.js): reduced motion removes them; lighter visuals switched on (or turned on because
+  // typing was slow) turns each into a simple fade; the tablet default of lighter visuals leaves them as they are
+  const fx=red?'off':(SET.lite===true||(SET.lite==null&&autoLite()))?'fade':'full';
+  for(const k of ['full','fade','off'])document.body.classList.toggle('fx-'+k,fx===k);
   document.body.classList.toggle('hc',!!SET.hc);
   document.body.classList.toggle('plain',!!SET.plainInput);
   document.documentElement.style.setProperty('--fs',SET.fs);

@@ -90,11 +90,12 @@ function openRail(){
   if(narrow()&&body.classList.contains('side-open'))toggleSide(false);
   railFrom=document.activeElement;
   body.classList.add('rail-open');paintRail();try{renderSide()}catch(_){}
+  if(self.FX)FX.sheet($('colR'),true); // wipes in from the strip or Outline button tapped
   setTimeout(()=>{const c=$('map').querySelector('.dot.cur')||$('map').querySelector('.dot');if(c){c.scrollIntoView({block:'center'});c.focus({preventScroll:true,focusVisible:false})}},40);
 }
 function closeRail(refocus){
   if(!body.classList.contains('rail-open'))return;
-  body.classList.remove('rail-open');paintRail();
+  body.classList.remove('rail-open');paintRail();if(self.FX)FX.unsheet($('colR'));
   if(refocus){const f=railFrom&&document.contains(railFrom)&&railFrom.offsetParent?railFrom:$('btnOutline');if(f&&f.offsetParent)f.focus({preventScroll:true})}
   else try{focusTa()}catch(_){}
 }

@@ -25,6 +25,7 @@ test('settings window',async({page})=>{await openApp(page);await page.evaluate((
 test('upload window',async({page})=>{await openApp(page);await page.evaluate(()=>openUpload());await scan(page,'upload','#upModal')});
 test('essay library',async({page})=>{await openApp(page);await page.evaluate(()=>openEssay());await scan(page,'library','#essayModal')});
 test('start menu',async({page})=>{await openApp(page);await page.evaluate(()=>openModal());await scan(page,'start','#modal')});
+test('start menu: the sentence cylinder',async({page})=>{await openApp(page);await page.evaluate(()=>openModal());await page.locator('#bPickSent').click();await scan(page,'cylinder','#modal')});
 test('rubric guide',async({page})=>{await openApp(page);await page.evaluate(()=>setView('guide'));await scan(page,'guide')});
 test('game mode',async({page})=>{await openApp(page,{seed:{settings:{gamify:true}}});await scan(page,'game mode')});
 test('high contrast',async({page})=>{await openApp(page,{seed:{settings:{hc:true}}});await scan(page,'high contrast')});
