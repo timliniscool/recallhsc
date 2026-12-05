@@ -275,6 +275,8 @@ function open(){
   ensureModal();
   const d=loadDraft();
   st=d||fresh(-1);
+  // drafts saved by older versions can miss newer parts (the dense bars came later): fill them in
+  st.rows=st.rows||{};st.figures=st.figures||[];st.dense=st.dense||{};st.boxW=st.boxW||{};if(!Array.isArray(st.prompts)||!st.prompts.length)st.prompts=plan(figList().map(x=>x.fig));
   setVh();if(self.visualViewport)visualViewport.addEventListener('resize',setVh);addEventListener('resize',setVh);
   document.querySelectorAll('.modal:not([hidden])').forEach(m=>{if(m!==modal)m.hidden=true});
   document.body.classList.add('calopen');
@@ -304,9 +306,10 @@ function render(){
     return;
   }
   st.lastStep=st.step;
-  try{return step(body)}catch(e){$('calBuild').textContent='v9 · error: '+(e&&e.message||e);throw e}
+  try{return step(body)}catch(e){$('calBuild').textContent='v10 · error: '+(e&&e.message||e);throw e}
 }
 function step(body){
+  st.rows=st.rows||{};st.figures=st.figures||[];st.dense=st.dense||{};st.boxW=st.boxW||{};
   if(st.step<st.prompts.length)return renderSymbol(body,st.prompts[st.step]);
   const fi=st.step-st.prompts.length,figs=figList();
   if(fi<figs.length)return renderFigure(body,figs[fi],fi,figs.length);
@@ -338,7 +341,7 @@ function nav(body,onNext){
 }
 // a one-line status in the header, for screenshots: is the bottom bar shown, and where is it
 function diag(){try{const b=$('calNav'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);
-  $('calBuild').textContent=`v9 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v9 · '+e.message}}
+  $('calBuild').textContent=`v10 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v10 · '+e.message}}
 
 /* one symbol: a stave with REPS boxes, one sample per box */
 function renderSymbol(body,p){

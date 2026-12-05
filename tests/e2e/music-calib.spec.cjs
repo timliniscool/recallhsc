@@ -166,3 +166,14 @@ test('the Eraser removes a stroke, and Submit is in the header on every step',as
   expect(rows).toBe(2);   // box 2's two strokes stay; box 1's are gone
   await expect(page.locator('#calSave')).toBeVisible();
 });
+
+test('a draft saved by an older version (no dense bars yet) opens the dense bars with the bar and Next',async({page})=>{
+  await openApp(page,{seed:seed()});
+  await page.evaluate(()=>localStorage.setItem('recallhsc.musicCalib.v1',JSON.stringify({v:1,step:-1,rows:{0:[[[1,1],[2,2]]]},figures:[],lastStep:0})));
+  await page.locator('#btnMore').click();await page.locator('#mCalib').click();
+  await page.locator('#calDense').click();
+  await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
+  await expect(page.locator('#calNav [data-a="next"]')).toBeVisible();
+  await expect(page.locator('#calHeadNav [data-a="next"]')).toBeVisible();
+  await expect(page.locator('#calBuild')).not.toContainText('error');
+});
