@@ -239,7 +239,7 @@ against geometry and the expected figure.
 * **Grouping model**: `js/music/model/grouping.json` (~200 KB), a learned stroke-pair "same symbol?" scorer (see
   *Learned grouping* below). It is fetched with the classifier; if it can't be fetched (or is broken) the hand-written
   grouping rules are used, exactly as before.
-* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s3`, not
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s4`, not
   `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
   `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
 
@@ -293,6 +293,12 @@ held-out writers 88.8% top-1 (round 1 88.3%); the student's held-out samples 94.
 the quotations read right end to end 76.5% (round 1 50.3%, drop 2 75.7%); MUSCIMA++ test writers as skeleton strokes,
 grouped exactly 61% (rules 54%, drop 2 39%); the scanned student figures, read right end to end 24.5% (round 1
 18.5%, drop 2 13.9%).
+
+**Drop 4 (grouping only).** The student's own dense bars (two sets of 4 passages, neat and fast, hand-labelled)
+showed that the drop-3 grouping, trained on synthetic and scanned-style strokes, was worse than the plain rules on her
+real pen strokes. The pair model was retrained with set 1 added (weighted ×150), threshold 0.7. On set 2 (held out):
+exactly grouped 75% (rules 67%, drop 3 59%), read right end to end 56.6% (rules 55.2%, drop 3 43.9%). On the
+synthetic quotation test it is about a point behind drop 3 (75.4% vs 76.5%). The classifier is unchanged.
 
 * **Effect** (300 synthetic handwritten renditions of the ten planned quotations, held-out writers, 9,813 elements,
   the same round-1 classifier): elements grouped exactly 63% → 87%; read right end to end 50% → 76% (top 3: 55% →
