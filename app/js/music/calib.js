@@ -255,30 +255,37 @@ function figList(){
 function ensureModal(){
   if(modal)return modal;
   modal=document.createElement('div');modal.className='modal calmodal';modal.id='calModal';modal.hidden=true;
-  modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH" style="max-width:980px;width:100%;max-height:94vh">
+  // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
+  modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
 <span id="calProg" class="snote" aria-live="polite"></span><button class="btn" id="calSave">Save my samples</button><button class="btn" id="calClose">Close</button></div>
-<div id="calBody" style="margin-top:12px"></div></div>`;
+<div id="calBody" class="calbody"></div><div id="calNav" class="calnav" hidden></div></div>`;
   document.body.appendChild(modal);
   $('calClose').onclick=close;
   $('calSave').onclick=()=>save();
   modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
   return modal;
 }
+// the height really visible (iPad Safari: 100vh includes the toolbars; the keyboard shrinks the visual viewport)
+function setVh(){const v=self.visualViewport,h=v?v.height:innerHeight;document.documentElement.style.setProperty('--appvh',Math.round(h)+'px')}
 function open(){
   ensureModal();
   const d=loadDraft();
   st=d||fresh(-1);
+  setVh();if(self.visualViewport)visualViewport.addEventListener('resize',setVh);addEventListener('resize',setVh);
+  document.body.classList.add('calopen');
   modal.hidden=false;render();
 }
 function fresh(step){return{v:1,step,rows:{},figures:[],dense:{},prompts:plan(figList().map(x=>x.fig))}}
 const commit=()=>{if(stage&&stage.commit)stage.commit(true)};
-function close(){commit();if(stage&&stage.destroy)stage.destroy();stage=null;if(st)saveDraft();if(modal)modal.hidden=true}
+function close(){commit();if(stage&&stage.destroy)stage.destroy();stage=null;if(st)saveDraft();if(modal)modal.hidden=true;document.body.classList.remove('calopen');
+  if(self.visualViewport)visualViewport.removeEventListener('resize',setVh);removeEventListener('resize',setVh)}
 function total(){return st.prompts.length+figList().length+DENSE.length*TAKES.length}
 
 function render(){
   if(stage&&stage.destroy)stage.destroy();stage=null;
   const body=$('calBody'),nf=figList().length;
+  $('calNav').hidden=true;$('calNav').innerHTML='';$('calNav').onclick=null;body.scrollTop=0;
   $('calProg').textContent=st.step<0?'':`${Math.min(st.step+1,total())} of ${total()}`;
   if(st.step<0){
     st.dense=st.dense||{};
@@ -298,20 +305,24 @@ function render(){
   if(fi<figs.length)return renderFigure(body,figs[fi],fi,figs.length);
   const di=fi-figs.length;
   if(di<DENSE.length*TAKES.length)return renderDense(body,DENSE[di>>1],TAKES[di&1],di>>1);
-  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Save my samples</b> and save the file into the <b>RecallHSC music samples</b> folder in OneDrive.</p>
-<p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p><p><button class="btn primary" id="calSave2">Save my samples</button> <button class="btn" id="calBack">Back</button></p>`;
-  $('calSave2').onclick=()=>save();$('calBack').onclick=()=>{st.step--;render()};
+  st.step=total();
+  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Save my samples</b>: on iPad choose <b>Save to Files</b>, then <b>OneDrive</b> → the <b>RecallHSC music samples</b> folder.</p>
+<p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p>`;
+  const bar=$('calNav');bar.hidden=false;
+  bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Save my samples</button>`;
+  $('calSave2').onclick=()=>save();bar.querySelector('[data-a="back"]').onclick=()=>{st.step=total()-1;saveDraft();render()};
 }
+// the action bar for a writing step (always visible under the scrolling body): Back, Undo, Clear, Skip and the primary
+// action — "Next", or on the last step "Finish and save" (keeps the step, shows the end and opens the save at once)
 function nav(body,onNext){
   stage.commit=onNext;   // keeps what is on screen (Next, Back, Save, Close, go)
-  const bar=document.createElement('p');bar.className='calnav';bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
-  bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">Next</button>`;
-  body.appendChild(bar);
-  bar.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+  const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;
+  bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and save':'Next'}</button>`;
+  bar.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
     if(k==='undo')stage.undo();else if(k==='clear')stage.clear();
     else if(k==='back'){onNext(false);st.step=Math.max(-1,st.step-1);saveDraft();render()}
     else if(k==='skip'){st.step++;saveDraft();render()}
-    else if(k==='next'){onNext(true);st.step++;saveDraft();render()}});
+    else if(k==='next'){onNext(true);st.step++;saveDraft();render();if(last)save()}};
 }
 
 /* one symbol: a stave with REPS boxes, one sample per box */
@@ -328,7 +339,7 @@ function boxPad(host,n,init){
   const TOPM=4.5,BOTM=8.5,W=X0*2+BOXW*n;   // staff spaces: room above and below the stave (ledger lines, dynamics)
   let strokes=init?init.map(s=>s.slice()):[],cur=null,pid=null,sp=16,dpr=1;
   const penKey='essayRecall2m.penSeen';let penSeen=false;try{penSeen=localStorage.getItem(penKey)==='1'}catch(_){}
-  wrap.style.touchAction='none';
+  const ta=()=>{wrap.style.touchAction=penSeen?'pan-x pan-y':'none'};ta(); // once a pencil is used, fingers scroll the body
   function size(){const w=Math.max(300,host.clientWidth||600);sp=Math.min(22,w/W);dpr=Math.min(2,devicePixelRatio||1);
     cv.style.height=((TOPM+4+BOTM)*sp).toFixed(0)+'px';cv.width=Math.round(W*sp*dpr);cv.height=Math.round((TOPM+4+BOTM)*sp*dpr);cv.style.width=(W*sp).toFixed(0)+'px';draw()}
   function draw(){
@@ -345,7 +356,7 @@ function boxPad(host,n,init){
   }
   const at=e=>{const r=cv.getBoundingClientRect(),u=W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u-TOPM]};
   cv.addEventListener('pointerdown',e=>{
-    if(e.pointerType==='pen'){if(!penSeen){penSeen=true;try{localStorage.setItem(penKey,'1')}catch(_){}}}
+    if(e.pointerType==='pen'){if(!penSeen){penSeen=true;ta();try{localStorage.setItem(penKey,'1')}catch(_){}}}
     else if(e.pointerType==='touch'&&penSeen)return;
     if(pid!=null)return;e.preventDefault();pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
     cur=[at(e)];draw()});
@@ -409,7 +420,7 @@ function save(){
   commit();
   saveDraft();
   const data=buildExport(st),name=fileName();
-  if(!data.samples.length&&!data.figures.length){say('Nothing written yet');return Promise.resolve('empty')}
+  if(!data.samples.length&&!data.figures.length&&!data.dense.length){say('Nothing written yet — write something first, then save');return Promise.resolve('empty')}
   const text=JSON.stringify(data),blob=new Blob([text],{type:'application/json'});
   let file=null;try{file=new File([blob],name,{type:'application/json'})}catch(_){}
   const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);say('Saved '+name);return'downloaded'};
