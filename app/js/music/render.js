@@ -228,7 +228,6 @@ function render(fig,o){
     if(hint==='b'||hint==='c'){
       // a faint guide where the clef/key/time area ends (write those before it)
       const gx=left+.8+3.4+L.keyW+(sy.first?2.8:0)+.2;
-      out.push(`<line x1="${f(gx)}" y1="${f(top0-1.5)}" x2="${f(gx)}" y2="${f(botN+1.5)}" stroke="#94a3b8" stroke-width=".06" stroke-dasharray=".4 .4"/>`);
     }
     // cursor column
     if(o.cursor){const bar=sy.bars.find(z=>z.b===o.cursor.b);if(bar){const sl=bar.slots.find(z=>z.t===o.cursor.t);const x=sl?sl.x:bar.x0+1.4,st=sy.staves[o.cursor.s];

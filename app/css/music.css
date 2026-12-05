@@ -149,3 +149,13 @@ fieldset.mxparts{border:1px solid var(--line2);border-radius:12px;padding:4px 12
 .sheet.figviewsheet{max-width:min(1100px,96vw);width:96vw;max-height:94vh;overflow:auto}
 .figref{cursor:pointer}
 body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#f8fafc}
+
+/* the theme's .sheet (88vh, scrolls as a whole, rises in) must not apply to the capture: pinned full screen, with the
+   body scrolling and the action bar always on screen at the bottom */
+.modal.calmodal{align-items:stretch!important;justify-content:center!important}
+.modal.calmodal .sheet.calsheet{position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;bottom:max(8px,env(safe-area-inset-bottom))!important;left:50%!important;transform:translateX(-50%)!important;width:min(980px,calc(100vw - 16px))!important;max-width:none!important;height:auto!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0!important;animation:none!important}
+.modal.calmodal .calsheet .sheet-head{position:static!important;margin:0!important;top:auto!important}
+.modal.calmodal .calbody{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+.modal.calmodal .calnav{flex:none!important;position:static!important}
+.modal.calmodal .calnav[hidden]{display:none!important}
+.modal.calmodal .calnav:not([hidden]){display:flex!important}

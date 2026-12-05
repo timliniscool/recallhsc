@@ -259,7 +259,7 @@ function ensureModal(){
   // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
   modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
-<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v5 · Eraser + Submit</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
+<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v6 · bar fixed</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
 <div id="calBody" class="calbody"></div><div id="calNav" class="calnav" hidden></div></div>`;
   document.body.appendChild(modal);
   $('calClose').onclick=close;
@@ -293,7 +293,7 @@ function render(){
     st.dense=st.dense||{};
     const resumed=Object.keys(st.rows).length||st.figures.length||Object.keys(st.dense).length;
     body.innerHTML=`<p>The handwriting reader learns your writing best from your own samples. You'll write each symbol your figures use <b>${REPS} times</b> across a stave, then write your ${nf?nf+' ':''}figures once. It takes about 10–15 minutes. Write the way you normally do in the exam.</p>
-<p class="snote">Nothing is uploaded. When you're done (or whenever you stop), press <b>Submit</b> (top right, any time): on iPad choose <b>Save to Files</b> and put the file in the <b>RecallHSC music samples</b> folder in OneDrive.</p>
+<p class="snote">Nothing is uploaded. When you're done (or whenever you stop), press <b>Submit</b> (top right, any time). It makes one file: send it to the training computer the same way as last time (for example Mail or Messages to yourself), and it gets picked up from Downloads.</p>
 <p class="snote"><b>Dense bars</b> (at the end): ${DENSE.length} short passages full of notation, each copied twice — once neatly, once fast and messy. You can go straight there.</p>
 <p><button class="btn primary" id="calGo">${resumed?'Carry on where I stopped':'Start'}</button>${resumed?' <button class="btn" id="calRestart">Start again</button>':''} <button class="btn" id="calDense">Go to the dense bars</button></p>`;
     $('calDense').onclick=()=>{st.step=st.prompts.length+figList().length;saveDraft();render()};
@@ -308,7 +308,7 @@ function render(){
   const di=fi-figs.length;
   if(di<DENSE.length*TAKES.length)return renderDense(body,DENSE[di>>1],TAKES[di&1],di>>1);
   st.step=total();
-  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Submit</b>: on iPad choose <b>Save to Files</b>, then <b>OneDrive</b> → the <b>RecallHSC music samples</b> folder.</p>
+  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Submit</b>, then send the file to the training computer the same way as last time (for example Mail or Messages to yourself).</p>
 <p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p>`;
   const bar=$('calNav');bar.hidden=false;
   bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Submit</button>`;
