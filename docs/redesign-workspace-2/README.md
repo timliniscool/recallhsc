@@ -95,3 +95,43 @@ was updated for the loading bar's new place.
 * `app/js/boot.js` views as history entries
 * `app/js/theme-boot.js` first paint (theme, text size, sidebar) · `app/js/intro.js` intro · `app/js/viewport.js` keyboard
 * `tools/shots.cjs` the screenshots in this folder
+
+## Handwriting from the main site
+
+Main's newer handwriting is in: on by default on any tablet (iPad, Android tablets, Windows/Chromebook tablets in tablet
+use, or a remembered pen), a switch everywhere else (Settings > Study "Write answers by hand", the mode switcher, the ⋯
+menu, the palette; not offered on phones unless it's on). Fingers draw until a pen is seen in this visit, then palm
+rejection; very large touches never draw. Samples stay on by default on the beta. Screenshots:
+`ipad-landscape-handwriting.png`, `ipad-portrait-handwriting.png` (and `-dark`).
+
+## Polish pass
+
+Before/after screenshots are in `polish/` (`before-*.png`, `after-*.png`, taken with `node tools/polish-shots.cjs`).
+
+* **Light theme like the original site**: cool sky-tinted paper (`#f4f9ff`), white surfaces with a cool hairline, sky
+  blue as the one accent (`#0ea5e9` for marks, `#0369a1` for text and the primary button), and a faint static sky glow
+  with the original's masked dot grid. No animation; off with high contrast or lighter visuals switched on. The dark
+  theme keeps its look with a matching sky accent.
+* **Key hints**: one key-cap style for every shortcut (Check, Next, Retry, Skip, the sidebar search, the palette footer,
+  tooltips, the shortcuts list), separated from its label and never squashed; hidden on touch screens.
+* **Check** reads as the primary action when enabled; disabled, it's a pale sky version of itself, not grey.
+* **Command palette (Ctrl/⌘ K)**: centred over a clear backdrop, a fixed height that never jumps, a short list first
+  (Recent, Suggested, Essays), then matches with the typed letters marked, one quiet detail per row, and key hints in
+  the footer. On touch it's a tappable sheet with big rows and Cancel; on phones it opens from the top.
+* **Don** lives in the bottom-left corner, above the dock and beside the essay column; his bubble opens upwards from the
+  left and never covers text (hidden on wider pages and while handwriting).
+* **Toasts** have one place: under the header, centred on the page, clear of the dock, the palette and Don.
+* **Dialogs** stand apart from the page: a stronger backdrop and a lifted sheet in both themes.
+* **Sentence-map strip** has a visible track in dark mode.
+* **First-load sidebar glitch** (the menu sheet caught half-way across the page): the sheet only animates when it's
+  tapped open or closed, never on the first frame, a resize or a rotation.
+* **Live stats where you practise**: an optional line under the position (wpm, match, run of passes, time this
+  session), from View > Live stats or the palette, remembered; on by default on wide screens only. Stats > Live became
+  **This session**, a summary that makes sense afterwards. The compact Progress / Live / Memory / Recent cards still sit
+  in the right column on wide screens with Focus off and in the outline sheet; full versions are on the Stats page.
+* **% memorised** no longer drops when you go Back into a learnt sentence and pass a chunk there (the partial credit for
+  the sentence in progress was being replaced).
+* **Focus** has its moment back: a soft light follows the pointer over the switch, and turning it on sends two thin sky
+  rings out and a quiet "Locked in". No blur, no loop; skipped with reduced motion or lighter visuals.
+
+Tests: `tests/e2e/polish.spec.cjs`.
