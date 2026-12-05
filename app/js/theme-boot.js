@@ -11,5 +11,5 @@ var dark=s.theme==='dark'||(s.theme!=='light'&&mq('(prefers-color-scheme: dark)'
 if(dark)d.classList.add('dark');
 var fs=Number(s.fs);if(isFinite(fs)&&fs>=.9&&fs<=1.4)d.style.setProperty('--fs',String(fs));
 try{if(localStorage.getItem('essayRecall2.sideOff')==='1')d.classList.add('side-off')}catch(e){}
-var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',dark?'#121212':'#fbfbf9');
+var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',dark?'#121212':'#f4f9ff');
 })();

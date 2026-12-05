@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#fbfbf9">
+<meta name="theme-color" content="#f4f9ff">
 <meta name="color-scheme" content="light dark">
 <script src="js/theme-boot.js"></script>
 <meta property="og:title" content="RecallHSC">
@@ -168,6 +168,7 @@
 <div class="where" id="where">
 <button class="strip" id="stripOpen" type="button" aria-controls="colR" aria-label="Open the outline"><span class="strip-in" id="strip" aria-hidden="true"></span></button>
 <div class="where-t"><span class="ctx" id="ctx"></span><span class="spacer"></span><span class="mpct" id="topPct">0% memorised</span></div>
+<div class="liveline" id="liveLine" role="status" aria-live="off" aria-label="Live stats for this session" hidden></div>
 </div>
 <div class="card" id="card">
 <div class="gbscreen" aria-hidden="true"><canvas id="game"></canvas><span class="gbhud" id="gbHud"></span><span class="gbled"></span><span class="gblabel">RecallHSC · ARCADE</span></div>
@@ -232,7 +233,7 @@
 <div class="page">
 <header class="page-h"><h1 id="statsTitle">Your progress</h1><p class="page-sub" id="statsSub"></p></header>
 <div class="ptabs" role="tablist" id="statTabs" aria-label="Stats sections">
-<button type="button" class="ptab" role="tab" id="stab-progress" data-st="progress" aria-controls="st-progress" aria-selected="true">Progress</button><button type="button" class="ptab" role="tab" id="stab-live" data-st="live" aria-controls="st-live" aria-selected="false" tabindex="-1">Live</button><button type="button" class="ptab" role="tab" id="stab-memory" data-st="memory" aria-controls="st-memory" aria-selected="false" tabindex="-1">Memory</button><button type="button" class="ptab" role="tab" id="stab-deep" data-st="deep" aria-controls="st-deep" aria-selected="false" tabindex="-1">Deep</button>
+<button type="button" class="ptab" role="tab" id="stab-progress" data-st="progress" aria-controls="st-progress" aria-selected="true">Progress</button><button type="button" class="ptab" role="tab" id="stab-live" data-st="live" aria-controls="st-live" aria-selected="false" tabindex="-1">This session</button><button type="button" class="ptab" role="tab" id="stab-memory" data-st="memory" aria-controls="st-memory" aria-selected="false" tabindex="-1">Memory</button><button type="button" class="ptab" role="tab" id="stab-deep" data-st="deep" aria-controls="st-deep" aria-selected="false" tabindex="-1">Deep</button>
 </div>
 <section class="stpanel" role="tabpanel" id="st-progress" aria-labelledby="stab-progress">
 <div class="hero-n">
@@ -246,7 +247,9 @@
 <div class="kv" id="progKv"></div>
 </section>
 <section class="stpanel" role="tabpanel" id="st-live" aria-labelledby="stab-live" hidden>
-<div class="bigstat"><span class="live-dot" id="liveDot"></span><span class="n" id="lWpm">0</span><span class="u">words a minute, right now</span><span class="spacer"></span><span class="u" id="lPeak"></span></div>
+<div class="bigstat"><span class="live-dot" id="liveDot"></span><span class="n" id="lWpm">—</span><span class="u">words a minute on average this visit</span><span class="spacer"></span><span class="u" id="lPeak"></span></div>
+<p class="lede" id="sessNote"></p>
+<h2 class="sh">Your last answer, as you typed it</h2>
 <canvas id="spark" aria-hidden="true"></canvas>
 <div class="kv" id="liveKv"></div>
 </section>
@@ -285,9 +288,9 @@
 <!-- ================= COMMAND PALETTE ================= -->
 <div class="modal cmdk-modal" id="cmdk" hidden>
 <div class="sheet cmdk" aria-label="Jump to">
-<div class="cmdk-in"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="cmdkInput" type="text" placeholder="Jump to an essay, mode or setting…" aria-label="Search essays, modes and settings" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkList" aria-autocomplete="list"><button class="kbtn" type="button" id="cmdkX" aria-label="Close">Esc</button></div>
+<div class="cmdk-in"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="cmdkInput" type="text" placeholder="Jump to an essay, mode or setting…" aria-label="Search essays, modes and settings" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkList" aria-autocomplete="list"><button class="kbtn" type="button" id="cmdkX" aria-label="Close"><kbd class="kbonly-k">Esc</kbd><span class="touch-only">Cancel</span></button></div>
 <div class="cmdk-list" id="cmdkList" role="listbox" aria-label="Results"></div>
-<div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span class="spacer"></span><span id="cmdkCount"></span></div>
+<div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>Esc</kbd> to close</span><span class="spacer"></span><span id="cmdkCount"></span></div>
 </div>
 </div>
 

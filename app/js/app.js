@@ -169,6 +169,9 @@ adoptPos();
 
 /* ---------- task flow ---------- */
 let queue=[],task=null,phase='type',typed='',t0=0,tries=0,lastKey=0,idleT=0,autoT=0;
+/* this visit's practice (the live readout and Stats > This session): time actually practising, checks, the current run
+   of passes, the best run, and the last attempt's speed and match */
+const SESS={secs:0,att:0,pass:0,streak:0,best:0,wpmSum:0,wpmN:0,accSum:0,lastWpm:null,lastAcc:null};
 let L=null; // live telemetry for the current attempt
 /* The student is in the middle of something that a background reload of the step (cloud sync, another tab, an update)
    must not throw away: a typed or HANDWRITTEN answer in progress, marking, or the marked result on screen. */
@@ -340,13 +343,14 @@ const now=performance.now();measureKey(e.timeStamp>0&&e.timeStamp<=now?e.timeSta
 if(!t0)t0=now;
 if(lastKey){
 const gap=now-lastKey;
-if(gap<20000)S.stats.time+=gap/1000;
+if(gap<20000){S.stats.time+=gap/1000;SESS.secs+=gap/1000}
 if(L.keys>0){L.gaps.push(gap);if(L.gaps.length>80)L.gaps.shift();if(gap>1200)L.hes++;L.longest=Math.max(L.longest,gap)}
 }
 lastKey=now;window.__lastKey=now;
 const del=(e.inputType||'').startsWith('delete');
 L.keys++;if(del)L.bs++;else{const n=(e.data||' ').length;for(let i=0;i<n;i++)L.ins.push(now)}
 typed=taAll().replace(/\s*\n\s*/g,' ');
+liveSoon();
 if(e.isComposing||composing){renderTyped();return}
 taTrim();
 if(task.type==='build'&&SET.hide&&typed.length)prompt.classList.add('veil');
@@ -457,24 +461,49 @@ const left=Math.max(0,task.T.length-U.length),eta=wpm>3?left/(wpm)*60:null;
 return{wpm,burst,rhythm,mean,el,left,eta,U:U.length,pause:lastKey&&t0?now-lastKey:0};
 }
 const fmtS=s=>s==null?'—':s<60?s.toFixed(s<10?1:0)+'s':`${Math.floor(s/60)}m ${Math.round(s%60)}s`;
+const fmtClock=s=>{s=Math.round(s||0);return s<3600?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`};
+/* The live readout in the memorise view: one quiet line under the position, updating as you type. Speed and match are
+   the answer being typed (or the last one checked), then the run of passes and the time practised this visit.
+   Shown from View > Live stats (and the palette), remembered; on by default on wide screens only. */
+const LIVE_KEY='essayRecall2.liveLine';
+const LiveLine={
+  on(){let v=null;try{v=localStorage.getItem(LIVE_KEY)}catch(_){}return v==null?innerWidth>=1024&&!IS_PHONE_UA:v==='1'},
+  set(v){try{localStorage.setItem(LIVE_KEY,v?'1':'0')}catch(_){}applyPanels();renderLiveLine();announce(v?'Live stats on.':'Live stats off.')},
+};
+self.LiveLine=LiveLine;
+const IS_PHONE_UA=/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent);
+function renderLiveLine(){
+const el=$('liveLine');if(!el)return;
+const on=LiveLine.on()&&!!task;el.hidden=!on;document.body.classList.toggle('live-on',on);if(!on)return;
+const typingNow=phase==='type'&&t0;
+let wpm=SESS.lastWpm,acc=SESS.lastAcc,typing=false;
+if(typingNow){const el2=(performance.now()-t0)/1000;wpm=el2>2?typed.length/5/(el2/60):null;acc=L.acc;typing=lastKey&&performance.now()-lastKey<1500}
+const v=x=>x==null?'—':x;
+el.innerHTML=`<span class="ll-dot${typing?' on':''}" aria-hidden="true"></span><span><b>${v(wpm==null?null:Math.round(wpm))}</b> wpm</span><span><b>${v(acc==null?null:Math.round(acc*100)+'%')}</b> match</span><span><b>${SESS.streak}</b> in a row</span><span><b>${fmtClock(SESS.secs)}</b> this session</span>`;
+}
+let liveT=0;function liveSoon(){if(!liveT)liveT=setTimeout(()=>{liveT=0;renderLiveLine()},250)}
 function renderLive(){
 if(!L||!task)return;
+renderLiveLine();
 const c=liveCalc(),typing=phase==='type'&&t0&&c.pause<1500;
 $('liveDot').classList.toggle('on',!!typing);
-$('lWpm').textContent=Math.round(c.wpm);
-$('lPeak').textContent=L.peak?`peak burst ${Math.round(L.peak)}`:'';
-const cells=[
-['Burst (3s)',Math.round(c.burst)+' <small>wpm</small>'],
-['Live match',L.acc==null?'—':Math.round(L.acc*100)+'%'],
+// Stats > This session: a summary of this visit that still makes sense when read afterwards
+const avg=SESS.wpmN?Math.round(SESS.wpmSum/SESS.wpmN):null;
+$('lWpm').textContent=avg==null?'—':avg;
+$('lPeak').textContent=SESS.best?`best run ${SESS.best} in a row`:'';
+$('sessNote').textContent=SESS.att?`${SESS.att} check${SESS.att>1?'s':''} this visit, ${SESS.pass} passed, over ${fmtS(SESS.secs)} of practice.`:'Nothing checked yet this visit. Answer a step and your speed, match and run of passes show up here. To see them while you practise, switch on Live stats in View.';
+const cells=SESS.att?[
+['Checks',SESS.att],
+['Passed',`${SESS.pass} <small>${Math.round(SESS.pass/SESS.att*100)}%</small>`],
+['In a row now',SESS.streak],
+['Average match',Math.round(SESS.accSum/SESS.att*100)+'%'],
+['Time practising',fmtClock(SESS.secs)],
+['Last answer',SESS.lastWpm==null?'—':SESS.lastWpm+' <small>wpm</small>'],
+['Peak burst',L.peak?Math.round(L.peak)+' <small>wpm</small>':'—'],
 ['Rhythm',c.rhythm==null?'—':c.rhythm+'<small>/100</small>'],
-['Avg key gap',c.mean?Math.round(c.mean)+' <small>ms</small>':'—'],
 ['Backspaces',`${L.bs} <small>${L.keys?Math.round(L.bs/L.keys*100):0}%</small>`],
 ['Hesitations',L.hes+' <small>&gt;1.2s</small>'],
-['Current pause',fmtS(c.pause/1000)],
-['Longest pause',fmtS(L.longest/1000)],
-['Words left',c.left],
-['Finish in',fmtS(c.eta)],
-];
+]:[];
 $('liveKv').innerHTML=cells.map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
 $('hud').innerHTML=`<span><b>${Math.round(c.wpm)}</b>wpm</span><span><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b>match</span><span><b>${c.left}</b>left</span>`;
 $('mlDot').classList.toggle('on',!!typing);
@@ -525,6 +554,7 @@ COMPUTE.run('mark',payload,{channel:'mark',size:myTask.T.length}).then(apply,()=
 function finishCheck(res,typedNow){
 const st=S.stats,U=res.U,T=res.T,r=res.r,mode=res.mode;typed=typedNow;
 const secs=Math.max(1,(performance.now()-(t0||performance.now()))/1000),wpm=Math.round(typed.length/5/(secs/60));
+SESS.att++;SESS.accSum+=r.acc;SESS.lastWpm=secs>=2?wpm:null;SESS.lastAcc=r.acc;
 st.att++;tries++;S.started=true;st.words+=U.length;st.chars+=typed.length;st.accSum+=r.acc;st.keys+=L.keys;st.bs+=L.bs;st.hes+=L.hes;
 const lc=liveCalc();if(!L.samples.length&&lc.burst)L.peak=Math.max(L.peak,lc.burst); // lighter visuals: no live samples while typing
 st.longestPause=Math.max(st.longestPause,L.longest);st.bestBurst=Math.max(st.bestBurst,Math.round(L.peak));if(lc.rhythm!=null){st.rhythmSum+=lc.rhythm;st.rhythmN++}
@@ -551,12 +581,17 @@ st.hist.push(mode==='standard'?[Math.round(r.acc*100),pass?1:0]:[Math.round(r.ac
 const pct=Math.round(r.acc*100),card=$('card');if(!retain)rep1Pct=pct;$('choices').hidden=true;
 card.classList.remove('flash-ok','flash-bad');void card.offsetWidth;
 if(pass){
+SESS.pass++;SESS.streak++;SESS.best=Math.max(SESS.best,SESS.streak);if(U.length>=4){SESS.wpmSum+=wpm;SESS.wpmN++}
 st.pass++;st.tasks++;if(task.type==='essay')st.cps++;if(self.track){track('study');if(task.type==='para')track('paragraph-recall');if(task.type==='essay')track('essay-recall')}
 if(U.length>=4){st.wpmSum+=wpm;st.wpmN++;st.bestWpm=Math.max(st.bestWpm,wpm)}
 // a sentence counts as learned once it has been built right to the end (for a long sentence: the last chunk of half 2);
 // the whole-sentence and paragraph recalls after that are consolidation, so skipping one never undoes the progress
 if(task.type!=='build'||(task.k===task.n&&(!task.half||task.half===2)))for(let g=task.a;g<=task.b;g++)S.learned[g]=true;
-if(task.type==='build'){const w=tokens((task.pre?task.pre+' ':'')+task.text).length;if(!S.part||S.part.g!==task.a||w>S.part.w)S.part={g:task.a,w}} // partial credit
+// partial credit for the sentence being built. Only ever moves forward: a chunk passed after going Back into a sentence
+// that's already learnt (or an earlier one) must not replace the credit for the sentence in progress, or % memorised
+// would drop and come back again
+if(task.type==='build'&&!S.learned[task.a]){const w=tokens((task.pre?task.pre+' ':'')+task.text).length;
+if(!S.part||S.learned[S.part.g]||task.a>S.part.g||(task.a===S.part.g&&w>S.part.w))S.part={g:task.a,w}}
 phase='ok';typebox.classList.add('ok');card.classList.add('flash-ok');
 Pet.event(task.type==='essay'?'checkpoint':task.rep===1?'para':L.peak>75?'fast':'pass');
 if(task.rep===1&&tries===1&&!retain)confetti(false); // a full paragraph, first go: a little celebration
@@ -579,6 +614,7 @@ $('bCont').onclick=settled(advance);$('bAgain').onclick=settled(()=>retry(true))
 }
 }else{
 const g=firstErr<0?task.b:sentenceAtToken(task,firstErr);st.fails[g]=(st.fails[g]||0)+1;
+SESS.streak=0;
 phase='fail';typebox.classList.add('bad');card.classList.add('flash-bad');Pet.event('fail');Game.fail();
 showDiff(r,U,false,res);
 const qFail=res.quote&&res.quote.bad.length&&r.acc*100>=SET.strict;
@@ -751,7 +787,7 @@ function literalVariant(w){
 function pick(btn){
 if(phase!=='type'||!btn||btn.classList.contains('right')||btn.classList.contains('wrong'))return;
 const now=performance.now();if(!t0)t0=now;
-if(lastKey){const gap=now-lastKey;if(gap<20000)S.stats.time+=gap/1000;if(L.keys>0){L.gaps.push(gap);if(L.gaps.length>80)L.gaps.shift();if(gap>1200)L.hes++;L.longest=Math.max(L.longest,gap)}}
+if(lastKey){const gap=now-lastKey;if(gap<20000){S.stats.time+=gap/1000;SESS.secs+=gap/1000}if(L.keys>0){L.gaps.push(gap);if(L.gaps.length>80)L.gaps.shift();if(gap>1200)L.hes++;L.longest=Math.max(L.longest,gap)}}
 lastKey=now;L.keys++;L.ins.push(now);
 const ok=btn.dataset.ok==='1',w=ok?cWords[cIdx].orig:btn.dataset.w;
 btn.classList.add(ok?'right':'wrong');
@@ -929,7 +965,7 @@ Game.set(!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
 $('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${foc}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${foc?'On: just the essay and your progress':'Off: live speed and progress figures shown'}</small></span></button><div class="ehead">Show</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.panel==='map'?'Sentence map':p.dataset.name)).join('')+
-T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
+T('id="mLive"',LiveLine.on(),'Live stats while you practise')+T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
 `<hr>`+T('id="mGame"',SET.gamify,'Arcade mode (a retro platformer)');
 requestAnimationFrame(()=>{placeCaret();drawSpark()});
 save();
@@ -955,13 +991,26 @@ if(window.ResizeObserver){const ro=new ResizeObserver(es=>es.forEach(e=>{if(!e.t
 addEventListener('resize',()=>['panelMenu','moreMenu'].forEach(id=>fitPop($(id))));
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.menu'))return;for(const id of ['panelMenu','moreMenu','keysPop'])$(id).hidden=true;$('btnKeys').setAttribute('aria-expanded',false);document.body.classList.remove('kpop')},true);
 $('btnPanels').onclick=e=>{e.stopPropagation();const p=$('panelMenu');p.hidden=!p.hidden;$('moreMenu').hidden=true;fitPop(p)};
-$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus)self.track&&track('focus');announce(SET.focus?'Focus on: just the essay and its outline.':'Focus off.')}});
+$('panelMenu').addEventListener('pointermove',e=>{const t=e.target.closest('.focustile');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')});
+$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){const tile=e.target.closest('#mFocusBtn').getBoundingClientRect();SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus){self.track&&track('focus');lockIn(tile.right-30,tile.top+tile.height/2)}announce(SET.focus?'Focus on: just the essay and its outline.':'Focus off.')}});
 $('panelMenu').addEventListener('change',e=>{
 const t=e.target;
 if(t.id==='mGame'){setGame(t.checked);return}
+if(t.id==='mLive'){LiveLine.set(t.checked);return}
 else{const id=t.dataset.p;SET.hidden=SET.hidden.filter(x=>x!==id);if(!t.checked)SET.hidden.push(id);if(t.checked){SET.focus=false;hwPanels=true}}
 applyPanels();
 });
+/* Focus on: two thin sky rings spread out from the switch and a quiet 'Locked in' settles near the top, then go (about
+   1.2 s). Transform and opacity only, no blur, so it's cheap on old iPads; skipped with reduced motion or lighter visuals. */
+function lockIn(x,y){
+if(document.body.classList.contains('reduce')||document.body.classList.contains('lite')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+document.querySelectorAll('.lockin').forEach(n=>n.remove());
+const far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+const o=document.createElement('div');o.className='lockin';o.setAttribute('aria-hidden','true');
+o.style.cssText=`--x:${x}px;--y:${y}px;--s:${(far*2/100).toFixed(2)}`;
+o.innerHTML='<i></i><i></i><b>Locked in</b>';
+document.body.appendChild(o);setTimeout(()=>o.remove(),1500);
+}
 /* game mode on/off: from the Panels menu (desktop) or the ⋯ menu (phones) */
 function setGame(on){
 if(on&&document.body.classList.contains('hw')){toast('Handwriting works in normal mode. Switch to typing to play game mode.');return}
@@ -1344,12 +1393,15 @@ function applyA11y(){
   const red=reduceOn();
   document.body.classList.toggle('reduce',red);self.RECALL_REDUCE=red;
   const lite=liteOn();document.body.classList.toggle('lite',lite);self.RECALL_LITE=lite;
+  // the light theme's faint glow: off when lighter visuals are switched on (or turned on because typing was slow), not
+  // merely because this is a tablet (the glow is a static picture, it costs nothing while typing)
+  document.body.classList.toggle('noglow',SET.lite===true||(SET.lite==null&&autoLite()));
   document.body.classList.toggle('hc',!!SET.hc);
   document.body.classList.toggle('plain',!!SET.plainInput);
   document.documentElement.style.setProperty('--fs',SET.fs);
   const dark=SET.theme==='dark'||(SET.theme==null&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.body.classList.toggle('dark',dark);document.documentElement.classList.toggle('dark',dark||!!SET.gamify);
-  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark||SET.gamify?'#131312':'#fbfbf9';
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark||SET.gamify?'#131312':'#f4f9ff';
   if(window.bgRepaint)bgRepaint();
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if(SET.reduce==null)applyA11y()});

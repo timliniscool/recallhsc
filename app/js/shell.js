@@ -56,6 +56,7 @@ function paintSide(){
   if(!body.querySelector('.modal:not([hidden])'))$('side').inert=!open;
 }
 function toggleSide(force,refocus){
+  body.classList.add('side-anim');clearTimeout(toggleSide.t);toggleSide.t=setTimeout(()=>body.classList.remove('side-anim'),400); // only a tap animates the sheet (never a resize or the first frame)
   if(narrow()){const o=force==null?!body.classList.contains('side-open'):!!force;if(o)closeRail();body.classList.toggle('side-open',o);paintSide();
     if(o)setTimeout(()=>{const a=$('side').querySelector('.nav.on')||$('btnCmdk');if(a)a.focus({preventScroll:true})},60);else if(refocus)$('btnSide').focus({preventScroll:true})}
   else{sideOff=force==null?!sideOff:!force;try{localStorage.setItem(SIDE_KEY,sideOff?'1':'0')}catch(_){}paintSide();if(refocus)$(sideOff?'btnSide':'sideClose').focus({preventScroll:true})}
@@ -136,61 +137,86 @@ $('statTabs').addEventListener('keydown',e=>{
 });
 function statsShown(tab){let t=tab;if(!t)try{t=localStorage.getItem(ST_KEY)}catch(_){}statTab(t||'progress');try{renderSide()}catch(_){}scrollTo(0,0)}
 
-/* ---------- command palette ---------- */
+/* ---------- command palette ----------
+   Empty: a short list (recent picks, suggestions for right now, your essays). Typing: every match, best first, with the
+   matched letters highlighted. One quiet detail per row. Arrow keys / Enter / Esc on a keyboard; big rows on touch. */
 let rows=[],sel=0,scope=null;
 const input=$('cmdkInput'),list=$('cmdkList');
+const RECENT_KEY='essayRecall2.cmdkRecent';
+const recent=()=>{try{const r=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]');return Array.isArray(r)?r.filter(x=>typeof x==='string').slice(0,8):[]}catch(_){return[]}};
+function remember(id){const r=[id,...recent().filter(x=>x!==id)].slice(0,8);try{localStorage.setItem(RECENT_KEY,JSON.stringify(r))}catch(_){}}
 function sources(){
-  const out=[],add=(g,icon,label,run,meta,kw)=>out.push({g,icon,label,run,meta:meta||'',kw:kw||''});
-  allEssays().forEach((e,i)=>add('Essays','doc',e.title,()=>{if(SET.view!=='mem')setView('mem');switchEssay(e.id)},`${e.id===ACTIVE?'Current · ':''}${pctOf(e.id)}%${i<9?` · ${APPLE?'⌥':'Alt+'}${i+1}`:''}`,'essay switch'));
-  add('Essays','plus','Upload an essay',openUpload,'','new add paste');
-  add('Essays','list','Manage essays',()=>openEssay(),'','library edit delete back up restore');
-  add('Essays','top','Choose where to start',()=>{if(SET.view!=='mem')setView('mem');openModal()},'','start sentence beginning');
+  const out=[],add=(g,icon,label,run,meta,kw,id,sug)=>out.push({g,icon,label,run,meta:meta||'',kw:kw||'',id:id||g+':'+label,sug:!!sug});
+  allEssays().forEach(e=>add('Essays','doc',e.title,()=>{if(SET.view!=='mem')setView('mem');switchEssay(e.id)},e.id===ACTIVE?'Current':`${pctOf(e.id)}%`,'essay switch','essay:'+e.id));
+  add('Essays','plus','Upload an essay',openUpload,'','new add paste','upload');
+  add('Essays','list','Manage essays',()=>openEssay(),'','library edit delete back up restore','manage');
+  add('Essays','top','Choose where to start',()=>{if(SET.view!=='mem')setView('mem');openModal()},'','start sentence beginning','start');
   if(scope==='essays')return out;
-  for(const[k,m]of Object.entries(MODES))add('Modes',m.icon,m.name,()=>setStudy(k),SET.view==='mem'&&SET.study===k?'Current':'','study mode memorise recall');
-  add('Pages','list','Outline',()=>{if(SET.view!=='mem')setView('mem');openRail()},'','sentence map outline jump');
-  add('Pages','stats','Stats',()=>setView('stats'),SET.view==='stats'?'Current':'','progress');
-  add('Pages','book','Rubric guide',()=>setView('guide'),SET.view==='guide'?'Current':'','rubric nesa module');
-  for(const[id,a,b]of GNAV)add('Rubric guide','book',a,()=>{SET.gsec=id;saveSettings();setView('guide')},b,'guide');
-  [['progress','Progress'],['live','Live typing'],['memory','Memory profile'],['deep','Deep stats']].forEach(([t,n])=>add('Stats','stats',n,()=>{setView('stats');statsShown(t)},'','stats'));
-  add('View','moon',focusOn()?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels()},'','focus panels live');
-  add('View','sidebar',narrow()?'Open the menu':sideOff?'Show the sidebar':'Hide the sidebar',()=>toggleSide(narrow()?true:null),'','sidebar navigation menu');
-  add('View','game',SET.gamify?'Leave arcade mode':'Arcade mode',()=>{if(SET.view!=='mem')setView('mem');setGame(!SET.gamify)},'','game gamify retro');
-  add('View','tap',choiceOn()?'Answer by typing':'Answer by tapping words',()=>setChoice(!choiceOn()),'','choice tap pick');
-  if(self.HW)add('View','pen',HW.on()?'Switch to typing':'Write answers by hand',()=>{if(SET.view!=='mem')setView('mem');HW.setOn(!HW.on())},'','handwriting pen pencil write hand stylus');
-  [['study','Study','chunks'],['marking','Marking','target'],['display','Display','eye'],['sync','Sync','cloud'],['app','App','install']].forEach(([t,n,i])=>add('Settings',i,n,()=>openSettings(t),'Settings','settings preferences'));
-  [['auto','Theme: match device'],['light','Theme: light'],['dark','Theme: dark']].forEach(([v,n])=>add('Settings',v==='dark'?'moon':'sun',n,()=>{SET.theme=v==='auto'?null:v;saveSettings();applyA11y();const b=$('sTheme').querySelector(`[data-v="${v}"]`);if(b)b.click()},(SET.theme||'auto')===v?'Current':'','appearance dark light mode'));
-  add('Help','keys','Keyboard shortcuts',()=>{if(SET.view!=='mem')setView('mem');setTimeout(()=>toggleKeys(true),30)},'','keys');
-  add('Help','help','How it works',showHowto,'','help intro');
-  if(!$('mInstall').hidden)add('Help','install','Install app',()=>self.RecallPWA&&RecallPWA.install(),'','pwa offline');
+  for(const[k,m]of Object.entries(MODES)){const cur=SET.view==='mem'&&SET.study===k;add('Modes',m.icon,m.name,()=>setStudy(k),cur?'Current':'','study mode memorise recall','mode:'+k,!cur)}
+  if(self.HW)add('Modes','pen',HW.on()?'Switch to typing':'Write answers by hand',()=>{if(SET.view!=='mem')setView('mem');HW.setOn(!HW.on())},'','handwriting pen pencil write hand stylus type keyboard','hw',true);
+  add('Pages','list','Outline',()=>{if(SET.view!=='mem')setView('mem');openRail()},'','sentence map outline jump','outline',true);
+  add('Pages','stats','Stats',()=>setView('stats'),SET.view==='stats'?'Current':'','progress','stats',SET.view!=='stats');
+  add('Pages','book','Rubric guide',()=>setView('guide'),SET.view==='guide'?'Current':'','rubric nesa module','guide');
+  for(const[id,a,b]of GNAV)add('Rubric guide','book',a,()=>{SET.gsec=id;saveSettings();setView('guide')},b,'guide','guide:'+id);
+  [['progress','Progress'],['live','This session'],['memory','Memory profile'],['deep','Deep stats']].forEach(([t,n])=>add('Stats','stats',n,()=>{setView('stats');statsShown(t)},'','stats','stats:'+t));
+  add('View','moon',focusOn()?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels()},'','focus panels','focus',true);
+  if(self.LiveLine)add('View','spark',LiveLine.on()?'Hide live stats':'Show live stats',()=>LiveLine.set(!LiveLine.on()),'','live speed wpm match streak session','live');
+  add('View','sidebar',narrow()?'Open the menu':sideOff?'Show the sidebar':'Hide the sidebar',()=>toggleSide(narrow()?true:null),'','sidebar navigation menu','side');
+  add('View','game',SET.gamify?'Leave arcade mode':'Arcade mode',()=>{if(SET.view!=='mem')setView('mem');setGame(!SET.gamify)},'','game gamify retro','game');
+  add('View','tap',choiceOn()?'Answer by typing':'Answer by tapping words',()=>setChoice(!choiceOn()),'','choice tap pick','choice');
+  [['study','Study','chunks'],['marking','Marking','target'],['display','Display','eye'],['sync','Sync','cloud'],['app','App','install']].forEach(([t,n,i])=>add('Settings',i,'Settings: '+n,()=>openSettings(t),'','settings preferences','set:'+t,t==='study'));
+  [['auto','Theme: match device'],['light','Theme: light'],['dark','Theme: dark']].forEach(([v,n])=>add('Settings',v==='dark'?'moon':'sun',n,()=>{SET.theme=v==='auto'?null:v;saveSettings();applyA11y();const b=$('sTheme').querySelector(`[data-v="${v}"]`);if(b)b.click()},(SET.theme||'auto')===v?'Current':'','appearance dark light mode','theme:'+v));
+  add('Help','keys','Keyboard shortcuts',()=>{if(SET.view!=='mem')setView('mem');setTimeout(()=>toggleKeys(true),30)},'','keys','keys');
+  add('Help','help','How it works',showHowto,'','help intro','help');
+  if(!$('mInstall').hidden)add('Help','install','Install app',()=>self.RecallPWA&&RecallPWA.install(),'','pwa offline','install');
+  return out;
+}
+// the short list shown before anything is typed
+function shortList(all){
+  if(scope==='essays')return all.map(r=>({...r,g:'Essays'}));
+  const byId=new Map(all.map(r=>[r.id,r])),seen=new Set(),out=[];
+  const push=(r,g)=>{if(r&&!seen.has(r.id)){seen.add(r.id);out.push({...r,g})}};
+  recent().map(id=>byId.get(id)).filter(Boolean).slice(0,3).forEach(r=>push(r,'Recent'));
+  all.filter(r=>r.sug).slice(0,5).forEach(r=>push(r,'Suggested'));
+  const ess=all.filter(r=>r.id.startsWith('essay:'));ess.slice(0,4).forEach(r=>push(r,'Essays'));
+  if(ess.length>4)push(byId.get('manage'),'Essays');
   return out;
 }
 function score(r,q){
   if(!q)return 1;
   const hay=(r.label+' '+r.g+' '+r.kw).toLowerCase(),lab=r.label.toLowerCase();
   let s=0;for(const t of q.split(/\s+/).filter(Boolean)){const i=hay.indexOf(t);if(i<0){ // initials / in-order letters
-      let k=0;for(const c of lab)if(c===t[k])k++;if(k<t.length)return 0;s+=1}else s+=i===0||lab.startsWith(t)?6:lab.includes(t)?4:2}
+      let k=0;for(const c of lab)if(c===t[k])k++;if(k<t.length)return 0;s+=1}else s+=i===0||lab.startsWith(t)?6:new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(lab)?5:lab.includes(t)?4:2}
   return s;
 }
+// the label with the typed words marked (first match of each word)
+function hl(label,q){
+  const L=label.toLowerCase(),marks=[];
+  for(const t of q.split(/\s+/).filter(Boolean)){const i=L.indexOf(t);if(i>=0)marks.push([i,i+t.length])}
+  marks.sort((a,b)=>a[0]-b[0]);let html='',p=0;
+  for(const[a,b]of marks){if(a<p)continue;html+=escH(label.slice(p,a))+'<mark>'+escH(label.slice(a,b))+'</mark>';p=b}
+  return html+escH(label.slice(p));
+}
 function render(){
-  const q=input.value.trim().toLowerCase();
-  rows=sources().map(r=>({...r,s:score(r,q)})).filter(r=>r.s>0);
-  if(q)rows.sort((a,b)=>b.s-a.s);
+  const q=input.value.trim().toLowerCase(),all=sources();
+  if(q){rows=all.map(r=>({...r,s:score(r,q)})).filter(r=>r.s>0);rows.sort((a,b)=>b.s-a.s);rows=rows.slice(0,40)}
+  else rows=shortList(all);
   sel=Math.min(sel,Math.max(0,rows.length-1));
   let html='',g='';
   rows.forEach((r,i)=>{if(!q&&r.g!==g){g=r.g;html+=`<div class="cg" role="presentation">${escH(g)}</div>`}
-    html+=`<button type="button" class="co" role="option" id="co-${i}" data-i="${i}" aria-selected="${i===sel}" tabindex="-1">${ic(r.icon)}<span class="cl">${escH(r.label)}</span>${r.meta?`<span class="cm">${escH(r.meta)}</span>`:''}</button>`});
-  list.innerHTML=html||`<div class="cmdk-empty">Nothing matches “${escH(input.value)}”</div>`;
+    html+=`<button type="button" class="co" role="option" id="co-${i}" data-i="${i}" aria-selected="${i===sel}" tabindex="-1">${ic(r.icon)}<span class="cl">${q?hl(r.label,q):escH(r.label)}</span>${r.meta?`<span class="cm">${escH(r.meta)}</span>`:q?`<span class="cm">${escH(r.g)}</span>`:''}</button>`});
+  list.innerHTML=html||`<div class="cmdk-empty"><b>No results for “${escH(input.value)}”</b><span>Try an essay title, a mode or a setting.</span></div>`;
   input.setAttribute('aria-activedescendant',rows.length?'co-'+sel:'');
-  $('cmdkCount').textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}`:'';
+  $('cmdkCount').textContent=q?(rows.length?`${rows.length} result${rows.length>1?'s':''}`:''):'';
   const el=$('co-'+sel);if(el)el.scrollIntoView({block:'nearest'});
 }
 function move(d){if(!rows.length)return;sel=(sel+d+rows.length)%rows.length;list.querySelectorAll('.co').forEach(b=>b.setAttribute('aria-selected',String(+b.dataset.i===sel)));input.setAttribute('aria-activedescendant','co-'+sel);const el=$('co-'+sel);if(el)el.scrollIntoView({block:'nearest'})}
-function run(i){const r=rows[i];if(!r)return;closePalette();setTimeout(()=>r.run(),0)}
+function run(i){const r=rows[i];if(!r)return;remember(r.id);closePalette();setTimeout(()=>r.run(),0)}
 function openPalette(sc){
   if(narrow()&&body.classList.contains('side-open'))toggleSide(false);
   closeRail();modeOpen(false);
   scope=sc||null;sel=0;input.value='';
-  input.placeholder=scope==='essays'?'Switch to an essay…':'Jump to an essay, mode or setting…';
+  input.placeholder=scope==='essays'?'Switch to an essay…':innerWidth<520?'Search essays, modes, settings…':'Jump to an essay, mode or setting…';
   if(scope==='essays'){const i=allEssays().findIndex(e=>e.id===ACTIVE);sel=Math.max(0,i)}
   render();$('cmdk').hidden=false;
   requestAnimationFrame(()=>input.focus({preventScroll:true}));
