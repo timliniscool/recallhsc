@@ -44,6 +44,6 @@ test('music: imported figure, self-marked list after Check',async({page})=>{
   await openApp(page,{seed:{lib:[{id:'m2',title:'Modern',text:'The texture thins (Fig. 1) [[fig:fx1]] at the end.',kind:'essay',updated:1}],figs:{fx1:fig},active:'m2','state.m2':{startG:0,g:1,ti:0,learned:[],started:true}},raw:{figMode:'"tap"'}});
   await page.locator('#frecCheck').click();
   await expect(page.locator('.frec-x li').first()).toBeVisible();
-  await expect(page.locator('#frecRight svg')).toBeVisible({timeout:30000});
+  await expect(page.locator('#frecRight .definition-scale')).toBeVisible({timeout:30000});
   await scan(page,'music result','#card');
 });

@@ -218,7 +218,7 @@ function renderTask(task,promptEl){
   promptEl.querySelector('.frec-mode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.disabled||b.dataset.mode===R.mode)return;R.mode=b.dataset.mode;lsTry('figMode',R.mode);renderTask(task,promptEl)};
   promptEl.querySelector('.frec-hint').onclick=e=>{const b=e.target.closest('[data-hint]');if(!b)return;setHintFor(fig.id,b.dataset.hint);renderTask(task,promptEl)};
   promptEl.querySelector('.frec-opts').hidden=mode!=='write';
-  const area=$('frecArea'),nx=(fig.extras||[]).length,xnote=nx?` After checking, you tick off ${nx} thing${nx>1?'s':''} the app can’t check (like ${h(fig.extras[0].text.replace(/\s*\(b\..*\)$/,'').toLowerCase().slice(0,60))}).`:'';
+  const area=$('frecArea'),nx=(fig.extras||[]).length,xnote=nx?` After checking, you tick off ${nx} thing${nx>1?'s':''} the app can’t check (like ${h((t=>t[0].toLowerCase()+t.slice(1))(fig.extras[0].text.replace(/\s*\(b\..*\)$/,'')).slice(0,60))}).`:'';
   if(mode==='self'){
     area.innerHTML=`<p class="frec-note">Write the figure on paper (or in your head), then reveal it and tick off what you got right.${checkable(fig)?'':' (This figure has nothing the app can read automatically.)'}</p>`;
     $('frecFoot').innerHTML=`<span class="spacer"></span><button class="btn primary" id="frecCheck">Reveal</button>`;
