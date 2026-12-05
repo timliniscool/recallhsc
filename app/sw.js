@@ -19,7 +19,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='d45f3d0e91da';
+const ASSET_HASH='2f7f16690580';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -58,6 +58,8 @@ self.addEventListener('install',e=>{
     const c=await caches.open(SHELL);
     // cache:'reload' bypasses the HTTP cache so a new version never precaches stale files
     await c.addAll(PRECACHE.map(u=>new Request(u,{cache:'reload'})));
+    // music trial: take over straight away, so one reload always gives the newest version (exam this week)
+    self.skipWaiting();
   })());
   // no skipWaiting here: the page decides when to switch. Right after it opens it switches straight away;
   // once the student is using it, it offers an Update button instead (see js/pwa/pwa.js)

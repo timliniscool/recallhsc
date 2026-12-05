@@ -259,7 +259,7 @@ function ensureModal(){
   // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
   modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
-<span id="calProg" class="snote" aria-live="polite"></span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
+<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v5 · Eraser + Submit</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
 <div id="calBody" class="calbody"></div><div id="calNav" class="calnav" hidden></div></div>`;
   document.body.appendChild(modal);
   $('calClose').onclick=close;
