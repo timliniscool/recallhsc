@@ -159,3 +159,8 @@ body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#
 .modal.calmodal .calnav{flex:none!important;position:static!important}
 .modal.calmodal .calnav[hidden]{display:none!important}
 .modal.calmodal .calnav:not([hidden]){display:flex!important}
+/* iPad WebKit: the writing pad's canvas could paint over the action bar (composited layers escape overflow clipping in
+   a rounded, fixed sheet). The body is its own clipped stacking context and the bar sits on a layer above it. */
+.modal.calmodal .calbody{position:relative!important;z-index:0!important;isolation:isolate;contain:paint;transform:translateZ(0)}
+.modal.calmodal .calnav{position:relative!important;z-index:20!important;background:var(--surface,#fff)!important;transform:translateZ(0);box-shadow:0 -8px 16px -12px rgba(0,0,0,.35)}
+.modal.calmodal .calsheet .sheet-head{position:relative!important;z-index:20!important;background:var(--surface,#fff)}
