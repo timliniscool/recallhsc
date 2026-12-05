@@ -715,6 +715,20 @@ body:not(.hw) .card-head .hwbar{display:none}
 body.hw .prompt{max-width:var(--canvas)}
 .hwstats{display:inline-flex;align-items:center;gap:6px;padding:4px 0;color:var(--muted);font-size:var(--t2)}
 .hwstats .ic{width:14px;height:14px}
+/* finger or mouse writing (no pen seen in this visit): touches draw, so the browser mustn't pan; two fingers scroll (js) */
+.hwsheet.fingers #hwCanvas{touch-action:none}
+/* the opt-in line for samples (main site only; the beta shares by default): plain text and a switch, no box */
+.hwask{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:var(--t2);color:var(--muted)}
+.hwask label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--ink-2)}
+.hwask a{color:var(--muted)}
+.hwaskx{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:var(--r2);background:none;color:var(--muted)}
+.hwaskx .ic{width:14px;height:14px}
+/* the mode switcher's Write by hand switch: a quiet row under the modes */
+.modepop .mhw{margin-top:6px;padding-top:8px;padding-bottom:8px;min-height:52px;border-top:1px solid var(--line);border-radius:0}
+.modepop .mhw[hidden]{display:none}
+.mhw-t{display:flex;flex-direction:column;gap:3px}
+.mhw-t small{font:400 var(--t2)/1.35 var(--sans);color:var(--muted)}
+.modepop .mhw+.modemore{border-top:0;padding-top:4px;margin-top:0}
 
 /* ---------- narrow: iPad split view, phones ---------- */
 @media (max-width:760px){

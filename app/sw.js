@@ -5,7 +5,9 @@
      sw.js, installs the new set alongside the old one, and waits. The page shows "An update is available";
      nothing reloads until the student taps Update. Old and new files are never mixed.
    - Google Fonts: stylesheet stale-while-revalidate, font files cache-first (open-licence fonts).
-   - Handwriting model (models/): cache-first in its own cache that survives app updates (named by model version).
+   - Handwriting model (models/) and its runtime (js/vendor/transformers/: ONNX Runtime's .wasm and .mjs loaders,
+     Transformers.js): never precached. Cache-first, on first use only, in their own cache that survives app updates
+     (named by model version), so a new app version never downloads them again.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
@@ -16,8 +18,9 @@ const ASSET_HASH='a0a34518e94b';
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
 const SHELL='recallhsc-shell-'+SITE+'@'+VERSION+'-'+ASSET_HASH; // '@' ends the site name, so 'recallhsc@' never matches 'recallhsc-beta@'
 const FONTS='recallhsc-fonts-v1';
-// the handwriting reader's model (~107 MB, models/): its own cache, kept across app updates and replaced only when
-// the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
+// the handwriting reader's model (~107 MB, models/) and runtime (js/vendor/transformers/, ~70 MB of .wasm): their own
+// cache, kept across app updates and replaced only when it's renamed. Bump this together with MODEL_VERSION in
+// js/handwriting/handwriting.js, and ALSO whenever anything in js/vendor/transformers/ changes.
 const MODEL='recallhsc-model-'+SITE+'@r8'; // per site, like the shell: one site's update never deletes another's model
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
@@ -69,7 +72,7 @@ self.addEventListener('fetch',e=>{
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
   // the music trial (/beta/music/) has its own service worker
   if(url.pathname===scope.pathname+'music'||url.pathname.startsWith(scope.pathname+'music/'))return;
-  if(url.pathname.startsWith(scope.pathname+'models/')){e.respondWith(cacheFirst(req,MODEL));return}
+  if(url.pathname.startsWith(scope.pathname+'models/')||url.pathname.startsWith(scope.pathname+'js/vendor/transformers/')){e.respondWith(cacheFirst(req,MODEL));return}
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
 });

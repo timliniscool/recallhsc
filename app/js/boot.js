@@ -40,7 +40,8 @@ applyChoice();
 loadTask();
 // a link to #stats or #guide opens that view; otherwise the last one used (recorded without adding history)
 setView(viewOfHash(location.hash)||SET.view,{replace:true});
-document.documentElement.classList.remove('booting');
+// shown once every script has run (handwriting, sync… come after this file), so nothing changes after the first frame
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('booting'),{once:true});else document.documentElement.classList.remove('booting');
 if(!ls.get('seen'))showHowto();
 else if(!S.started&&!hasProgress()&&SET.view==='mem')openModal();
 else if(!S.started&&hasProgress()){S.started=true;save()}

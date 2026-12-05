@@ -137,6 +137,7 @@
 <button class="mopt" type="button" data-view="mem" data-study="chunks"><span class="nl">Memorise chunks</span><small>Build each sentence a few words at a time</small></button>
 <button class="mopt" type="button" data-view="mem" data-study="para"><span class="nl">Paragraph</span><small>Recall one whole paragraph from memory</small></button>
 <button class="mopt" type="button" data-view="mem" data-study="essay"><span class="nl">Full essay</span><small>Recall the whole essay, start to finish</small></button>
+<label class="mhw" hidden><span class="mhw-t"><span>Write by hand</span><small>On lined paper, like the exam</small></span><input type="checkbox" class="sw" id="mHwT"></label>
 <p class="modemore">More ways to practise are on the way.</p>
 </div></div>
 <span class="spacer"></span>
@@ -306,6 +307,7 @@
 <div class="set"><span class="sl"><span class="st">Essay checkpoints</span><small>Recall the whole essay so far at the end of each section</small></span><div class="seg sopt2" id="sEssay" role="radiogroup" aria-label="Essay checkpoints"><button type="button" data-v="on" role="radio">On</button><button type="button" data-v="off" role="radio">Off</button></div></div>
 <div class="set"><span class="sl"><span class="st">Hide the prompt as I answer</span><small>The sentence fades once you start typing or writing</small></span><div class="seg sopt2" id="sHide" role="radiogroup" aria-label="Hide the prompt"><button type="button" data-v="on" role="radio">Hide</button><button type="button" data-v="off" role="radio">Show</button></div></div>
 <div class="set"><span class="sl"><span class="st">Answer by</span><small>Typing, or tapping each next word. Tap words is the default on phones</small></span><div class="seg sopt2" id="sChoice" role="radiogroup" aria-label="Answer by"><button type="button" data-v="off" role="radio">Type</button><button type="button" data-v="on" role="radio">Tap words</button></div></div>
+<label class="set" id="hwRow" hidden><span class="sl"><span class="st">Write answers by hand</span><small>With a pen, your finger or a mouse, on lined paper, like the exam. On by default on tablets</small></span><input type="checkbox" class="sw" id="sHw"></label>
 </section>
 <section class="scard" aria-labelledby="sgHints"><h3 id="sgHints">Hints</h3>
 <div class="set"><span class="sl"><span class="st">Hint shows</span><small>The next word, or just its first letter</small></span><div class="seg sopt2" id="sHintFirst" role="radiogroup" aria-label="Hint shows"><button type="button" data-v="off" role="radio">Whole word</button><button type="button" data-v="on" role="radio">First letter</button></div></div>
@@ -355,11 +357,8 @@
 <p class="snote" id="installHelp" hidden></p>
 <p class="snote" id="offlineNote"></p>
 </section>
-<section class="scard" aria-labelledby="sgHw"><h3 id="sgHw">Handwriting <small>(beta)</small></h3>
-<label class="set" id="hwRow" hidden><span class="sl"><span class="st">Handwriting with Apple Pencil</span><small>(practise writing answers by hand, like the exam)</small></span><input type="checkbox" class="sw" id="sHw"></label>
-<label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>Pictures of your writing and what it should say, to improve the reader. Anonymous unless you’re signed in. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
-</section>
 <section class="scard" aria-labelledby="sgPriv"><h3 id="sgPriv">Privacy</h3>
+<label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>On in the beta unless you switch it off. Pictures of your writing and what it should say, to improve the reader. Anonymous unless you’re signed in. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
 <label class="set" id="statsRow"><span class="sl"><span class="st">Anonymous usage stats</span><small>Page visits and features used. No cookies, never your essays</small></span><input type="checkbox" class="sw" id="sStats"></label>
 </section>
 <p class="snote sver" id="verLine" aria-live="polite"></p>

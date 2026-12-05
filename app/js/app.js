@@ -64,7 +64,7 @@ const g=st.game&&typeof st.game==='object'?{level:Math.max(0,num(st.game.level)|
 if(g&&st.game.marks&&typeof st.game.marks==='object')for(const[k,v]of Object.entries(st.game.marks))if(/^\d+$/.test(k)&&['step','flag','castle'].includes(v))g.marks[k]=v;
 return{startG:Math.max(0,num(st.startG)|0),g:Math.max(0,num(st.g)|0),ti:Math.max(0,num(st.ti)|0),learned:(Array.isArray(st.learned)?st.learned:[]).map(Boolean),
 started:!!st.started,nS:num(st.nS),stats:o,game:g,resetAt:num(st.resetAt),epoch:Math.max(0,num(st.epoch)|0),rev:typeof st.rev==='string'&&/^r[0-9a-f]{1,32}$/.test(st.rev)?st.rev:undefined,part:st.part&&typeof st.part==='object'?{g:Math.max(0,num(st.part.g)|0),w:Math.max(0,num(st.part.w)|0)}:null,posAt:Math.max(0,num(st.posAt)),
-// handwriting (beta) keeps its own statistics; it never changes the typing ones
+// handwriting keeps its own statistics; it never changes the typing ones
 hw:(()=>{const h=st.hw&&typeof st.hw==='object'?st.hw:{};return{att:Math.max(0,num(h.att)|0),pass:Math.max(0,num(h.pass)|0),words:Math.max(0,num(h.words)),secs:Math.max(0,num(h.secs)),strokes:Math.max(0,num(h.strokes)|0),bestWpm:Math.max(0,num(h.bestWpm))}})()};
 }
 /* settings from storage or a backup file are untrusted: whitelist, type-check and clamp every field (idempotent) */
@@ -237,7 +237,7 @@ $('ctx').innerHTML=task.drill==='essay'?`<span class="pn">Whole essay</span><spa
 $('tools').style.display='';
 $('btnBack').disabled=task.drill?!(task.drill==='para'&&task.p>0):S.g===0&&S.ti===0;$('btnHint').disabled=false;
 }
-// the verb for answering: 'Write' while handwriting with Apple Pencil (beta), otherwise 'Type'
+// the verb for answering: 'Write' while handwriting, otherwise 'Type'
 const WRITING=()=>document.body.classList.contains('hw'),VERB=()=>WRITING()?'Write':'Type';
 // "IQTVE" for quote + evaluation units in essays; neutral wording for intros, conclusions and creative pieces
 function unitLabel(t,short){
@@ -912,18 +912,23 @@ if(g<S.startG)S.startG=g;S.g=g;S.ti=0;S.started=true;closeModal();loadTask()}
 const PANELS=[...document.querySelectorAll('.panel[data-panel]')];
 /* The outline rail (right) holds the Outline (sentence map) and compact Progress / Live / Memory / Recent cards.
    SET.hidden lists the cards switched off in the View menu; Focus keeps only the Outline. When nothing is left the
-   rail closes and the canvas takes the room. Full versions of every card live on the Stats page. */
+   rail closes and the canvas takes the room. Full versions of every card live on the Stats page.
+   While handwriting is on, the page uses the Focus layout (more room for the paper) without changing the saved Focus
+   setting. Turning Focus off, or a card on, brings the cards back for this visit. */
+let hwPanels=false;
+const focusOn=()=>!!SET.focus||(!!(self.HW&&HW.on&&HW.on())&&!hwPanels);
 function applyPanels(){
-PANELS.forEach(p=>{const id=p.dataset.panel;p.classList.toggle('hide',SET.hidden.includes(id)||(!!SET.focus&&id!=='map'))});
+const foc=focusOn();
+PANELS.forEach(p=>{const id=p.dataset.panel;p.classList.toggle('hide',SET.hidden.includes(id)||(foc&&id!=='map'))});
 document.body.classList.toggle('rail-off',!PANELS.some(p=>!p.classList.contains('hide')));
 document.body.classList.toggle('rail-dock',PANELS.some(p=>p.classList.contains('mini')&&!p.classList.contains('hide')));
 document.body.classList.toggle('map-off',SET.hidden.includes('map'));
-document.body.classList.toggle('focus',!!SET.focus);
+document.body.classList.toggle('focus',foc);
 $('pet').classList.toggle('hidden',SET.hidden.includes('pet'));
 Game.set(!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
-$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${SET.focus?'On: just the essay and your progress':'Off: live speed and progress figures shown'}</small></span></button><div class="ehead">Show</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.panel==='map'?'Sentence map':p.dataset.name)).join('')+
+$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${foc}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${foc?'On: just the essay and your progress':'Off: live speed and progress figures shown'}</small></span></button><div class="ehead">Show</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.panel==='map'?'Sentence map':p.dataset.name)).join('')+
 T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
 `<hr>`+T('id="mGame"',SET.gamify,'Arcade mode (a retro platformer)');
 requestAnimationFrame(()=>{placeCaret();drawSpark()});
@@ -950,11 +955,11 @@ if(window.ResizeObserver){const ro=new ResizeObserver(es=>es.forEach(e=>{if(!e.t
 addEventListener('resize',()=>['panelMenu','moreMenu'].forEach(id=>fitPop($(id))));
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.menu'))return;for(const id of ['panelMenu','moreMenu','keysPop'])$(id).hidden=true;$('btnKeys').setAttribute('aria-expanded',false);document.body.classList.remove('kpop')},true);
 $('btnPanels').onclick=e=>{e.stopPropagation();const p=$('panelMenu');p.hidden=!p.hidden;$('moreMenu').hidden=true;fitPop(p)};
-$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){SET.focus=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus)self.track&&track('focus');announce(SET.focus?'Focus on: just the essay and its outline.':'Focus off.')}});
+$('panelMenu').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#mFocusBtn')){SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels();$('mFocusBtn').focus();if(SET.focus)self.track&&track('focus');announce(SET.focus?'Focus on: just the essay and its outline.':'Focus off.')}});
 $('panelMenu').addEventListener('change',e=>{
 const t=e.target;
 if(t.id==='mGame'){setGame(t.checked);return}
-else{const id=t.dataset.p;SET.hidden=SET.hidden.filter(x=>x!==id);if(!t.checked)SET.hidden.push(id);if(t.checked)SET.focus=false}
+else{const id=t.dataset.p;SET.hidden=SET.hidden.filter(x=>x!==id);if(!t.checked)SET.hidden.push(id);if(t.checked){SET.focus=false;hwPanels=true}}
 applyPanels();
 });
 /* game mode on/off: from the Panels menu (desktop) or the ⋯ menu (phones) */

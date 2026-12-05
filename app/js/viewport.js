@@ -11,7 +11,7 @@
 const root=document.documentElement,body=document.body,$=id=>document.getElementById(id);
 let source=()=>{const v=window.visualViewport;return v?{h:v.height,top:v.offsetTop,ih:innerHeight}:{h:innerHeight,top:0,ih:innerHeight}};
 let raf=0,kb=0,open=false;
-const editing=()=>{const a=document.activeElement;return !!a&&(a.id==='ta'||a.matches&&a.matches('input[type=text],input:not([type]),input[type=email],textarea,[contenteditable=true]'))};
+const editing=()=>{const a=document.activeElement;return !!a&&((a.id==='ta'&&!body.classList.contains('hw'))||a.matches&&a.matches('input[type=text],input:not([type]),input[type=email],textarea,[contenteditable=true]'))};
 function measure(){
   raf=0;
   const v=source(),h=Math.round(v.h),top=Math.max(0,Math.round(v.top));

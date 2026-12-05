@@ -68,7 +68,8 @@ dockMQ.addEventListener('change',()=>{body.classList.remove('side-open');paintSi
 // turning the iPad, Split View or a window resize closes the menu sheet (it would otherwise cover the essay at the new size)
 let lastW=innerWidth;addEventListener('resize',()=>{if(Math.abs(innerWidth-lastW)<40)return;lastW=innerWidth;if(body.classList.contains('side-open')){body.classList.remove('side-open');paintSide()}if(!modeMenu.hidden)modeOpen(false)});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
-  if(body.classList.contains('rail-open')){e.stopPropagation();closeRail(true)}
+  if(!modeMenu.hidden){e.stopPropagation();modeOpen(false);modeBtn.focus({preventScroll:true})}
+  else if(body.classList.contains('rail-open')){e.stopPropagation();closeRail(true)}
   else if(narrow()&&body.classList.contains('side-open')){e.stopPropagation();toggleSide(false,true)}},true);
 // handwriting on/off changes what "narrow" means
 let wasHw=body.classList.contains('hw');
@@ -151,10 +152,11 @@ function sources(){
   add('Pages','book','Rubric guide',()=>setView('guide'),SET.view==='guide'?'Current':'','rubric nesa module');
   for(const[id,a,b]of GNAV)add('Rubric guide','book',a,()=>{SET.gsec=id;saveSettings();setView('guide')},b,'guide');
   [['progress','Progress'],['live','Live typing'],['memory','Memory profile'],['deep','Deep stats']].forEach(([t,n])=>add('Stats','stats',n,()=>{setView('stats');statsShown(t)},'','stats'));
-  add('View','moon',SET.focus?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!SET.focus;applyPanels()},'','focus panels live');
+  add('View','moon',focusOn()?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels()},'','focus panels live');
   add('View','sidebar',narrow()?'Open the menu':sideOff?'Show the sidebar':'Hide the sidebar',()=>toggleSide(narrow()?true:null),'','sidebar navigation menu');
   add('View','game',SET.gamify?'Leave arcade mode':'Arcade mode',()=>{if(SET.view!=='mem')setView('mem');setGame(!SET.gamify)},'','game gamify retro');
   add('View','tap',choiceOn()?'Answer by typing':'Answer by tapping words',()=>setChoice(!choiceOn()),'','choice tap pick');
+  if(self.HW)add('View','pen',HW.on()?'Switch to typing':'Write answers by hand',()=>{if(SET.view!=='mem')setView('mem');HW.setOn(!HW.on())},'','handwriting pen pencil write hand stylus');
   [['study','Study','chunks'],['marking','Marking','target'],['display','Display','eye'],['sync','Sync','cloud'],['app','App','install']].forEach(([t,n,i])=>add('Settings',i,n,()=>openSettings(t),'Settings','settings preferences'));
   [['auto','Theme: match device'],['light','Theme: light'],['dark','Theme: dark']].forEach(([v,n])=>add('Settings',v==='dark'?'moon':'sun',n,()=>{SET.theme=v==='auto'?null:v;saveSettings();applyA11y();const b=$('sTheme').querySelector(`[data-v="${v}"]`);if(b)b.click()},(SET.theme||'auto')===v?'Current':'','appearance dark light mode'));
   add('Help','keys','Keyboard shortcuts',()=>{if(SET.view!=='mem')setView('mem');setTimeout(()=>toggleKeys(true),30)},'','keys');

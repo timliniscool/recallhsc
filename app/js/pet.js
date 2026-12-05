@@ -81,7 +81,7 @@ const TIPS=['did you know you can sync? sign in (Settings › Sync) and your ess
 'did you know you can choose a start point? already know the intro? open the essay and pick a sentence',
 'did you know: hold P to peek at the paragraph so far, hold O for the whole essay',
 'did you know H shows just the next word? less spoiler than peeking',
-'did you know: on an iPad with Apple Pencil you can handwrite your answers, like the exam',
+'did you know: you can write your answers by hand, like the exam (Write by hand, in the mode menu)',
 'did you know there’s a game mode? every pass is a jump up a platform',
 'did you know you can tap words instead of typing? it’s in the menu: Tap-to-pick words',
 'did you know you can change how strict the marking is? Settings › Marking mode (try Verbatim)',
@@ -101,10 +101,10 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 2s) only ~1 in 4 chances get through; after a submission or during a hesitation they almost always do.
 Clicking Don, and his hello, always get an answer. */
 let lastType=0,nextOk=0,lastPen=0;
-// Apple Pencil on the handwriting sheet counts as working (so Don doesn't fall asleep and say so mid-answer)
+// a pen on the handwriting sheet counts as working (so Don doesn't fall asleep and say so mid-answer)
 const pen=e=>{if(e.pointerType==='pen'){lastPen=lastAct=performance.now();if(state==='sleep'||state==='idle')setState('study')}};
 document.addEventListener('pointerdown',pen,true);document.addEventListener('pointerup',pen,true);
-/* Handwriting (Apple Pencil sheet on): Don is quiet most of the time, by chance rather than a timer. Each moment he
+/* Handwriting (the sheet on): Don is quiet most of the time, by chance rather than a timer. Each moment he
 would speak only gets through 1 time in 50 while the pencil is moving (touched in the last 3 seconds) and 1 in 16
 during a pause, so lines come at random, roughly every few minutes. Clicking him still always gets an answer. */
 const writing=()=>!!(self.HW&&HW.on&&HW.on());
