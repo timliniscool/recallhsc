@@ -18,7 +18,7 @@ const SHELL='recallhsc-shell-'+SITE+'@'+VERSION+'-'+ASSET_HASH; // '@' ends the 
 const FONTS='recallhsc-fonts-v1';
 // the handwriting reader's model (~107 MB, models/): its own cache, kept across app updates and replaced only when
 // the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
-const MODEL='recallhsc-model-r8';
+const MODEL='recallhsc-model-'+SITE+'@r8'; // per site, like the shell: one site's update never deletes another's model
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
@@ -46,7 +46,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-')&&k!==MODEL))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL)||/^recallhsc-model-r\d/.test(k))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -67,6 +67,8 @@ self.addEventListener('fetch',e=>{
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
+  // the music trial (/beta/music/) has its own service worker
+  if(url.pathname===scope.pathname+'music'||url.pathname.startsWith(scope.pathname+'music/'))return;
   if(url.pathname.startsWith(scope.pathname+'models/')){e.respondWith(cacheFirst(req,MODEL));return}
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
