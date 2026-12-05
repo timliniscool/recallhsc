@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#f5f7f9">
+<meta name="theme-color" content="#fbfbf9">
+<meta name="color-scheme" content="light dark">
+<script src="js/theme-boot.js"></script>
 <meta property="og:title" content="RecallHSC">
 <meta property="og:description" content="Memorise HSC English essays by typing them, chunk by chunk. NESA rubrics, trial-question stats and exam tips included.">
 <meta property="og:type" content="website">
@@ -27,15 +29,16 @@
 <meta name="apple-mobile-web-app-title" content="RecallHSC">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@500&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/views.css">
 <link rel="stylesheet" href="css/arcade.css">
 </head>
-<body>
+<body class="view-mem">
 <!-- one icon set: 24px grid, 1.5px stroke, round joins (styled by .ic) -->
 <svg class="sprite" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-rail" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15M17 8.5h1M17 11.5h1"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -89,81 +92,82 @@
 <symbol id="i-bird" viewBox="0 0 24 24"><path d="M4 15.5c3.5 0 5.5-2 6.5-5.5l1.5-3.5 2.5-1 3 1.5-1.5 1.5-1 3.5c-1 4-4.5 6.5-9 6.5L4 15.5z"/><path d="M14.5 7.5h.01M9.5 18.5l1.5 2"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
 </defs></svg>
+<div id="intro" class="intro" aria-hidden="true" hidden><div class="intro-c"><div class="intro-word" id="introWord">RecallHSC</div><p class="intro-tag">Memorise your essays, one sentence at a time.</p></div><div class="intro-line"><i></i></div></div>
+<script src="js/intro.js"></script>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="sr" class="sr-only" aria-live="polite" aria-atomic="true"></div><div id="srAlert" class="sr-only" role="alert"></div>
 
-<!-- ================= SIDEBAR: library, modes, stats, settings ================= -->
+<!-- ================= NAVIGATION: the library and the pages. A quiet column on a wide computer screen, a sheet
+     everywhere else (iPad, phones, handwriting). Study modes live in the mode switcher in the header. ================= -->
 <aside class="side" id="side" aria-label="RecallHSC">
 <div class="side-head">
-<a class="brand" href="./" aria-label="RecallHSC"><img class="logo" src="icons/icon.svg" alt="" width="22" height="22"><span class="wm">Recall<b>HSC</b></span></a>
-<span class="betatag" title="Beta: new features being tested">Beta</span>
+<a class="brand" href="./" aria-label="RecallHSC"><img class="logo" src="icons/icon.svg" alt="" width="20" height="20"><span class="wm">Recall<b>HSC</b></span></a>
 <span class="spacer"></span>
 <button class="ibtn" id="sideClose" type="button" aria-label="Hide sidebar" title="Hide sidebar"><svg class="ic" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
 </div>
-<button class="side-search" id="btnCmdk" type="button" aria-label="Jump to an essay, mode or setting" aria-keyshortcuts="Control+K Meta+K"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Jump to…</span><kbd class="k-cmd">Ctrl K</kbd></button>
+<button class="side-search" id="btnCmdk" type="button" aria-label="Jump to an essay, mode or setting" aria-keyshortcuts="Control+K Meta+K"><span>Jump to…</span><kbd class="k-cmd">Ctrl K</kbd></button>
 <nav class="side-scroll" aria-label="Study">
 <div class="side-sec">
-<div class="side-h"><span id="libH">Essays</span><span class="spacer"></span><button class="ibtn sm" id="btnUpload" type="button" aria-label="Upload essay" title="Upload essay"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+<div class="side-h"><h2 id="libH">Essays</h2><span class="spacer"></span><button class="ibtn sm" id="btnUpload" type="button" aria-label="Upload essay" title="Upload essay"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
 <div class="menu" id="essMenu"><div class="elist" id="essPop"></div></div>
 </div>
-<div class="side-sec">
-<div class="side-h"><span>Modes</span></div>
-<button class="nav tab on" type="button" data-view="mem" data-study="chunks"><svg class="ic" aria-hidden="true"><use href="#i-chunks"/></svg><span class="nl">Memorise chunks</span></button>
-<button class="nav" type="button" data-view="mem" data-study="para"><svg class="ic" aria-hidden="true"><use href="#i-para"/></svg><span class="nl">Paragraph</span></button>
-<button class="nav" type="button" data-view="mem" data-study="essay"><svg class="ic" aria-hidden="true"><use href="#i-essay"/></svg><span class="nl">Full essay</span></button>
-<button class="nav tab" type="button" data-view="guide"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nl">Rubric guide</span></button>
-<div class="soonlist" aria-label="Coming soon" role="group">
-<button class="nav soon" type="button" aria-disabled="true" data-soon="Active recall after the essay"><svg class="ic" aria-hidden="true"><use href="#i-recall"/></svg><span class="nl">Active recall</span><span class="soon-t">Soon</span></button>
-<button class="nav soon" type="button" aria-disabled="true" data-soon="Cloze (fill the gaps)"><svg class="ic" aria-hidden="true"><use href="#i-cloze"/></svg><span class="nl">Cloze</span><span class="soon-t">Soon</span></button>
-<button class="nav soon" type="button" aria-disabled="true" data-soon="First letters"><svg class="ic" aria-hidden="true"><use href="#i-letter"/></svg><span class="nl">First letters</span><span class="soon-t">Soon</span></button>
-<button class="nav soon" type="button" aria-disabled="true" data-soon="Spaced review"><svg class="ic" aria-hidden="true"><use href="#i-spaced"/></svg><span class="nl">Spaced review</span><span class="soon-t">Soon</span></button>
-<button class="nav soon" type="button" aria-disabled="true" data-soon="Music quotes"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span class="nl">Music quotes</span><span class="soon-t">Soon</span></button>
-</div>
+<div class="side-sec side-pages">
+<button class="nav tab on" type="button" data-view="mem"><span class="nl">Memorise</span></button>
+<button class="nav tab" type="button" data-view="stats"><span class="nl">Stats</span></button>
+<button class="nav tab" type="button" data-view="guide"><span class="nl">Rubric guide</span></button>
+<button class="nav" type="button" id="btnSettings"><span class="nl">Settings</span></button>
+<button class="nav" type="button" id="btnHelp"><span class="nl">How it works</span></button>
 </div>
 </nav>
 <div class="side-foot">
-<button class="nav tab" type="button" data-view="stats"><svg class="ic" aria-hidden="true"><use href="#i-stats"/></svg><span class="nl">Stats</span></button>
-<button class="nav" type="button" id="btnSettings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span class="nl">Settings</span></button>
-<button class="nav" type="button" id="btnHelp"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nl">How it works</span></button>
 <footer class="sitefoot"><nav class="flinks" aria-label="About RecallHSC"><a href="privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="https://github.com/timliniscool/recallhsc" target="_blank" rel="noopener">Open source on GitHub</a></nav></footer>
 </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 
 <div class="shell" id="shell">
-<!-- ================= HEADER ================= -->
+<!-- ================= HEADER: menu, essay, mode switcher; outline, view and more on the right ================= -->
 <header class="top">
-<button class="ibtn" id="btnSide" type="button" aria-label="Show sidebar" title="Sidebar" aria-controls="side" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
-<div class="crumb">
+<button class="ibtn" id="btnSide" type="button" aria-label="Show sidebar" title="Menu" aria-controls="side" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
 <button class="crumb-essay" id="essBtn" type="button" title="Switch essay"><span id="essName"></span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
-<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-mode" id="crumbMode">Memorise chunks</span>
-</div>
-<div class="pos mem-only"><span class="ctx" id="ctx"></span></div>
+<button class="tbtn not-mem" id="btnToMem" type="button">Back to memorising</button>
+<div class="menu modesw mem-only" id="modeWrap">
+<button class="modebtn" id="modeBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="modeMenu"><span id="crumbMode">Memorise chunks</span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
+<div class="menu-pop modepop" id="modeMenu" hidden role="group" aria-label="Study mode">
+<button class="mopt" type="button" data-view="mem" data-study="chunks"><span class="nl">Memorise chunks</span><small>Build each sentence a few words at a time</small></button>
+<button class="mopt" type="button" data-view="mem" data-study="para"><span class="nl">Paragraph</span><small>Recall one whole paragraph from memory</small></button>
+<button class="mopt" type="button" data-view="mem" data-study="essay"><span class="nl">Full essay</span><small>Recall the whole essay, start to finish</small></button>
+<p class="modemore">More ways to practise are on the way.</p>
+</div></div>
 <span class="spacer"></span>
 <div class="hud mem-only" id="hud"></div>
-<div class="topprog mem-only" title="Memorised"><span class="toppct" id="topPct">0% memorised</span><span class="topbar"><span class="tb-fill" id="tbFill"></span></span></div>
-<div class="menu mem-only" id="panelsWrap"><button class="ibtn" id="btnPanels" type="button" aria-label="View options" title="View" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-rail"/></svg></button>
+<button class="tbtn mem-only" id="btnOutline" type="button" aria-controls="colR" aria-expanded="false">Outline</button>
+<div class="menu mem-only" id="panelsWrap"><button class="tbtn" id="btnPanels" type="button" aria-label="View options" aria-haspopup="true"><span class="tl">View</span><svg class="ic tic" aria-hidden="true"><use href="#i-sliders"/></svg></button>
 <div class="menu-pop" id="panelMenu" hidden></div></div>
 <div class="menu" id="moreWrap"><button class="ibtn" id="btnMore" type="button" aria-label="More" title="More" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
 <div class="menu-pop" id="moreMenu" hidden>
-<button class="mitem mem-item" data-more="start"><svg class="ic" aria-hidden="true"><use href="#i-top"/></svg>Choose start</button>
-<button class="mitem mem-item" data-more="manage"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Manage essays</button>
-<button class="mitem mem-item" data-more="upload"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Upload essay</button>
+<button class="mitem mem-item" data-more="start">Choose where to start</button>
+<button class="mitem mem-item" data-more="manage">Manage essays</button>
+<button class="mitem mem-item" data-more="upload">Upload essay</button>
 <hr class="mem-item">
-<button class="mitem mem-item" data-more="choice" id="mChoice"><svg class="ic" aria-hidden="true"><use href="#i-tap"/></svg><span>Tap-to-pick words</span></button>
-<button class="mitem mem-item" data-more="game" id="mGameItem"><svg class="ic" aria-hidden="true"><use href="#i-game"/></svg><span>Arcade mode</span></button>
+<button class="mitem mem-item" data-more="choice" id="mChoice"><span>Tap-to-pick words</span></button>
+<button class="mitem mem-item" data-more="game" id="mGameItem"><span>Arcade mode</span></button>
 <hr>
-<button class="mitem" data-more="palette"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Jump to…</button>
-<button class="mitem" data-more="settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
-<button class="mitem" data-more="install" id="mInstall" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install app</button>
-<button class="mitem" data-more="help"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>How it works</button>
+<button class="mitem" data-more="palette">Jump to…</button>
+<button class="mitem" data-more="settings">Settings</button>
+<button class="mitem" data-more="install" id="mInstall" hidden>Install app</button>
+<button class="mitem" data-more="help">How it works</button>
 </div></div>
 </header>
 
-<!-- ================= MEMORISE: writing canvas + outline rail ================= -->
+<!-- ================= MEMORISE: progress, the essay, the answer, the dock ================= -->
 <main id="viewMem" class="layer view">
 <div class="mem">
 <section class="center" aria-label="Study">
+<div class="where" id="where">
+<button class="strip" id="stripOpen" type="button" aria-controls="colR" aria-label="Open the outline"><span class="strip-in" id="strip" aria-hidden="true"></span></button>
+<div class="where-t"><span class="ctx" id="ctx"></span><span class="spacer"></span><span class="mpct" id="topPct">0% memorised</span></div>
+</div>
 <div class="card" id="card">
 <div class="gbscreen" aria-hidden="true"><canvas id="game"></canvas><span class="gbhud" id="gbHud"></span><span class="gbled"></span><span class="gblabel">RecallHSC · ARCADE</span></div>
 <div class="card-head">
@@ -182,24 +186,23 @@
 <div class="gbextras" id="gbExtras"></div>
 <div class="dock" id="dock">
 <div class="tools menu" id="tools" role="toolbar" aria-label="Task tools">
-<button class="tb" id="btnBack" aria-label="Back one step" data-tip="Back" data-k="Z"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-<i class="tsep"></i>
-<button class="tb peekb" id="btnPeekP" aria-label="Hold to see the paragraph so far" data-tip="Hold: paragraph" data-k="P"><svg class="ic" aria-hidden="true"><use href="#i-para"/></svg></button>
-<button class="tb peekb" id="btnPeekE" aria-label="Hold to see the whole essay" data-tip="Hold: whole essay" data-k="O"><svg class="ic" aria-hidden="true"><use href="#i-essay"/></svg></button>
-<button class="tb" id="btnHint" aria-label="Show the next word" data-tip="Next word" data-k="H"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></button>
-<i class="tsep"></i>
-<button class="tb" id="btnSkip" aria-label="Skip this step" data-tip="Skip"><svg class="ic" aria-hidden="true"><use href="#i-skip"/></svg></button>
-<button class="tb kbonly" id="btnKeys" aria-label="Keyboard shortcuts" aria-expanded="false" data-tip="Shortcuts" data-k="/"><svg class="ic" aria-hidden="true"><use href="#i-keys"/></svg></button>
+<button class="tb" id="btnBack" aria-label="Back one step" data-tip="Back one step" data-k="Z"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span class="tl">Back</span></button>
+<button class="tb peekb" id="btnPeekP" aria-label="Paragraph: hold to see it so far" data-tip="Hold to see the paragraph" data-k="P"><svg class="ic" aria-hidden="true"><use href="#i-para"/></svg><span class="tl">Paragraph</span></button>
+<button class="tb peekb" id="btnPeekE" aria-label="Essay: hold to see the whole essay" data-tip="Hold to see the essay" data-k="O"><svg class="ic" aria-hidden="true"><use href="#i-essay"/></svg><span class="tl">Essay</span></button>
+<button class="tb" id="btnHint" aria-label="Hint: show the next word" data-tip="Show the next word" data-k="H"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="tl">Hint</span></button>
+<button class="tb" id="btnSkip" aria-label="Skip this step" data-tip="Skip this step"><svg class="ic" aria-hidden="true"><use href="#i-skip"/></svg><span class="tl">Skip</span></button>
+<button class="tb kbonly" id="btnKeys" aria-label="Keyboard shortcuts" aria-expanded="false" data-tip="Keyboard shortcuts" data-k="/"><svg class="ic" aria-hidden="true"><use href="#i-keys"/></svg><span class="tl">Shortcuts</span></button>
 </div>
 <div class="foot" id="foot"></div>
-<button class="btn primary check" id="btnCheck" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Check</span><kbd>Enter</kbd></button>
+<button class="btn primary check" id="btnCheck" type="button" disabled><span>Check</span><kbd>Enter</kbd></button>
 </div>
 </section>
 
 <aside class="rail" id="colR" aria-label="Outline and progress">
 <section class="panel" data-panel="map" data-name="Outline">
-<div class="ph"><h4 id="outlineH">Outline</h4><span class="ph-meta" id="mapMeta"></span><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-<button class="strip-open" id="stripOpen" type="button" aria-label="Open the outline" hidden></button><div id="map" role="group" aria-labelledby="outlineH"></div><div class="maphint">Tap a sentence to jump there</div>
+<div class="ph"><h4 id="outlineH">Outline</h4><span class="ph-meta" id="mapMeta"></span><button class="x" type="button" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<p class="maphint">Tap a sentence to go there.</p>
+<div id="map" role="group" aria-labelledby="outlineH"></div>
 </section>
 <section class="panel mini" data-panel="progress" data-name="Progress">
 <div class="ph"><h4>Progress</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -217,55 +220,42 @@
 </section>
 <section class="panel mini" data-panel="deep" data-name="Recent attempts">
 <div class="ph"><h4>Recent attempts</h4><button class="x" type="button" title="Hide"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-<div class="hist sm" id="mdHist" aria-hidden="true"></div><div class="histl"><span>last 60 · height = match %</span><span id="mdAvg"></span></div>
+<div class="hist sm" id="mdHist" aria-hidden="true"></div><div class="histl"><span>Last 60, height is the match</span><span id="mdAvg"></span></div>
 </section>
 </aside>
 </div>
 </main>
 
-<!-- ================= STATS ================= -->
+<!-- ================= STATS: a typographic page ================= -->
 <main id="viewStats" class="layer view">
 <div class="page">
-<div class="page-h"><div class="kick">Stats</div><h1 id="statsTitle">Your progress</h1><p class="page-sub" id="statsSub"></p></div>
+<header class="page-h"><h1 id="statsTitle">Your progress</h1><p class="page-sub" id="statsSub"></p></header>
 <div class="ptabs" role="tablist" id="statTabs" aria-label="Stats sections">
 <button type="button" class="ptab" role="tab" id="stab-progress" data-st="progress" aria-controls="st-progress" aria-selected="true">Progress</button><button type="button" class="ptab" role="tab" id="stab-live" data-st="live" aria-controls="st-live" aria-selected="false" tabindex="-1">Live</button><button type="button" class="ptab" role="tab" id="stab-memory" data-st="memory" aria-controls="st-memory" aria-selected="false" tabindex="-1">Memory</button><button type="button" class="ptab" role="tab" id="stab-deep" data-st="deep" aria-controls="st-deep" aria-selected="false" tabindex="-1">Deep</button>
 </div>
 <section class="stpanel" role="tabpanel" id="st-progress" aria-labelledby="stab-progress">
-<div class="sgrid">
-<div class="scell hero">
-<div class="ring">
-<svg width="132" height="132" viewBox="0 0 118 118" aria-hidden="true">
-<circle class="ring-track" cx="59" cy="59" r="50" fill="none" stroke-width="7"/>
-<circle class="ring-arc" id="ringArc" cx="59" cy="59" r="50" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-</svg>
-<div class="val"><div><div class="big" id="ringPct">0%</div><div class="sm">memorised</div></div></div>
+<div class="hero-n">
+<p class="big"><span class="n" id="ringPct">0%</span><span class="l">memorised</span></p>
+<dl class="facts"><div><dt>Words to go</dt><dd id="wordsLeft">0</dd></div><div><dt>Sentences learnt</dt><dd id="sentDone">0</dd></div><div><dt>Paragraphs learnt</dt><dd id="paraDone">0</dd></div></dl>
 </div>
-<div class="ringinfo">
-<div class="left" id="leftPct">100% left</div>
-<div><b id="wordsLeft">0</b> words to go</div>
-<div><b id="sentDone">0</b> sentences</div>
-<div><b id="paraDone">0</b> paragraphs</div>
-</div>
-</div>
-<div class="scell"><h3 class="sh">By paragraph</h3><div class="pbars" id="paraBars"></div></div>
-</div>
+<p class="lede" id="leftPct"></p>
+<h2 class="sh">By paragraph</h2>
+<div class="pbars" id="paraBars"></div>
+<h2 class="sh">Practice</h2>
 <div class="kv" id="progKv"></div>
 </section>
 <section class="stpanel" role="tabpanel" id="st-live" aria-labelledby="stab-live" hidden>
-<div class="scell">
-<div class="ph"><span class="live-dot" id="liveDot"></span><h3 class="sh">This attempt</h3></div>
-<div class="bigstat"><span class="n" id="lWpm">0</span><span class="u">wpm now</span><span class="spacer"></span><span class="u" id="lPeak"></span></div>
+<div class="bigstat"><span class="live-dot" id="liveDot"></span><span class="n" id="lWpm">0</span><span class="u">words a minute, right now</span><span class="spacer"></span><span class="u" id="lPeak"></span></div>
 <canvas id="spark" aria-hidden="true"></canvas>
 <div class="kv" id="liveKv"></div>
-</div>
 </section>
 <section class="stpanel" role="tabpanel" id="st-memory" aria-labelledby="stab-memory" hidden>
 <div class="kv kv3" id="memKv"></div>
 </section>
 <section class="stpanel" role="tabpanel" id="st-deep" aria-labelledby="stab-deep" hidden>
-<div class="scell"><h3 class="sh">Recent attempts</h3>
+<h2 class="sh">Recent attempts</h2>
 <div class="hist" id="hist"></div>
-<div class="histl"><span>last 60 attempts · height = match %</span><span id="histN"></span></div></div>
+<div class="histl"><span>Your last 60 attempts. Taller bars matched more; red ones didn’t pass.</span><span id="histN"></span></div>
 <div class="kv kv4" id="deepKv"></div>
 </section>
 </div>
@@ -401,7 +391,7 @@
 <div class="hico"><img class="logo" src="icons/icon.svg" alt="" width="40" height="40"></div>
 <h2>How RecallHSC works</h2>
 <ol class="steps">
-<li><b>Pick an essay</b> in the sidebar, or <b>upload</b> your own with <b>+</b>.</li>
+<li><b>Pick an essay</b> from the menu, or <b>upload</b> your own with <b>+</b>.</li>
 <li><b>Type (or write) the highlighted bit.</b> Each sentence builds up a few words at a time.</li>
 <li>Every so often you’ll recall the <b>paragraph</b> or the <b>whole essay so far</b> from memory.</li>
 <li>Spelling and punctuation don’t count. Press <b>Check</b> or <kbd>Enter</kbd>, read the marking, then <kbd>Enter</kbd> to keep going.</li>
@@ -471,6 +461,7 @@
 <script src="js/pet.js"></script>
 <script src="js/game.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/viewport.js"></script>
 <script src="js/boot.js"></script>
 <script src="js/a11y/dialogs.js"></script>
 <script src="js/sync/config.js"></script>

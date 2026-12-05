@@ -111,7 +111,7 @@ async function register(){
     navigator.serviceWorker.ready.then(refreshUI);
   }catch(e){console.warn('service worker registration failed',e)}
 }
-self.RecallPWA={refreshUI,install,standalone};
+self.RecallPWA={refreshUI,install,standalone,_showUpdate:showUpdate};
 document.addEventListener('DOMContentLoaded',()=>{});
 const b=$('btnInstall');if(b)b.onclick=install;
 refreshUI();restoreStash();

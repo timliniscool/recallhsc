@@ -1,15 +1,29 @@
-/* RecallHSC start-up: views, first paint */
-/* ---------- views: Memorise (the canvas), Stats, Rubric guide ---------- */
-function setView(v){
-if(!['mem','guide','stats'].includes(v))v='mem';
+/* RecallHSC start-up: views, history, first paint */
+/* ---------- views: Memorise (the essay), Stats, Rubric guide ----------
+   Each view is a history entry (#stats, #guide), so the browser's Back button and the iPad's back swipe go back to
+   the essay instead of leaving the app. Opening a view that's already showing adds nothing. */
+const VIEWS=['mem','guide','stats'];
+const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return VIEWS.includes(v)&&v!=='mem'?v:null};
+function setView(v,opt){
+if(!VIEWS.includes(v))v='mem';
+const was=SET.view;
 SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
-for(const k of ['mem','guide','stats'])document.body.classList.toggle('view-'+k,v===k);
+for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
 if(self.Shell)Shell.sync();
+if(!(opt&&opt.history===false)){
+  const want=v==='mem'?'':'#'+v;
+  try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
+}
 if(v==='guide')renderGuide();
 else if(v==='stats'){if(self.Shell)Shell.statsShown();}
 else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
+if(was!==v)scrollTo(0,0);
 }
+addEventListener('popstate',e=>{
+  const v=(e.state&&e.state.view)||viewOfHash(location.hash)||'mem';
+  if(v!==SET.view)setView(v,{history:false});
+});
 
 if(document.fonts)document.fonts.ready.then(()=>placeCaret());
 window.addEventListener('resize',()=>placeCaret());
@@ -24,7 +38,9 @@ renderSwitcher();
 applyPanels();
 applyChoice();
 loadTask();
-setView(SET.view);
+// a link to #stats or #guide opens that view; otherwise the last one used (recorded without adding history)
+setView(viewOfHash(location.hash)||SET.view,{replace:true});
+document.documentElement.classList.remove('booting');
 if(!ls.get('seen'))showHowto();
 else if(!S.started&&!hasProgress()&&SET.view==='mem')openModal();
 else if(!S.started&&hasProgress()){S.started=true;save()}

@@ -148,6 +148,7 @@ S.startG=S.startG>=old.length?SENTS.length:at(N,O[S.startG][0]);
 S.part=null;S.nS=SENTS.length;
 }
 function loadEssay(id){
+if(!allEssays().length)ls.del('sampleGone'); // never an empty library: the sample comes back
 if(!allEssays().some(e=>e.id===id))id=allEssays()[0].id;let text=essayText(id);
 ACTIVE=id;
 ({paras:PARAS,sents:SENTS,pstart:PSTART,total:TOTALW,formulaic:FORMULAIC}=parseEssay(text,essayKind(id)));
@@ -228,11 +229,11 @@ gbHud();
 const mb=$('modeBadge');if(mb)mb.textContent=attemptMode!=='standard'?MODES[attemptMode].label:'';
 const x=SENTS[Math.min(S.g,SENTS.length-1)],chip=$('chip');
 chip.className='chip'+(task.type==='para'||task.type==='unit'||task.type==='sent'||task.type==='motif'||task.type==='mix'?' para':task.type==='essay'?' essay':'');
-chip.textContent=task.drill?(task.drill==='para'?`Paragraph mode · ¶${task.p+1} of ${PARAS.length}`:'Full essay mode'):task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k}/${task.n}`:`Build · chunk ${task.k}/${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
+chip.textContent=task.drill?(task.drill==='para'?`Paragraph mode · ${task.p+1} of ${PARAS.length}`:'Full essay mode'):task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k} of ${task.n}`:`Build · chunk ${task.k} of ${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
 // the header's position read-out: paragraph, sentence, chunk (small tabular figures)
 const pp=task.drill==='para'?task.p:x.p;
-$('ctx').innerHTML=task.drill==='essay'?`<span class="pn">${PARAS.length} ¶</span><span class="ps"><b>${SENTS.length}</b> sentences</span>`:task.drill==='para'?`<span class="pn">¶${pp+1}</span><span class="ps"><b>${PARAS[pp].length}</b> sentences</span>`:
-`<span class="pn">¶${x.p+1}</span><span class="ps">Sentence <b>${x.s+1}</b>/${PARAS[x.p].length}</span>${task.type==='build'?`<span class="ps">Chunk <b>${task.k}</b>/${task.n}</span>`:''}<span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>`;
+$('ctx').innerHTML=task.drill==='essay'?`<span class="pn">Whole essay</span><span class="ps">${PARAS.length} paragraphs, ${SENTS.length} sentences</span>`:task.drill==='para'?`<span class="pn">Paragraph ${pp+1}</span><span class="ps">${PARAS[pp].length} sentences</span>`:
+`<span class="pn">Paragraph ${x.p+1}</span><span class="ps">Sentence <b>${x.s+1}</b> of ${PARAS[x.p].length}</span><span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>`;
 $('tools').style.display='';
 $('btnBack').disabled=task.drill?!(task.drill==='para'&&task.p>0):S.g===0&&S.ti===0;$('btnHint').disabled=false;
 }
@@ -287,7 +288,13 @@ const y=mark.offsetTop+(mark.offsetHeight-caret.offsetHeight)/2;
 caret.style.transform=`translate(${mark.offsetLeft}px,${Math.round(y)}px)`;
 const over=mark.offsetTop+44-typebox.clientHeight;
 if(over>typebox.scrollTop)typebox.scrollTop=over;
+// the real (invisible) input follows the caret: iPadOS scrolls the focused field into view above the keyboard, so the
+// line being typed stays visible however long the answer gets
+if(!document.body.classList.contains('plain')&&typebox.offsetParent&&typebox.offsetParent===ta.offsetParent){const x=Math.max(0,Math.min(typebox.offsetLeft+typebox.clientWidth-2,typebox.offsetLeft+mark.offsetLeft)),y=typebox.offsetTop+mark.offsetTop-typebox.scrollTop;ta.style.transform=`translate(${Math.round(x)}px,${Math.round(Math.max(typebox.offsetTop,y))}px)`}
 }
+/* the result's buttons take the place of Check: a double tap on Check must not land on Retry or Next straight away */
+let checkTapAt=0;const settled=fn=>(...a)=>{if(performance.now()-checkTapAt<500)return;return fn(...a)};
+$('btnCheck').addEventListener('pointerdown',()=>{checkTapAt=performance.now()});
 function renderFoot(extra){
 if(phase==='type'){
 foot.innerHTML=`<span class="wc"></span><span class="spacer"></span>`;
@@ -389,11 +396,11 @@ if(e.key==='Enter'){if(e.isComposing||composing)return;e.preventDefault();if(typ
 else if(ctl&&K==='KeyH'){e.preventDefault();hint()}
 else if(document.activeElement!==ta&&e.key.length===1&&!e.ctrlKey&&!e.metaKey)focusTa();
 }else if(phase==='fail'){
-if(e.key==='Enter'){e.preventDefault();retry()}
+if(e.key==='Enter'){e.preventDefault();if(!e.repeat)retry()}
 else if(e.key==='Tab'&&!e.shiftKey&&(document.activeElement===ta||document.activeElement===document.body)){e.preventDefault();skip()}
 else if(document.activeElement===ta)e.preventDefault();
 }else if(phase==='ok'||phase==='review'){
-if(e.key==='Enter'){e.preventDefault();advance()}
+if(e.key==='Enter'){e.preventDefault();if(!e.repeat)advance()}
 else if(document.activeElement===ta)e.preventDefault();
 }
 });
@@ -562,13 +569,13 @@ announce(`Passed, ${pct}% match.${task.type==='build'?'':' Press Enter to contin
 if(task.type==='build'){
 // chunks: show the marking for the set delay, then move on (Enter moves on straight away)
 renderFoot(stats+`<button class="btn primary" id="bCont">Next <kbd>Enter</kbd></button>`);
-$('bCont').onclick=advance;
+$('bCont').onclick=settled(advance);
 passT=setTimeout(advance,SET.delay*1000);
 }else{
 // longer recalls: stay on the marking until the student is ready
 phase='review';
 renderFoot(stats+`<button class="btn small" id="bAgain" title="Do it again from memory with no cue, to make it stick">${ic('retry')}Retry for retention</button><button class="btn primary" id="bCont">Continue <kbd>Enter</kbd></button>`);
-$('bCont').onclick=advance;$('bAgain').onclick=()=>retry(true);
+$('bCont').onclick=settled(advance);$('bAgain').onclick=settled(()=>retry(true));
 }
 }else{
 const g=firstErr<0?task.b:sentenceAtToken(task,firstErr);st.fails[g]=(st.fails[g]||0)+1;
@@ -577,7 +584,7 @@ showDiff(r,U,false,res);
 const qFail=res.quote&&res.quote.bad.length&&r.acc*100>=SET.strict;
 renderFoot(`<span class="resmsg bad">${ic('x')}${pct}% · ${qFail?`${res.quote.bad.length} quote word${res.quote.bad.length>1?'s':''} wrong`:'need '+SET.strict+'%'}</span><span>${firstErr>=0?'First slip at word '+(firstErr+1):''}</span><span class="spacer"></span>
 <button class="btn small" id="bSkip">Skip <kbd>Tab</kbd></button><button class="btn primary" id="bRetry">${ic('retry')}Retry <kbd>Enter</kbd></button>`);
-$('bRetry').onclick=retry;$('bSkip').onclick=skip;
+$('bRetry').onclick=settled(()=>retry());$('bSkip').onclick=settled(()=>skip());
 announce(`Not yet: ${pct}% match${qFail?', with a quote slip':''}, need ${SET.strict}%. ${r.ops.filter(o=>o.op==='sub').length} wrong, ${r.ops.filter(o=>o.op==='del').length} missed. Press Enter to retry.`);
 save();renderSide();
 }
@@ -606,8 +613,10 @@ prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<spa
 function advance(){clearTimeout(passT);passT=0;$('card').classList.remove('flash-ok');if(phase==='ok'||phase==='review')next()}
 /* Back one step (Ctrl+Z on an empty box, or the ← button). In the box itself Ctrl+Z keeps its normal
 job of undoing typing; it only steps back once there is nothing left to undo, or while marking is shown. */
+/* a double tap (or a bounce on an old iPad) must not step back or skip twice */
+let stepAt=0;const bounced=()=>{const n=performance.now();if(n-stepAt<320)return true;stepAt=n;return false};
 function back(){
-if(phase==='done'||!SENTS.length)return;
+if(phase==='done'||!SENTS.length||bounced())return;
 clearTimeout(passT);passT=0;clearTimeout(autoT);
 if(SET.study!=='chunks'){if(SET.study==='para'&&task&&task.p>0){DRILLP=task.p-1;loadTask()}return}
 if(S.ti>0)S.ti--;
@@ -618,7 +627,7 @@ const t=$('toast');t.textContent='Back to: '+$('chip').textContent;t.classList.a
 clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1400);
 }
 function retry(keep){retain=keep===true;if(self.HW)HW.task();clearTimeout(passT);passT=0;invalidateMarking();attemptMode=modeOf(SET.mode);phase='type';typed='';taSet('');t0=0;L=newLive();cIdx=0;typebox.classList.remove('bad','ok');$('card').classList.remove('flash-bad');renderPrompt();renderFoot();renderChoices();focusTa()}
-function skip(){clearTimeout(passT);passT=0;next()}
+function skip(){if(bounced())return;clearTimeout(passT);passT=0;next()}
 function next(){clearTimeout(passT);passT=0;
 if(SET.study!=='chunks'){if(SET.study==='para'&&task)DRILLP=(task.p+1)%PARAS.length;loadTask();return} // drills: the next paragraph, or the essay again
 S.ti++;if(S.ti>=queue.length){S.g++;S.ti=0}const fin=S.g>=SENTS.length&&SENTS.length>0;loadTask();
@@ -665,7 +674,7 @@ clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
 focusTa();
 }
 $('btnHint').onclick=hint;
-$('btnCheck').onclick=()=>{if(phase==='type'&&typed.trim()){check();if(!choiceOn())focusTa()}};
+$('btnCheck').onclick=()=>{checkTapAt=performance.now();if(phase==='type'&&typed.trim()){check();if(!choiceOn())focusTa()}};
 
 /* ---------- tap-to-pick mode (phones): choose each next word from three ---------- */
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
@@ -794,7 +803,7 @@ addEventListener('scroll',hide,{passive:true});
 $('btnKeys').onclick=e=>{e.stopPropagation();toggleKeys()};
 function endScreen(title,msg,btn,fn,alt){
 phase='done';task=null;
-$('chip').className='chip';$('chip').textContent=title;$('ctx').textContent='';
+$('chip').className='chip';$('chip').textContent=title;$('ctx').textContent='';if(self.Shell)Shell.closeRail();
 $('tools').style.display='none';clearTimeout(passT);
 prompt.innerHTML=`<div class="done-wrap"><h2>${title}</h2><p>${msg}</p></div>`;
 typedEl.textContent='';$('queue').innerHTML='';$('meterFill').style.transform='scaleX(0)';
@@ -809,21 +818,22 @@ const showEmpty=()=>endScreen('No essay yet','Paste one in and you’re away.','
 function fmtTime(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${m}m ${s%60}s`}
 const topOf=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
 function renderSide(){
-const lw=learnedWords(),pct=Math.min(1,lw/TOTALW),P=Math.round(pct*100);
+const lw=learnedWords(),pct=Math.min(1,lw/TOTALW),P=Math.round(pct*100),left=Math.max(0,TOTALW-lw);
 const sDone=SENTS.filter((_,g)=>S.learned[g]).length;
 const paraDone=PARAS.filter((ss,p)=>ss.every((_,s)=>S.learned[PSTART[p]+s])).length;
-$('ringPct').textContent=P+'%';$('leftPct').textContent=(100-P)+'% left';
-$('wordsLeft').textContent=(TOTALW-lw).toLocaleString();
-$('sentDone').textContent=`${sDone}/${SENTS.length}`;
-$('paraDone').textContent=`${paraDone}/${PARAS.length}`;
-$('ringArc').style.strokeDashoffset=314.16*(1-pct);
-$('tbFill').style.transform=`scaleX(${pct})`;$('topPct').textContent=P+'% memorised';
-// outline rail: compact progress
+// Stats › Progress: one big number, three facts, a sentence that says what it means
+$('ringPct').textContent=P+'%';
+$('wordsLeft').textContent=left.toLocaleString();
+$('sentDone').textContent=`${sDone} of ${SENTS.length}`;
+$('paraDone').textContent=`${paraDone} of ${PARAS.length}`;
+$('leftPct').textContent=!SENTS.length?'':P>=100?'Every sentence is learnt. Keep it fresh with a full-essay recall now and then.':P===0?`Nothing memorised yet. ${SENTS.length} sentences and ${TOTALW.toLocaleString()} words to go, a few words at a time.`:`${100-P}% to go: about ${left.toLocaleString()} words across ${SENTS.length-sDone} sentences.`;
+$('topPct').textContent=P+'% memorised';
+// the compact read-outs (Focus off)
 $('mpPct').textContent=P+'%';$('mpBar').style.transform=`scaleX(${pct})`;
-$('mpMeta').innerHTML=`<span><b>${(TOTALW-lw).toLocaleString()}</b> words to go</span><span><b>${sDone}</b>/${SENTS.length} sentences</span><span><b>${paraDone}</b>/${PARAS.length} ¶</span>`;
-$('mapMeta').textContent=SENTS.length?`${sDone}/${SENTS.length}`:'';
-// stats: by paragraph
-$('paraBars').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;return `<div class="pbar"><b>¶${p+1}</b><span class="t"><i style="transform:scaleX(${n/ss.length})"></i></span><span class="n">${n}/${ss.length}</span></div>`}).join('');
+$('mpMeta').innerHTML=`<span><b>${left.toLocaleString()}</b> words to go</span><span><b>${sDone}</b> of ${SENTS.length} sentences</span><span><b>${paraDone}</b> of ${PARAS.length} paragraphs</span>`;
+$('mapMeta').textContent=SENTS.length?`${sDone} of ${SENTS.length} learnt`:'';
+// by paragraph
+$('paraBars').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;return `<div class="pbar${n===ss.length?' full':''}"><b>Paragraph ${p+1}</b><span class="t"><i style="transform:scaleX(${n/ss.length})"></i></span><span class="n">${n} of ${ss.length}</span></div>`}).join('');
 $('statsSub').textContent=essayTitle(ACTIVE);
 renderSwitcher();if(!$('essayModal').hidden&&!$('mgListView')?.hidden)mgList();
 const st=self.RecallCloud?RecallCloud.displayStats(ACTIVE,S.stats):S.stats;
@@ -831,36 +841,40 @@ const nem=topOf(st.missed)[0],typo=topOf(st.typos)[0],hard=topOf(st.fails)[0];
 const hrs=st.time/3600,rate=hrs>0.01?lw/hrs:0,eta=rate?(TOTALW-lw)/rate*3600:null;
 const hourBest=Object.entries(st.hours).filter(([,v])=>v[1]>=3).sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1])[0];
 const hourLbl=h=>{h=+h;return `${(h%12)||12}${h<12?'am':'pm'}`};
+// figures: value first, then what it is. Figures with nothing behind them yet are left out, never shown as dashes.
+const kv=(rows,empty)=>{const f=rows.filter(r=>r[1]!=null);return f.length?f.map(([k,v])=>`<div class="k"><div class="v">${v}</div><div class="l">${k}</div></div>`).join(''):`<p class="st-empty">${empty}</p>`};
 const deep=[
-['Avg match',st.att?Math.round(st.accSum/st.att*100)+'%':'—'],
-['Avg speed',st.wpmN?Math.round(st.wpmSum/st.wpmN)+' <small>wpm</small>':'—'],
-['Fastest burst',st.bestBurst?st.bestBurst+' <small>wpm</small>':'—'],
-['Flawless run',st.flawless+' <small>words</small>'],
-['Typing rhythm',st.rhythmN?Math.round(st.rhythmSum/st.rhythmN)+'<small>/100</small>':'—'],
-['Correction rate',st.keys?(st.bs/st.keys*100).toFixed(1)+'%':'—'],
-['Longest blank',fmtS(st.longestPause/1000)],
-['Hesitations',st.hes.toLocaleString()],
-['Keystrokes',st.keys.toLocaleString()],
-['Finger travel',(st.keys*0.019).toFixed(st.keys*0.019<10?1:0)+' <small>m</small>'],
-['Booklet pages',(st.words/250).toFixed(1)+' <small>written</small>'],
-['Study time',fmtTime(st.time)],
+['Average match',st.att?Math.round(st.accSum/st.att*100)+'%':null],
+['Average speed',st.wpmN?Math.round(st.wpmSum/st.wpmN)+'<small>wpm</small>':null],
+['Fastest burst',st.bestBurst?st.bestBurst+'<small>wpm</small>':null],
+['Longest flawless run',st.flawless?st.flawless+'<small>words</small>':null],
+['Typing rhythm',st.rhythmN?Math.round(st.rhythmSum/st.rhythmN)+'<small>of 100</small>':null],
+['Correction rate',st.keys?(st.bs/st.keys*100).toFixed(1)+'%':null],
+['Longest blank',st.longestPause?fmtS(st.longestPause/1000):null],
+['Hesitations',st.keys?st.hes.toLocaleString():null],
+['Keystrokes',st.keys?st.keys.toLocaleString():null],
+['Finger travel',st.keys?(st.keys*0.019).toFixed(st.keys*0.019<10?1:0)+'<small>m</small>':null],
+['Booklet pages written',st.words?(st.words/250).toFixed(1):null],
+['Study time',st.time>=1?fmtTime(st.time):null],
 ];
-$('progKv').innerHTML=[['Study time',fmtTime(st.time)],['Attempts',st.att.toLocaleString()],['Passed',st.att?Math.round(st.pass/st.att*100)+'%':'—'],['Avg match',st.att?Math.round(st.accSum/st.att*100)+'%':'—'],['Best speed',st.bestWpm?st.bestWpm+' <small>wpm</small>':'—'],['Done by',eta?fmtTime(eta):'—']].map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
-$('deepKv').innerHTML=deep.map(([k,v])=>`<div class="k"><div class="l">${k}</div><div class="v">${v}</div></div>`).join('');
+$('progKv').innerHTML=st.att?kv([['Study time',fmtTime(st.time)],['Attempts',st.att.toLocaleString()],['Passed',Math.round(st.pass/st.att*100)+'%'],['Average match',Math.round(st.accSum/st.att*100)+'%'],['Best speed',st.bestWpm?st.bestWpm+'<small>wpm</small>':null],['Left at this pace',eta?fmtTime(eta):null]],'')
+  :'<p class="st-empty"><b>No attempts yet.</b>Check your first answer and your study time, pass rate and speed show up here.</p>';
+$('deepKv').innerHTML=kv(deep,'<b>Nothing to measure yet.</b>Type a few answers: your speed, rhythm, corrections and pauses appear here.');
 $('hist').innerHTML=st.hist.map(([a,p])=>`<i class="${p?'':'f'}" style="height:${Math.max(4,a)}%" title="${a}%"></i>`).join('');
-$('histN').textContent=st.att?`${st.att} total`:'';
+$('hist').hidden=!st.hist.length;$('hist').nextElementSibling.hidden=!st.hist.length;
+$('histN').textContent=st.att?`${st.att} in total`:'';
 const tm=t=>{const v=st.taskMs[t];return v[1]?(v[0]/v[1]).toFixed(2)+' <small>s/word</small>':'—'};
 const mem=[
 ['Nemesis word',nem?`“${esc(nem[0])}”`:'—',nem?`missed ${nem[1]}×`:'the word you drop most',1],
 ['Signature typo',typo?esc(typo[0]):'—',typo?`${typo[1]}× · what you type → what it is`:'the typo you keep making',1],
-['Hardest sentence',hard&&SENTS[hard[0]]?`¶${SENTS[hard[0]].p+1}.${SENTS[hard[0]].s+1} · ${esc(SENTS[hard[0]].text.split(/\s+/).slice(0,6).join(' '))}…`:'—',hard?`${hard[1]} failed attempts start here`:'where you usually get stuck',1],
+['Hardest sentence',hard&&SENTS[hard[0]]?`Paragraph ${SENTS[hard[0]].p+1}, sentence ${SENTS[hard[0]].s+1}: ${esc(SENTS[hard[0]].text.split(/\s+/).slice(0,8).join(' '))}…`:'—',hard?`${hard[1]} failed attempts start here`:'where you usually get stuck',1],
 ['Slip point',st.slipN?Math.round(st.slipSum/st.slipN*100)+'%':'—',`how far you usually get before the first mistake`],
-['Cold recall',st.recAtt?Math.round(st.recPass/st.recAtt*100)+'%':'—','paragraph/essay recalls passed first go'],
+['Cold recall',st.recAtt?Math.round(st.recPass/st.recAtt*100)+'%':'—','paragraph and essay recalls passed first go'],
 ['Warm recall',st.bldAtt?Math.round(st.bldPass/st.bldAtt*100)+'%':'—','chunk builds passed first go'],
 ['First-word recall',st.firstLetterN?Math.round(st.firstLetter/st.firstLetterN*100)+'%':'—','attempts that start on the right word'],
 ['Memorise rate',rate?Math.round(rate)+' <small>words/hr</small>':'—','words learnt per hour'],
 ['Done by',eta?fmtTime(eta):'—','to go, at this pace'],
-['Sharpest hour',hourBest?hourLbl(hourBest[0]):'—',hourBest?`${Math.round(hourBest[1][0]/hourBest[1][1]*100)}% avg match`:'shows after 3+ goes in one hour'],
+['Sharpest hour',hourBest?hourLbl(hourBest[0]):'—',hourBest?`${Math.round(hourBest[1][0]/hourBest[1][1]*100)}% average match`:'shows after 3+ goes in one hour'],
 ['Build pace',tm('build'),'per word, chunk builds'],
 ['Recall pace',tm('para'),'per word, paragraph recalls'],
 ['Checkpoints',st.cps,'full-essay recalls cleared'],
@@ -869,18 +883,22 @@ const mem=[
 const filled=mem.filter(([,v])=>v!=='—'&&v!==0&&v!=='0');
 $('memKv').innerHTML=filled.length<3
 ?`<div class="empty-prof"><b>Nothing here yet.</b><span>Do a few rounds and this fills in: the word you keep dropping, your go-to typo, the sentence that trips you up, and how fast it’s sticking.</span></div>`
-:filled.map(([k,v,s,w])=>`<div class="k ${w?'wide':''}"><div class="l">${k}</div><div class="v">${v}</div><div class="sub">${s}</div></div>`).join('');
-// outline rail: the three memory read-outs that matter most, and the recent attempts
+:filled.map(([k,v,s,w])=>`<div class="k ${w?'wide':''}"><div class="v">${v}</div><div class="l">${k}</div><div class="sub">${s}</div></div>`).join('');
+// the compact read-outs: the memory figures that matter most, and the recent attempts
 const top3=mem.filter(([k,v])=>['Nemesis word','Hardest sentence','Cold recall','Signature typo'].includes(k)&&v!=='—').slice(0,3);
 $('mmList').innerHTML=top3.length?top3.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join(''):'<p>Fills in after a few rounds: the word you drop most, the sentence that trips you up.</p>';
 $('mdHist').innerHTML=st.hist.map(([a,p])=>`<i class="${p?'':'f'}" style="height:${Math.max(4,a)}%"></i>`).join('');
-$('mdAvg').textContent=st.att?`avg ${Math.round(st.accSum/st.att*100)}%`:'';
+$('mdAvg').textContent=st.att?`average ${Math.round(st.accSum/st.att*100)}%`:'';
 const drillP=task&&task.drill==='para'?task.p:-1,ahead=g=>SET.study==='chunks'?g===S.g&&phase!=='done':drillP>=0&&SENTS[g].p===drillP;
+// the strip: every sentence as a tick, grouped by paragraph (learnt in the accent, the current one in ink)
+$('strip').innerHTML=PARAS.map((ss,p)=>`<span class="sp" style="--n:${ss.length}">${ss.map((_,s)=>{const g=PSTART[p]+s;return `<i class="${S.learned[g]?'l':''}${ahead(g)?' cur':''}"></i>`}).join('')}</span>`).join('');
+$('stripOpen').setAttribute('aria-label',`Open the outline: ${sDone} of ${SENTS.length} sentences learnt`);
+// the outline (on demand): each paragraph and its sentences in full, tap one to go there
 $('map').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;
-return `<div class="maprow" style="--n:${ss.length}"><div class="pl"><span>¶${p+1}</span><span class="pp">${n}/${ss.length}</span></div><div class="dots">${ss.map((t,s)=>{const g=PSTART[p]+s,x=SENTS[g],w=t.split(/\s+/);
-return `<button class="dot ${S.learned[g]?'l':''} ${x.role==='ts'?'ts':''} ${x.unitEnd&&s<ss.length-1?'ue':''} ${ahead(g)?'cur':''}" data-g="${g}" title="${ROLE[x.role]}: ${esc(t.slice(0,90))}…" aria-label="Paragraph ${p+1}, sentence ${s+1}${S.learned[g]?', learnt':''}${ahead(g)?', current':''}"><i class="st"></i><span class="dt">${esc(w.slice(0,9).join(' '))}${w.length>9?'…':''}</span></button>`}).join('')}</div></div>`}).join('');
-// keep the current sentence in view inside the rail (never scrolls the page)
-requestAnimationFrame(()=>{const r=$('colR'),c=$('map').querySelector('.dot.cur');if(!r||!c||r.scrollHeight<=r.clientHeight)return;const rt=r.getBoundingClientRect(),ct=c.getBoundingClientRect();if(ct.top<rt.top+40||ct.bottom>rt.bottom-40)r.scrollTop+=ct.top-rt.top-rt.height/3});
+return `<div class="maprow" style="--n:${ss.length}"><div class="pl"><span>Paragraph ${p+1}</span><span class="pp">${n} of ${ss.length}</span></div><div class="dots">${ss.map((t,s)=>{const g=PSTART[p]+s,x=SENTS[g];
+return `<button class="dot ${S.learned[g]?'l':''} ${x.role==='ts'?'ts':''} ${x.unitEnd&&s<ss.length-1?'ue':''} ${ahead(g)?'cur':''}" data-g="${g}" title="${ROLE[x.role]}" aria-label="Paragraph ${p+1}, sentence ${s+1}${S.learned[g]?', learnt':''}${ahead(g)?', current':''}"><i class="st"></i><span class="dt">${esc(t)}</span></button>`}).join('')}</div></div>`}).join('');
+// keep the current sentence in view inside the open outline (never scrolls the page)
+if(document.body.classList.contains('rail-open'))requestAnimationFrame(()=>{const r=$('colR'),c=$('map').querySelector('.dot.cur');if(!r||!c||r.scrollHeight<=r.clientHeight)return;const rt=r.getBoundingClientRect(),ct=c.getBoundingClientRect();if(ct.top<rt.top+80||ct.bottom>rt.bottom-40)r.scrollTop+=ct.top-rt.top-rt.height/3});
 }
 // picking a sentence on the map just goes there (to relearn it, say). It doesn't change the start point, so essay
 // recalls still cover everything from where the student started; going back before that start point moves it back.
@@ -898,14 +916,16 @@ const PANELS=[...document.querySelectorAll('.panel[data-panel]')];
 function applyPanels(){
 PANELS.forEach(p=>{const id=p.dataset.panel;p.classList.toggle('hide',SET.hidden.includes(id)||(!!SET.focus&&id!=='map'))});
 document.body.classList.toggle('rail-off',!PANELS.some(p=>!p.classList.contains('hide')));
+document.body.classList.toggle('rail-dock',PANELS.some(p=>p.classList.contains('mini')&&!p.classList.contains('hide')));
+document.body.classList.toggle('map-off',SET.hidden.includes('map'));
 document.body.classList.toggle('focus',!!SET.focus);
 $('pet').classList.toggle('hidden',SET.hidden.includes('pet'));
 Game.set(!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
-$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${SET.focus?'On · just the essay and its outline':'Off · progress cards shown'}</small></span></button><div class="ehead">Outline rail</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.name)).join('')+
+$('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${!!SET.focus}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${SET.focus?'On: just the essay and your progress':'Off: live speed and progress figures shown'}</small></span></button><div class="ehead">Show</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.panel==='map'?'Sentence map':p.dataset.name)).join('')+
 T('data-p="pet"',!SET.hidden.includes('pet'),'Don the falcon')+
-`<hr><div class="ehead">Modes</div>`+T('id="mGame"',SET.gamify,'Arcade (retro platformer)');
+`<hr>`+T('id="mGame"',SET.gamify,'Arcade mode (a retro platformer)');
 requestAnimationFrame(()=>{placeCaret();drawSpark()});
 save();
 }
@@ -972,7 +992,7 @@ if(canResume)$('startOpts').insertAdjacentHTML('afterbegin',`<button class="sbig
 $('bFromTop').classList.toggle('rec',!canResume);
 if($('bResume'))$('bResume').onclick=closeModal;
 $('sentList').innerHTML=PARAS.map((ss,p)=>`<div class="pgroup"><h5>Paragraph ${p+1}</h5>${ss.map((t,s)=>{const g=PSTART[p]+s,w=t.split(/\s+/),x=SENTS[g];
-return `<button class="sopt ${S.learned[g]?'l':''}" data-g="${g}"><span class="n">${s+1}</span><span class="rt ${RCLS[x.role]}" style="margin-right:8px">${ROLE[x.role]}</span>${esc(w.slice(0,12).join(' '))}${w.length>12?'…':''}</button>`}).join('')}</div>`).join('');
+return `<button class="sopt ${S.learned[g]?'l':''}" data-g="${g}"><span class="n">${s+1}</span><span class="rt ${RCLS[x.role]}">${ROLE[x.role]}</span>${esc(w.slice(0,12).join(' '))}${w.length>12?'…':''}</button>`}).join('')}</div>`).join('');
 $('sentWrap').hidden=true;$('startPick').hidden=true;$('bPickSent').classList.remove('on');
 $('modal').hidden=false;setTimeout(()=>($('bResume')||$('bFromTop')).focus({preventScroll:true}),50);
 }
@@ -1014,10 +1034,9 @@ const tot=wc.reduce((a,b)=>a+b,0);return Math.round(wc.reduce((a,w,g)=>a+(st.lea
 /* the essay list in the sidebar: a small progress ring, the title and % memorised (Alt/⌥ + 1–9 switches) */
 function renderSwitcher(){
 $('essName').textContent=essayTitle(ACTIVE);
-const ring=p=>`<svg class="pring" viewBox="0 0 16 16" aria-hidden="true"><circle class="tr" cx="8" cy="8" r="6"/>${p?`<circle class="fl" cx="8" cy="8" r="6" stroke-dasharray="${(p/100*37.7).toFixed(1)} 37.7"/>`:''}</svg>`;
 $('essPop').innerHTML=allEssays().map((e,i)=>{const p=pctOf(e.id),on=e.id===ACTIVE;
-return `<button class="eitem ${on?'on':''}" data-sw="${e.id}"${on?' aria-current="true"':''}${i<9?` title="${esc(e.title)} · ${IS_APPLE?'⌥':'Alt+'}${i+1}"`:` title="${esc(e.title)}"`}>${ring(p)}<span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">Creative</span>':''}<span class="p">${p}%</span></button>`}).join('')+
-`<button class="eitem act" data-act="manage">${ic('list')}<span class="t">Manage essays</span></button>`;
+return `<button class="eitem ${on?'on':''}" data-sw="${e.id}"${on?' aria-current="true"':''}${i<9?` title="${esc(e.title)} · ${IS_APPLE?'⌥':'Alt+'}${i+1}"`:` title="${esc(e.title)}"`}><span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">creative</span>':''}<span class="p">${p}%</span></button>`}).join('')+
+`<button class="eitem act" data-act="manage"><span class="t">Manage essays</span></button>`;
 }
 $('essBtn').onclick=e=>{e.stopPropagation();if(self.openPalette)openPalette('essays')};
 $('essPop').addEventListener('click',e=>{
@@ -1324,8 +1343,8 @@ function applyA11y(){
   document.body.classList.toggle('plain',!!SET.plainInput);
   document.documentElement.style.setProperty('--fs',SET.fs);
   const dark=SET.theme==='dark'||(SET.theme==null&&matchMedia('(prefers-color-scheme: dark)').matches);
-  document.body.classList.toggle('dark',dark);
-  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark?'#0b0f13':'#f5f7f9';
+  document.body.classList.toggle('dark',dark);document.documentElement.classList.toggle('dark',dark||!!SET.gamify);
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark||SET.gamify?'#131312':'#fbfbf9';
   if(window.bgRepaint)bgRepaint();
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if(SET.reduce==null)applyA11y()});

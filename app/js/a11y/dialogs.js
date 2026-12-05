@@ -19,7 +19,7 @@ function label(modal,i){
 function background(on){
   // everything that isn't an open modal (or the live regions) is made inert while a dialog is open
   for(const el of document.body.children){
-    if(el.classList.contains('modal')||el.id==='sr'||el.id==='srAlert'||el.tagName==='SCRIPT')continue;
+    if(el.classList.contains('modal')||el.id==='sr'||el.id==='srAlert'||el.id==='intro'||el.tagName==='SCRIPT')continue; // the intro stays tappable (a tap skips it) over a first-visit dialog
     if(on){if(!el.inert){el.inert=true;el.dataset.dlgInert='1'}}
     else if(el.dataset.dlgInert){el.inert=false;delete el.dataset.dlgInert}
   }

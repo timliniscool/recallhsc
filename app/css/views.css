@@ -2,60 +2,61 @@
    (start, library, upload, how it works, report). Uses only the tokens from app.css. */
 
 /* ---------- page frame (Stats, Guide) ---------- */
-.page{max-width:1000px;margin:0 auto;padding:40px 32px 64px}
-.page-h .kick,.ghero .kick{font:600 var(--t2)/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--accent-ink)}
-.page-h h1{margin:8px 0 4px;font:700 var(--t8)/1.2 var(--sans);letter-spacing:-.025em}
+.page{max-width:880px;margin:0 auto;padding:clamp(24px,6vh,64px) var(--gut) 80px}
+.page-h h1{margin:0 0 6px;font:400 var(--t8)/1.1 var(--serif);letter-spacing:-.025em}
 .page-sub{margin:0;color:var(--muted);font-size:var(--t4)}
-.ptabs{display:flex;gap:4px;margin:24px 0 24px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.ghero .kick{font:500 var(--t3)/1 var(--sans);color:var(--muted)}
+.ptabs{display:flex;gap:4px;margin:32px 0 40px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .ptabs::-webkit-scrollbar{display:none}
-.ptab{height:40px;padding:0 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:500 var(--t4)/1 var(--sans);white-space:nowrap}
-.ptab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.ptab{height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:500 var(--t4)/1 var(--sans);white-space:nowrap}
+.ptab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
 @media (hover:hover){.ptab[aria-selected=false]:hover{color:var(--ink)}}
-@media (pointer:coarse){.ptab{height:44px}}
-.stpanel{display:grid;gap:16px}
-.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-.scell{padding:20px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
-.sh{margin:0 0 12px;font:600 var(--t1)/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
-.scell .ph{height:auto;margin-bottom:12px}
-.scell .ph .sh{margin:0}
-.scell.hero{display:flex;align-items:center;gap:24px}
-.ring{position:relative;width:132px;height:132px;flex:none}
-.ring svg{transform:rotate(-90deg)}
-.ring-track{stroke:var(--line)}
-.ring-arc{stroke:var(--accent)}
-.ring .val{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.ring .big{font:700 30px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ring .sm{margin-top:4px;font-size:var(--t2);color:var(--muted)}
-.ringinfo div{margin:6px 0;font-size:var(--t4);color:var(--muted)}
-.ringinfo b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
-.ringinfo .left{margin:0 0 10px;font:600 var(--t7)/1 var(--sans);letter-spacing:-.02em;color:var(--accent-ink)}
-.pbars{display:flex;flex-direction:column;gap:10px}
-.pbar{display:grid;grid-template-columns:36px minmax(0,1fr) 44px;align-items:center;gap:10px;font-size:var(--t3);color:var(--muted);font-variant-numeric:tabular-nums}
-.pbar b{color:var(--ink-2);font-weight:600}
-.pbar .t{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.stpanel{display:block}
+/* the headline: one big number, three facts beside it */
+.hero-n{display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px 56px}
+.big{display:flex;flex-direction:column;gap:6px;margin:0}
+.big .n{font:400 clamp(72px,12vw,120px)/.9 var(--serif);letter-spacing:-.045em;font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
+.big .l{font:500 var(--t4)/1 var(--sans);color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:20px 40px;margin:0 0 6px}
+.facts div{display:flex;flex-direction:column-reverse;gap:4px}
+.facts dt{font:400 var(--t3)/1.2 var(--sans);color:var(--muted)}
+.facts dd{margin:0;font:600 var(--t7)/1 var(--sans);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.lede{max-width:56ch;margin:28px 0 0;font:400 var(--t5)/1.55 var(--sans);color:var(--ink-2)}
+.sh{margin:56px 0 16px;font:600 var(--t5)/1.3 var(--sans);color:var(--ink)}
+.stpanel>.sh:first-child{margin-top:0}
+/* by paragraph: a label, a hairline bar, a count */
+.pbars{display:flex;flex-direction:column}
+.pbar{display:grid;grid-template-columns:104px minmax(0,1fr) 72px;align-items:center;gap:16px;min-height:44px;border-top:1px solid var(--line);font-size:var(--t4);color:var(--muted);font-variant-numeric:tabular-nums}
+.pbar:last-child{border-bottom:1px solid var(--line)}
+.pbar b{color:var(--ink);font-weight:500}
+.pbar .t{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .pbar .t i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left}
+.pbar.full .t i{background:var(--ink)}
 .pbar .n{text-align:right}
-.bigstat{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
-.bigstat .n{font:500 44px/1 var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.bigstat .u{font-size:var(--t3);color:var(--muted)}
-#spark{display:block;width:100%;height:88px;margin:8px 0 16px}
-.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
-.k{min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
-.k .l{font:600 var(--t1)/1.25 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
-.k .v{margin-top:8px;font:500 var(--t6)/1.2 var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.k .v small{font:400 var(--t2)/1 var(--sans);color:var(--faint)}
-.k .sub{margin-top:4px;font-size:var(--t2);color:var(--muted);line-height:1.4}
+/* figures: a value and what it means, in a loose grid. No boxes. */
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 32px}
+.k{min-width:0}
+.k .v{font:600 var(--t7)/1.1 var(--sans);letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.k .v small{margin-left:4px;font:400 var(--t3)/1 var(--sans);letter-spacing:0;color:var(--muted)}
+.k .l{margin-top:6px;font:400 var(--t3)/1.35 var(--sans);color:var(--muted)}
+.k .sub{margin-top:2px;font-size:var(--t2);color:var(--muted);line-height:1.4}
 .k.wide{grid-column:1/-1}
-.k.wide .v{font:400 var(--t6)/1.35 var(--serif);white-space:normal}
-.kv3{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-#progKv{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:520px){#progKv{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.empty-prof{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:24px;border:1px dashed var(--line-2);border-radius:var(--r3);font-size:var(--t4);line-height:1.55;color:var(--muted)}
-.empty-prof b{color:var(--ink)}
-@media (max-width:767px){
-  .page{padding:24px 16px 48px}
-  .sgrid{grid-template-columns:1fr}
-  .scell.hero{flex-direction:column;align-items:flex-start}
+.k.wide .v{font:400 var(--t6)/1.4 var(--serif);letter-spacing:-.01em;white-space:normal}
+.kv3{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.empty-prof,.st-empty{grid-column:1/-1;max-width:56ch;margin:0;font:400 var(--t5)/1.6 var(--sans);color:var(--muted)}
+.empty-prof b,.st-empty b{display:block;margin-bottom:4px;color:var(--ink);font-weight:600}
+.empty-prof span{display:block}
+.bigstat{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.bigstat .live-dot{align-self:center}
+.bigstat .n{font:400 clamp(64px,10vw,104px)/.9 var(--serif);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.bigstat .u{font-size:var(--t4);color:var(--muted)}
+#spark{display:block;width:100%;height:96px;margin:16px 0 40px}
+#st-deep .kv{margin-top:48px}
+@media (max-width:600px){
+  .pbar{grid-template-columns:88px minmax(0,1fr) 60px;gap:10px}
+  .hero-n{gap:24px}
+  .kv{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}
+  .k .v{font-size:var(--t6)}
 }
 
 /* ---------- start dialog ---------- */
@@ -407,3 +408,30 @@ table.mini th{font:600 var(--t1)/1.3 var(--sans);letter-spacing:.06em;text-trans
   .gmain{padding:24px 16px 0}
 }
 @media (pointer:coarse) and (max-width:899px){.gnav button{min-height:44px}}
+
+/* ---------- revision 2: sentence case everywhere ----------
+   The guide, the toolkit and the dialogs used small capitals for labels. They now read as ordinary short labels:
+   same words, normal case, one size, a little weight. Numbers use Inter's tabular figures, not a mono face. */
+:is(.pgroup h5,.uplab,.mk2,.ana .ap h6,.gnh,.gsec h2 .tag,.chips.verbs span,.rlab,.badge,.plan b,.verbs6 span,.fc .bh,.tt th,.rtag,.tpl b,table.mini th,.k .l,.kick){text-transform:none!important;letter-spacing:0!important;font-size:var(--t2)!important;font-weight:600!important}
+:is(.gsec h2 .tag)::before{display:none}
+.gsec h2 .tag{font-weight:500!important;color:var(--muted)!important}
+.chips.verbs span{font-weight:500!important}
+.pgroup h5,.uplab,.gnh,.rlab{color:var(--ink-2)!important}
+.mk2,.mk2.creative{color:var(--muted)!important;font-weight:500!important}
+.steps li::before{font-family:var(--sans);background:none;border:0;color:var(--muted)}
+.sbig .si{display:none}
+.sbig.rec,.sbig.on{border-color:var(--ink-2);background:var(--surface)}
+.sbig.rec b{color:var(--ink)}
+.mrow.on{background:var(--surface-2)}
+.mcur{color:var(--ink)}
+.idea .num{font-family:var(--sans);background:none;border:0;color:var(--muted)}
+.idea.newi .num{background:none;color:var(--warn)}
+.years span{font-family:var(--sans)}
+.bar .bv{font-family:var(--sans)}
+.gnav button.on{background:var(--surface-3);color:var(--ink);font-weight:600}
+.gnav button.on small{color:var(--muted)}
+.ghero h1{font:400 var(--t8)/1.1 var(--serif);letter-spacing:-.025em}
+.drop:focus-within{border-color:var(--ink-2);box-shadow:none}
+.sopt .n{font-family:var(--sans)}
+.sopt .rt::before{display:none}
+.sopt .rt{margin-right:8px!important;font-size:var(--t2)}
