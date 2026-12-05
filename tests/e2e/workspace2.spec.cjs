@@ -320,3 +320,12 @@ test('desktop: the sidebar is a quiet column; hiding it gives the essay the room
   expect(await page.evaluate(()=>document.documentElement.classList.contains('side-off'))).toBe(true);
   await page.locator('#btnSide').click();await expect(page.locator('#side')).toBeVisible();
 });
+
+test('iPad: the small floating shortcut bar (not a keyboard) leaves the dock at the bottom',async({page})=>{
+  await page.setViewportSize({width:1180,height:820});
+  await page.goto('./?nointro');await page.waitForFunction(()=>!!self.RecallViewport);
+  await page.evaluate(()=>{const t=document.getElementById('ta');t&&t.focus()});
+  await page.evaluate(()=>RecallViewport._source(()=>({h:innerHeight-180,top:0,ih:innerHeight})));
+  expect(await page.evaluate(()=>RecallViewport.state().open)).toBe(false);
+  expect(await page.evaluate(()=>document.getElementById('dock').style.transform||'')).toBe('');
+});

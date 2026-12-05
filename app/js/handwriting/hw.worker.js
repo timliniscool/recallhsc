@@ -87,7 +87,7 @@ async function countingFetch(input,init){
 }
 self.fetch=countingFetch;env.fetch=countingFetch;
 
-let M=null,device='wasm';
+let M=null,device='wasm',forceWasm=false;
 
 const cache=new Map(); // line key -> encoder output (newest last; capped)
 let queue=Promise.resolve(); // one model, one job at a time
@@ -96,12 +96,13 @@ async function hasWebGPU(){try{return !!(self.navigator&&navigator.gpu&&await na
 function load(){
   if(M)return M;
   M=(async()=>{
-    device=await hasWebGPU()?'webgpu':'wasm';plan=planFor(device==='webgpu');
+    device=!forceWasm&&await hasWebGPU()?'webgpu':'wasm';plan=planFor(device==='webgpu');
     const progress_callback=()=>{}; // progress comes from the counting fetch above (all files, a known total)
     // image encoder on the GPU when there is one (one big pass per line); the word-by-word reader always on the CPU
     // (each word is a tiny step, and a GPU round trip per word is slower than just doing it)
     const make=gpu=>VisionEncoderDecoderModel.from_pretrained(MODEL,{device:gpu?{encoder_model:'webgpu',decoder_model_merged:'wasm'}:'wasm',dtype:{encoder_model:gpu?'fp16':'q8',decoder_model_merged:'q8'},progress_callback});
-    let model;try{model=await make(device==='webgpu')}catch(e){if(device==='wasm')throw e;device='wasm';plan=planFor(false);model=await make(false)} // no usable GPU: CPU
+    const gpuOrTimeout=()=>Promise.race([make(true),new Promise((_,no)=>setTimeout(()=>no(new Error('gpu start timed out')),25000))]);
+    let model;try{model=device==='webgpu'?await gpuOrTimeout():await make(false)}catch(e){if(device==='wasm')throw e;device='wasm';plan=planFor(false);model=await make(false)} // no usable (or a hanging) GPU: CPU
     if(!model.forward_params.includes('encoder_outputs'))model.forward_params.push('encoder_outputs'); // so generate() reuses a cached encoding
     const [proc,tok]=await Promise.all([AutoProcessor.from_pretrained(MODEL),AutoTokenizer.from_pretrained(MODEL)]);
     return {model,proc,tok};
@@ -319,7 +320,7 @@ async function rescue(mlines,vs,lines,E,perf,stop){
 
 onmessage=e=>{
   const m=e.data||{};
-  if(m.type==='load'){load();return}
+  if(m.type==='load'){forceWasm=!!m.wasm;load();return}
   if(m.type==='encode'){job(()=>encode(m.key,m.blob)).catch(()=>{});return}
   if(m.type==='preread'){job(()=>preread(m)).then(()=>postMessage({type:'preread-done'}),err=>postMessage({type:'preread-done',message:String(err&&err.message||err)}));return}
   if(m.type==='check'){checksWaiting++;job(()=>{checksWaiting--;return check(m)}).then(r=>postMessage({type:'result',id:m.id,...r,device}),err=>postMessage({type:'error',id:m.id,message:String(err&&err.message||err)}))}
