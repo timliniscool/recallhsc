@@ -45,9 +45,9 @@ function showUpdate(w){
     bar=document.createElement('div');bar.id='updBar';bar.className='updbar';bar.setAttribute('role','status');
     bar.innerHTML='<span>A new version of RecallHSC is ready.</span><button class="btn small primary" id="updGo">Update now</button><button class="btn small" id="updLater">Later</button>';
     document.body.appendChild(bar);
-    $('updGo').onclick=applyUpdate;$('updLater').onclick=()=>{bar.hidden=true};
+    $('updGo').onclick=applyUpdate;$('updLater').onclick=()=>{bar.hidden=true;document.body.classList.remove('upd-on')};
   }
-  bar.hidden=false;
+  bar.hidden=false;document.body.classList.add('upd-on');
   if(self.announce)announce('A new version of RecallHSC is ready. Use Update now when you’re ready.');
 }
 const STASH='essayRecall2m.updateStash';

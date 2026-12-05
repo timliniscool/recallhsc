@@ -108,12 +108,18 @@ document.addEventListener('pointerdown',pen,true);document.addEventListener('poi
 would speak only gets through 1 time in 50 while the pencil is moving (touched in the last 3 seconds) and 1 in 16
 during a pause, so lines come at random, roughly every few minutes. Clicking him still always gets an answer. */
 const writing=()=>!!(self.HW&&HW.on&&HW.on());
+/* his bubble opens upwards from the left, never wider than the room beside the page's content (the essay column, the
+   Stats page or the guide), so it doesn't cover text; where there's no room (handwriting's full-width paper) it stays
+   narrow and lets taps and the pen through */
+function fitBub(){try{const el=document.querySelector(document.body.classList.contains('view-stats')?'#viewStats .page':document.body.classList.contains('view-guide')?'#viewGuide .gmain':'#card');
+  const left=el?el.getBoundingClientRect().left:innerWidth,me=document.getElementById('pet').getBoundingClientRect().left;
+  bub.style.setProperty('--bubw',Math.round(Math.max(150,Math.min(240,left-me-20)))+'px')}catch(_){}}
 function say(t,force){const now=performance.now();
 if(force!=="always"){if(now<nextOk)return;
   if(writing()){if(Math.random()>(now-lastPen<3000?.02:.06))return}
   else if(now-lastType<2000&&Math.random()>.25)return}
 if(writing())t=t.replace('type away','write away').replace('typing like','writing like'); // handwriting: he says writing, not typing
-nextOk=now+20000+Math.random()*10000;lastSay=now;bub.textContent=t;bub.classList.add('show');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('show'),state==='tip'?7000:3400)}
+nextOk=now+20000+Math.random()*10000;lastSay=now;bub.textContent=t;fitBub();bub.classList.add('show');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('show'),state==='tip'?7000:3400)}
 function setState(s){state=s;stT=0;bites=0;if(s==='study')syms=[]}
 function px(X,Y,c){x.fillStyle=PAL[c]||c;x.fillRect(X,Y,1,1)}
 function sprite(rows,ox,oy){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]!=='.')px(ox+i,oy+j,r[i])})}

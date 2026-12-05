@@ -185,3 +185,17 @@ test('Focus: turning it on from View sends out the lock-in rings (and not with r
   await page.locator('#mFocusBtn').click();await page.locator('#mFocusBtn').click();
   await expect(page.locator('.lockin')).toHaveCount(0);
 });
+
+test('Don speaks everywhere (memorise, Stats, the guide, handwriting), a little bigger, and his bubble never covers the page',async({page})=>{
+  await page.setViewportSize({width:1512,height:945});await openApp(page);
+  const pet=await box(page,'#petCv');expect(pet.width).toBeGreaterThanOrEqual(90);           // about 18% bigger than before
+  for(const [view,content] of [['mem','#card'],['stats','#viewStats .page'],['guide','#viewGuide .gmain']]){
+    await page.evaluate(v=>{setView(v);Pet._tip()},view);await page.waitForTimeout(400);
+    await expect(page.locator('#petBub.show')).toBeVisible();
+    const b=await box(page,'#petBub'),c=await box(page,content);
+    expect(b.x+b.width,view).toBeLessThanOrEqual(c.x+1);                                       // beside the content, not over it
+  }
+  await page.evaluate(()=>{setView('mem');HW.setOn(true);Pet._tip()});await page.waitForTimeout(400);
+  await expect(page.locator('#petBub.show')).toBeVisible();                                    // handwriting: he still talks
+  expect(await page.evaluate(()=>getComputedStyle(document.getElementById('petBub')).pointerEvents)).toBe('none'); // and the pen goes through
+});

@@ -3,7 +3,8 @@
    outline sheet, then shared components. Rules of the system:
    - one accent colour (sky blue, as on the original site) on cool sky-tinted paper; green / red / amber only to mark
      answers; in the light theme a faint, static sky glow behind the page (off with lighter visuals);
-   - two typefaces: Newsreader for the essay, Inter for everything else; sentence case, never small caps;
+   - two typefaces: Literata for the essay (made for long reading on screens; softer than a classic text serif),
+     Inter for everything else; sentence case, never small caps;
    - hairlines instead of boxes; a shadow only on things that float (menus, sheets, dialogs); no glows on controls;
    - every control a person taps is at least 44 px on touch screens; nothing depends on hover;
    - animate transform and opacity only, and not at all with reduced motion.
@@ -12,12 +13,12 @@
 /* ---------- tokens ---------- */
 :root{
   --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --serif:'Newsreader','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --serif:'Literata','Iowan Old Style','Palatino Linotype',Georgia,serif;
   --mono:var(--sans); /* figures use Inter's tabular numbers: no third typeface */
   --px:'Press Start 2P',monospace;
   /* type: a short scale. UI 13 / 15 / 17, headings 20 / 28 / 40; the essay scales with the screen */
   --t1:12px;--t2:13px;--t3:14px;--t4:15px;--t5:17px;--t6:20px;--t7:28px;--t8:40px;
-  --essay:clamp(24px,calc(15px + 1.35vw),34px);
+  --essay:clamp(23px,calc(14px + 1.3vw),32px); /* Literata has a larger x-height than the old face: a touch smaller reads the same */
   --answer:clamp(19px,calc(14px + .8vw),25px);
   /* shape and layout */
   --r1:6px;--r2:10px;--r3:14px;--r4:20px;
@@ -172,7 +173,7 @@ body.side-anim.side-open .side{transition:transform var(--med) var(--ease)}
 .eitem.on{background:var(--surface-3);color:var(--ink);font-weight:600}
 .eitem.on .p{color:var(--ink)}
 .eitem .kind{font:400 var(--t2)/1 var(--sans);color:var(--muted)}
-.eitem.act{color:var(--muted)}
+.eitem.eact{color:var(--muted)}
 .eitem .ic,.eitem .pring{display:none}
 @media (hover:hover){.eitem:not(.on):hover{background:var(--hover);color:var(--ink)}}
 .side-foot{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
@@ -384,7 +385,7 @@ body.choice .typebox{min-height:64px;cursor:default}
 body.choice #caret{display:none}
 body.choice .typebox.empty{display:none}
 body.choice #btnCheck{display:none}
-body.choice .foot:has(.wc)>*{display:none}
+body.choice.answering .foot>*{display:none}
 /* the dock: labelled tools on the left, one strong action on the right */
 .dock{position:sticky;bottom:0;z-index:15;display:flex;align-items:center;gap:4px;margin:0 calc(-1 * var(--gut));padding:10px max(var(--gut),calc((100% - var(--canvas)) / 2 + var(--gut))) calc(10px + env(safe-area-inset-bottom));background:var(--bar,var(--bg));border-top:1px solid var(--line)}
 .tools{display:inline-flex;align-items:center;gap:2px;flex:none;margin-left:-10px}
@@ -399,13 +400,13 @@ body.choice .foot:has(.wc)>*{display:none}
 .foot>.spacer{flex:1}
 .foot .wc{margin-right:12px;white-space:nowrap}
 /* after marking: the result on its own line, the next action under it */
-.dock:has(.resmsg){flex-wrap:wrap;row-gap:8px}
-.dock:has(.resmsg) .foot>:is(.resmsg,span:not(.spacer)){order:0}
-.dock:has(.resmsg) .foot>.spacer{order:1;flex:1 0 100%;height:0}
-.dock:has(.resmsg) .tools{order:2;margin-right:auto}
-.dock:has(.resmsg) .foot>:is(button,a,.btn){order:3}
-.dock:has(.resmsg) .check{order:4}
-.dock:has(.resmsg) .tb:not(#btnBack){display:none} /* after marking: back, the result, and what to do next */
+.dock.result{flex-wrap:wrap;row-gap:8px}
+.dock.result .foot>:is(.resmsg,span:not(.spacer)){order:0}
+.dock.result .foot>.spacer{order:1;flex:1 0 100%;height:0}
+.dock.result .tools{order:2;margin-right:auto}
+.dock.result .foot>:is(button,a,.btn){order:3}
+.dock.result .check{order:4}
+.dock.result .tb:not(#btnBack){display:none} /* after marking: back, the result, and what to do next */
 .hwpad>.foot,body.hw .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .foot .btn{height:44px;color:var(--ink-2);font-weight:500}
 .foot .btn.primary{color:var(--on-accent);font-weight:600;padding:0 22px}
@@ -597,7 +598,7 @@ label.set{cursor:pointer}
 .updbar{width:auto;max-width:calc(100vw - 24px)}
 @keyframes noticeUp{from{opacity:0;transform:translate(-50%,12px)}}
 body:not(.view-mem) :is(.updbar,.hwoffer,.betainvite){bottom:max(16px,env(safe-area-inset-bottom))}
-body:has(.updbar:not([hidden])) :is(.hwoffer,.betainvite){bottom:calc(var(--dockh,72px) + 96px)}
+body.upd-on :is(.hwoffer,.betainvite){bottom:calc(var(--dockh,72px) + 96px)}
 body.reduce :is(.hwoffer,.betainvite,.updbar){animation:none}
 .hwo-ic,.bi-ic{display:none}
 .hwo-t,.bi-t{display:flex;flex-direction:column;gap:3px;flex:1 1 220px;min-width:0;line-height:1.4}
@@ -753,12 +754,12 @@ body.hw .prompt{max-width:var(--canvas)}
    Static: soft light from the top left and right, a hint of warmth bottom right, and a faint dot grid fading out from
    the top. Painted once behind everything; nothing moves. Off in the dark theme, with high contrast, and with lighter
    visuals switched on (body.noglow). */
-:root:not(.dark) body:not(.hc):not(.noglow)::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+:root:not(.dark) body:not(.hc):not(.noglow)::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;contain:strict;
   background:
     radial-gradient(44% 40% at 10% 4%,rgba(125,205,255,.34),transparent 72%),
     radial-gradient(38% 36% at 90% 12%,rgba(188,204,255,.32),transparent 74%),
     radial-gradient(42% 38% at 88% 96%,rgba(255,215,236,.2),transparent 74%)}
-:root:not(.dark) body:not(.hc):not(.noglow)::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+:root:not(.dark) body:not(.hc):not(.noglow)::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;contain:strict;
   background-image:radial-gradient(rgba(14,116,190,.13) 1px,transparent 1.2px);background-size:26px 26px;
   -webkit-mask-image:radial-gradient(120% 70% at 50% 0%,#000 0%,transparent 62%);mask-image:radial-gradient(120% 70% at 50% 0%,#000 0%,transparent 62%)}
 .side{z-index:32}
@@ -814,19 +815,18 @@ body.live-on .hud{display:none!important}
    from the left and is never wider than the margin. Only where the margin has room for him. */
 .pet{position:fixed;left:calc(var(--sx) + max(16px,env(safe-area-inset-left)));right:auto;bottom:calc(var(--dockh,72px) + 16px);z-index:25;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;pointer-events:none;animation:petIn .5s var(--ease) both;animation-delay:.6s}
 body:not(.view-mem) .pet{bottom:16px}
-body:not(.view-mem) .pet .bub{display:none} /* other pages are wider than the essay column: no room for his bubble */
 @keyframes petIn{from{opacity:0;transform:translateY(24px)}}
-.pet canvas{width:80px;height:60px;image-rendering:pixelated;pointer-events:auto;cursor:pointer}
-.pet .bub{max-width:clamp(120px,calc((100vw - var(--sx) - var(--canvas)) / 2 - 40px),220px);padding:9px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r3) var(--r3) var(--r3) 4px;box-shadow:var(--pop);font-size:var(--t2);line-height:1.45;color:var(--ink-2);opacity:0;transform:translateY(6px);transform-origin:bottom left;transition:opacity var(--med),transform var(--med) var(--ease)}
+.pet canvas{width:94px;height:70px;image-rendering:pixelated;pointer-events:auto;cursor:pointer}
+.pet .bub{max-width:var(--bubw,clamp(140px,calc((100vw - var(--sx) - var(--canvas)) / 2 - 40px),240px));pointer-events:none;padding:9px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r3) var(--r3) var(--r3) 4px;box-shadow:var(--pop);font-size:var(--t2);line-height:1.45;color:var(--ink-2);opacity:0;transform:translateY(6px);transform-origin:bottom left;transition:opacity var(--med),transform var(--med) var(--ease)}
 .pet .bub:empty{display:none}
 .pet .bub.show{opacity:1;transform:none}
-.pet .px{position:absolute;left:58px;right:auto;bottom:44px;top:auto;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--muted);pointer-events:auto;opacity:0;transition:opacity var(--fast)}
+.pet .px{position:absolute;left:70px;right:auto;bottom:52px;top:auto;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--muted);pointer-events:auto;opacity:0;transition:opacity var(--fast)}
 .pet .px .ic{width:14px;height:14px}
 .pet:hover .px,.pet .px:focus-visible{opacity:1}
 .pet.hidden{display:none}
 body.rail-open .pet,body.side-open .pet{display:none}
 /* handwriting: the paper is the full width, so Don shrinks into the corner and keeps quiet */
-body.hw .pet{bottom:12px;left:calc(var(--sx) + 8px)}body.hw .pet canvas{width:48px;height:36px}body.hw .pet .bub{display:none}body.hw .pet .px{left:30px;bottom:24px}
+body.hw .pet{bottom:12px;left:calc(var(--sx) + 8px)}body.hw .pet canvas{width:58px;height:43px}body.hw .pet .px{left:38px;bottom:30px}
 @media (max-width:979px){.pet{display:none!important}}
 
 /* ---------- Focus: the switch and the moment it locks in (the original site's feel, in sky blue and restrained) ----------

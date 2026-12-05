@@ -100,7 +100,11 @@ let SET=cleanSettings(ls.get('settings'));
 // and turning it on here shouldn't change the main site.
 const MAIN_FOCUS=SET.focus;
 {let b=null;try{b=localStorage.getItem('essayRecall2m.betaFocus')}catch(_){}SET.focus=b!=='0'}
-const storeSET=()=>{try{localStorage.setItem('essayRecall2m.betaFocus',SET.focus?'1':'0')}catch(_){}return {...SET,focus:MAIN_FOCUS}};
+// beta: the background ripples as you type are off unless switched on here (a full-screen canvas redrawn on every key
+// was a large part of typing lag on big Retina screens); kept separately for the same reason as Focus
+const MAIN_MOTION=SET.motion;
+{let b=null;try{b=localStorage.getItem('essayRecall2m.betaMotion')}catch(_){}SET.motion=b==='1'}
+const storeSET=()=>{try{localStorage.setItem('essayRecall2m.betaFocus',SET.focus?'1':'0');localStorage.setItem('essayRecall2m.betaMotion',SET.motion?'1':'0')}catch(_){}return {...SET,focus:MAIN_FOCUS,motion:MAIN_MOTION}};
 let LIB=cleanLib(ls.get('lib'));
 let ACTIVE=okId(ls.get('active'))?ls.get('active'):'sample';
 let S=null;
@@ -351,6 +355,7 @@ foot.innerHTML=`<span class="wc"></span><span class="spacer"></span>`;
 renderTyped();
 }else foot.innerHTML=extra;
 document.body.classList.toggle('answering',phase==='type');
+$('dock').classList.toggle('result',!!foot.querySelector('.resmsg')); // classes, not :has(): those made every key restyle the page
 $('btnCheck').hidden=phase!=='type'; // one strong action in the dock: Check while answering; Continue or Retry after marking
 }
 function renderQueue(){
@@ -404,7 +409,7 @@ if(task.type==='build'&&SET.hide&&typed.length)prompt.classList.add('veil');
 typebox.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>typebox.classList.add('idle'),600);
 renderTyped();
 Pet.event('type');
-if(motionOn()&&window.bgPulse){const r=caret.getBoundingClientRect();bgPulse(r.left,r.top+10,del?'239,68,68':'56,189,248',del?.5:.35)}
+if(motionOn()&&window.bgPulse)requestAnimationFrame(()=>{const r=caret.getBoundingClientRect();bgPulse(r.left,r.top+10,del?'239,68,68':'56,189,248',del?.5:.35)}); // after placeCaret's layout: no extra layout per key
 clearTimeout(autoT);
 const U=tokens(typed),T=task.T;
 Game.progress(U.length/T.length);
@@ -534,6 +539,7 @@ if(!L||!task)return;
 renderLiveLine();
 const c=liveCalc(),typing=phase==='type'&&t0&&c.pause<1500;
 $('liveDot').classList.toggle('on',!!typing);
+if(SET.view!=='stats'&&document.body.classList.contains('focus'))return; // Focus on: the live cards and the header figures aren't on screen
 // Stats > This session: a summary of this visit that still makes sense when read afterwards
 const avg=SESS.wpmN?Math.round(SESS.wpmSum/SESS.wpmN):null;
 $('lWpm').textContent=avg==null?'—':avg;
@@ -555,7 +561,7 @@ $('liveKv').innerHTML=cells.map(([k,v])=>`<div class="k"><div class="l">${k}</di
 $('hud').innerHTML=`<span><b>${Math.round(c.wpm)}</b>wpm</span><span><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b>match</span><span><b>${c.left}</b>left</span>`;
 $('mlDot').classList.toggle('on',!!typing);
 $('mlTrio').innerHTML=`<div><b>${Math.round(c.wpm)}</b><span>wpm</span></div><div><b>${L.acc==null?'—':Math.round(L.acc*100)+'%'}</b><span>match</span></div><div><b>${c.left}</b><span>words left</span></div>`;
-drawSpark();
+if(SET.view==='stats')drawSpark();
 }
 function drawSpark(){
 const cv=$('spark');if(!cv.offsetWidth)return;
@@ -1031,7 +1037,7 @@ document.body.classList.toggle('rail-dock',PANELS.some(p=>p.classList.contains('
 document.body.classList.toggle('map-off',SET.hidden.includes('map'));
 document.body.classList.toggle('focus',foc);
 $('pet').classList.toggle('hidden',SET.hidden.includes('pet'));
-Game.set(!!SET.gamify);
+Game.set(!!SET.gamify);document.documentElement.classList.toggle('gamify',!!SET.gamify);
 if(window.bgRepaint)bgRepaint(); // theme swap repaints immediately, even with motion off
 const T=(attr,on,name)=>`<label><span>${name}</span><input type="checkbox" class="sw" ${attr} ${on?'checked':''}></label>`;
 $('panelMenu').innerHTML=`<button class="focustile" id="mFocusBtn" aria-pressed="${foc}"><span class="fi">${ic('moon')}</span><span class="ft"><b>Focus</b><small>${foc?'On: just the essay and your progress':'Off: live speed and progress figures shown'}</small></span></button><div class="ehead">Show</div>`+PANELS.map(p=>T(`data-p="${p.dataset.panel}"`,!SET.hidden.includes(p.dataset.panel),p.dataset.panel==='map'?'Sentence map':p.dataset.name)).join('')+
@@ -1160,7 +1166,7 @@ function renderSwitcher(){
 $('essName').textContent=essayTitle(ACTIVE);
 $('essPop').innerHTML=allEssays().map((e,i)=>{const p=pctOf(e.id),on=e.id===ACTIVE;
 return `<button class="eitem ${on?'on':''}" data-sw="${e.id}"${on?' aria-current="true"':''}${i<9?` title="${esc(e.title)} · ${IS_APPLE?'⌥':'Alt+'}${i+1}"`:` title="${esc(e.title)}"`}><span class="t">${esc(e.title)}</span>${essayKind(e.id)==='creative'?'<span class="kind">creative</span>':''}<span class="p">${p}%</span></button>`}).join('')+
-`<button class="eitem act" data-act="manage"><span class="t">Manage essays</span></button>`;
+`<button class="eitem eact" data-act="manage"><span class="t">Manage essays</span></button>`;
 }
 $('essBtn').onclick=e=>{e.stopPropagation();if(self.openPalette)openPalette('essays')};
 $('essPop').addEventListener('click',e=>{
@@ -1529,7 +1535,7 @@ $('btnReset').onclick=async()=>{if(await askConfirm('This essay’s progress and
 const c=$('bg'),x=c.getContext('2d');let W,H;
 // touch tablets/phones (iPad reports itself as a Mac with touch points)
 const TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;document.body.classList.toggle('touch',TOUCH);
-const dpr=TOUCH?1:Math.min(1.5,devicePixelRatio||1);
+const dpr=1; // soft ripples don't need Retina sharpness: a quarter of the pixels to redraw
 const rip=[],sparks=[];
 let OT=0,resizeT=0,raf=0; // OT: the canvas overhangs the top of the screen; page coordinates are shifted by it
 function size(){const r=c.getBoundingClientRect();OT=r.top;W=Math.ceil(r.width);H=Math.ceil(r.height);c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);x.setTransform(dpr,0,0,dpr,0,0)}
