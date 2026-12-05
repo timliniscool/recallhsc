@@ -132,3 +132,17 @@ function zip(entries){
   const cdb=Buffer.concat(cd),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(entries.length,8);e.writeUInt16LE(entries.length,10);e.writeUInt32LE(cdb.length,12);e.writeUInt32LE(off,16);
   return Buffer.concat([...parts,cdb,e]);
 }
+
+test('the engraver works offline after its first use (service worker cache)',async({page,context})=>{
+  await openApp(page,{seed:seed(0)});
+  await page.waitForFunction(()=>navigator.serviceWorker&&navigator.serviceWorker.controller,null,{timeout:20000}).catch(()=>{});
+  if(!await page.evaluate(()=>!!navigator.serviceWorker.controller)){await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller)}
+  expect(await page.evaluate(()=>MusicVrv.ready())).toMatch(/^6\.4\.1/);
+  expect(await page.evaluate(async()=>(await (await caches.open('recallhsc-verovio-6.4.1')).keys()).length)).toBeGreaterThan(0);
+  await context.setOffline(true);
+  await page.reload();await page.waitForFunction(()=>typeof MusicVrv!=='undefined');
+  // a tapped figure, never engraved before, engraves offline
+  const svg=await page.evaluate(()=>MusicVrv.svg(RecallMusic.toMEI(RecallMusic.normalise({time:[2,4],bars:1,staves:[{bars:[[{dur:'q',notes:[{step:'A',oct:4}]},{dur:'q',notes:[{step:'B',oct:4}]}]]}]})),{width:600}));
+  expect(svg).toContain('definition-scale');
+  await context.setOffline(false);
+});
