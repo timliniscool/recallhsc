@@ -156,14 +156,15 @@ test('endless paper: writing near the bottom adds more lines, and the page (not 
   expect(await page.evaluate(()=>{const s=document.getElementById('hwSheet');return[s.scrollHeight<=s.clientHeight+2,s.offsetHeight>=document.getElementById('hwPage').offsetHeight,document.documentElement.scrollHeight>innerHeight]})).toEqual([true,true,true]);
 });
 
-test('first-time download shows a progress bar across the top',async({page})=>{
+test('first-time download shows a progress bar along the bottom edge, clear of the header and the toolbar',async({page})=>{
   await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
     const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
   await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   await expect(page.locator('#hwLoad')).toBeVisible();
   await expect(page.locator('#hwLoad')).toContainText('30%');
-  const b=await page.locator('#hwLoad').boundingBox();expect(b.y).toBe(0);
+  const b=await page.locator('#hwLoad').boundingBox(),vh=page.viewportSize().height,top=await page.locator('.top').boundingBox();
+  expect(Math.round(b.y+b.height)).toBe(vh);expect(b.y).toBeGreaterThan(top.y+top.height); // revision 2: it used to cover the header
 });
 
 test('handwriting counts towards progress, but only its own statistics change (typing stats untouched)',async({page})=>{
