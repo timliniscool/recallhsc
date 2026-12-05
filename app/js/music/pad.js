@@ -61,10 +61,11 @@ function create(host,fig,o){
     }
   }
   const at=e=>{const r=wrap.getBoundingClientRect(),u=L.W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u]};
-  let pid=null,scrolling=null,erasing=false;
+  let pid=null,scrolling=null,erasing=false,locked=false,mkEl=null;
   // eraser: touching a stroke removes it (the Eraser button turns it on; a pencil's eraser end too, where reported)
   const eraseAt=p=>{const n=strokes.length;strokes=strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));if(strokes.length!==n){redraw();o.onInk&&o.onInk(strokes.length)}};
   wrap.addEventListener('pointerdown',e=>{
+    if(locked)return; // marked: the ink is kept as it was written
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;wrap.style.touchAction='';try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
     else if(e.pointerType==='touch'&&(penSeen||Math.max(e.width||0,e.height||0)>30))return; // palm rejection (and big contacts)
     if(e.pointerType==='pen'&&pid!=null&&wrap._ptype==='touch'){try{wrap.releasePointerCapture(pid)}catch(_){}pid=null;cur=null} // the pencil wins over a finger stroke
@@ -118,13 +119,29 @@ function create(host,fig,o){
       const marks=(over||[]).map(m=>`<circle cx="${m.x.toFixed(2)}" cy="${m.y.toFixed(2)}" r=".95" fill="none" stroke="${M.COL[m.status]||M.COL.ok}" stroke-width=".22" opacity=".9"/>`).join('');
       return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${(W*10).toFixed(2)}" height="${(H*10).toFixed(2)}" style="width:100%;height:auto;max-width:${(W*16).toFixed(2)}px" role="img" aria-label="Your writing">${body}<g>${paths}</g><g>${marks}</g></svg>`;
     },
-    undo(){strokes.pop();redraw()},
+    undo(){if(locked)return;strokes.pop();redraw()},
+    // after Check: no more writing, and the marking drawn in place over the ink
+    lock(v){locked=!!v;wrap.classList.toggle('locked',locked)},
+    mark(items){if(mkEl)mkEl.remove();mkEl=null;if(!items||!L)return;
+      const el=document.createElementNS('http://www.w3.org/2000/svg','svg');el.setAttribute('class','mpad-marks');el.setAttribute('viewBox',`0 0 ${L.W.toFixed(2)} ${L.H.toFixed(2)}`);el.setAttribute('preserveAspectRatio','none');el.setAttribute('aria-hidden','true');
+      el.innerHTML=marksSVG(items);wrap.appendChild(el);mkEl=el;wrap.classList.add('marked')},
     setEraser(v){erasing=!!v;wrap.classList.toggle('erasing',erasing)},get erasing(){return erasing},
-    clear(){strokes=[];if(nExtra!==1){nExtra=1;extra();fit()}redraw()},
+    clear(){if(locked)return;strokes=[];if(nExtra!==1){nExtra=1;extra();fit()}redraw()},
     setStrokes(s){strokes=s.map(x=>x.slice());grow();redraw()},
     get layout(){return L},get strokes(){return strokes},get extraSystems(){return nExtra},
     destroy(){removeEventListener('resize',onResize);if(ro)ro.disconnect();wrap.remove()},
   };
 }
-self.MusicPad={create};
+/* the marking over the ink, in staff spaces: one box per note or symbol read (all heads of a chord), tinted and
+   underlined like a marked word in the essay (right, nearly right, wrong); missing: a dashed box where it belongs;
+   extra: grey and struck through. Fixed colours: the pad is always white paper. */
+function marksSVG(items){
+  const F=v=>v.toFixed(2);
+  return items.map(it=>{const xs=it.pts.map(p=>p[0]),ys=it.pts.map(p=>p[1]);
+    const x0=Math.min(...xs)-(it.rest?.9:1.05),x1=Math.max(...xs)+(it.rest?.9:1.05),y0=Math.min(...ys)-(it.rest?1.6:.85),y1=Math.max(...ys)+(it.rest?1.6:.85);
+    const box=`<rect class="mk-box" x="${F(x0)}" y="${F(y0)}" width="${F(x1-x0)}" height="${F(y1-y0)}" rx=".35"/>`;
+    const extra=it.kind==='extra'?`<path class="mk-strike" d="M${F(x0+.2)} ${F(y1-.2)}L${F(x1-.2)} ${F(y0+.2)}"/>`:it.kind==='miss'?'':`<rect class="mk-under" x="${F(x0)}" y="${F(y1-.24)}" width="${F(x1-x0)}" height=".24" rx=".1"/>`;
+    return`<g class="mk mk-${it.kind}" data-ev="${it.k}" data-status="${it.status}">${box}${extra}</g>`}).join('');
+}
+self.MusicPad={create,marksSVG};
 })();

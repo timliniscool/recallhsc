@@ -17,7 +17,7 @@ test('the learned grouping loads with the model and is timed in the browser',asy
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-sum')).toContainText('3 of 3 right');
+  await expect(page.locator('.frec-sum')).toContainText('3/3 right');
   const last=await page.evaluate(()=>[MusicSymNet.status(),MusicSymNet.grouping(),MusicSymNet.last]);
   expect(last[0]).toBe('ready');expect(last[1]).toBe(true);expect(last[2].grouping).toBe(true);
   // time the grouping alone on a denser figure: two staves, two bars, 16ths, a chord, accidentals, dynamics
@@ -41,7 +41,7 @@ test('the rules group the strokes and the writing is still read',async({page})=>
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-sum')).toContainText('3 of 3 right');
+  await expect(page.locator('.frec-sum')).toContainText('3/3 right');
   const st=await page.evaluate(()=>[MusicSymNet.status(),MusicSymNet.grouping(),MusicSymNet.last.model,MusicSymNet.last.grouping]);
   expect(st).toEqual(['ready',false,true,false]);
   expect(errors.filter(e=>!/grouping\.json|Failed to load resource/.test(e))).toEqual([]);

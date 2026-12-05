@@ -40,8 +40,8 @@ test('figure recall: writing in the last system adds another; ink run on into it
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),strokes);
   await page.locator('#frecCheck').click();
   await expect(page.locator('.frec-sum b')).toHaveText('100%');
-  // the result shows the writing on the extra system too
-  const vb=await page.locator('.frec-cmp figure').nth(1).locator('svg').first().getAttribute('viewBox');
+  // the writing stays on the pad, the extra system included, and the marking covers it all
+  const vb=await page.locator('.mpad .mpad-marks').getAttribute('viewBox');
   expect(+vb.split(' ')[3]).toBeGreaterThan(L0.systems[L0.base].y+4);   // down to the extra system written in
   expect(errors).toEqual([]);
 });

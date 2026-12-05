@@ -73,7 +73,7 @@ test('engraver: draws staves, clefs, notes and returns a layout',()=>{
   assert.equal(L.systems.length,1);assert.equal(L.systems[0].staves.length,2);assert.equal(L.systems[0].bars.length,2);
   assert.equal(L.events.length,4+2+2+1);
   assert.ok((svg.match(/<line /g)||[]).length>=10,'stave lines');
-  assert.ok(svg.includes('>p</text>'),'dynamic');assert.ok(svg.includes('Violin I'));
+  assert.ok(svg.includes('>&#xE520;</text>'),'dynamic: the music font p');assert.ok(svg.includes('Violin I'));
   // events in a bar are left to right
   const xs=L.events.filter(e=>e.s===0&&e.b===0).map(e=>e.x);assert.deepEqual(xs,[...xs].sort((a,b)=>a-b));
   // narrow width wraps into systems

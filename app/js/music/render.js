@@ -1,4 +1,4 @@
-/* RecallHSC Music · engraver: a small SVG music renderer for figures (no fonts, no libraries).
+/* RecallHSC Music · engraver: a small SVG music renderer for figures (no libraries).
    render(fig, opts) -> {svg, L}
      svg  an <svg> string (scales to its container: width 100%)
      L    layout for hit-testing: {W,H,sp,systems:[{y,x0,x1,prefix,staves:[{top}],bars:[{b,x0,x1,slots:[{t,x}]}]}],
@@ -6,8 +6,11 @@
    opts: sp (px per staff space, default 10) · maxW (wrap into systems) · minBarW (staff spaces) · stretch (target width)
          hint 'full'|'a'|'b'|'c' (a: no notes; b: stave lines only; c: nothing but the bounding box)
          marks {'s:b:i': 'ok'|'pitch'|'rhythm'|'missing'} colours events · sel 's:b:i' · cursor {s,b,t} · ghost {s,b,t,pos,dur,dots,rest}
-   Glyphs are drawn as calligraphic outlines: a centre line through control points swept by a broad pen, which gives
-   clefs, flags and rests their thick and thin strokes. */
+   Music symbols (clefs, time and key signatures, noteheads, rests, flags, accidentals, articulations, dynamics, tuplet
+   numbers) are SMuFL glyphs from "RecallHSC Notation" (css/fonts/recall-notation.woff2, a subset of Leland, SIL OFL),
+   the engraved look of MuseScore/Finale. Text and glyphs are drawn at ten times their size inside a 0.1 scale: browsers
+   lay out very small font sizes badly (letters smeared over each other), and the staff space here is one SVG unit.
+   The layout (and so the writing pad and the handwriting reader) doesn't depend on the glyphs. */
 (function(M){
 'use strict';
 const {CLEFS,KEYPOS,ticks,barTicks,keyMap,beamBeat,dn,posOf,groupOf,DUR_TICKS,barTicksAt,timeAt}=M;
@@ -71,6 +74,20 @@ function bracePath(h){
   const m=h/2,F=v=>v.toFixed(3);
   return`M0 0C-1.05 ${F(h*.1)} .05 ${F(h*.36)} -1.0 ${F(m)}C.05 ${F(h*.64)} -1.05 ${F(h*.9)} 0 ${F(h)}C-1.5 ${F(h*.9)} -.4 ${F(h*.6)} -1.0 ${F(m)}C-.4 ${F(h*.4)} -1.5 ${F(h*.1)} 0 0Z`;
 }
+
+/* ---------- SMuFL glyphs (code points) and their advance widths in staff spaces (at the standard size, 4 sp/em) ---------- */
+const FONT='RecallHSC Notation';
+const SMUFL={gClef:0xE050,gClef8vb:0xE052,cClef:0xE05C,fClef:0xE062,timeSig0:0xE080,headWhole:0xE0A2,headHalf:0xE0A3,headBlack:0xE0A4,
+  flat:0xE260,natural:0xE261,sharp:0xE262,dsharp:0xE263,dflat:0xE264,restWhole:0xE4E3,restHalf:0xE4E4,restQuarter:0xE4E5,rest8:0xE4E6,rest16:0xE4E7,rest32:0xE4E8,
+  flag8Up:0xE240,flag8Down:0xE241,flag16Up:0xE242,flag16Down:0xE243,flag32Up:0xE244,flag32Down:0xE245,tuplet0:0xE880,
+  accentAbove:0xE4A0,accentBelow:0xE4A1,staccatoAbove:0xE4A2,staccatoBelow:0xE4A3,tenutoAbove:0xE4A4,tenutoBelow:0xE4A5,marcatoAbove:0xE4AC,marcatoBelow:0xE4AD};
+const DYN_GLYPH={p:0xE520,m:0xE521,f:0xE522,r:0xE523,s:0xE524,z:0xE525,n:0xE526};
+const ACC_W={flat:.85,natural:.68,sharp:.98,dsharp:1.1,dflat:1.48};
+const HEAD_K=1.18/1.3; // noteheads scaled to the layout's head width (HEADW)
+const ART={accent:[1.44,.94],staccato:[.31,.31],tenuto:[1.26,.18],marcato:[1.18,1.01]}; // width, height
+const chr=cp=>'&#x'+cp.toString(16).toUpperCase()+';';
+const dynGlyphs=d=>/^[pmfrszn]+$/.test(d)?[...d].map(c=>chr(DYN_GLYPH[c])).join(''):null;
+const timeGlyphs=v=>String(v).replace(/\d/g,d=>chr(SMUFL.timeSig0+ +d));
 
 /* ---------- layout ---------- */
 const MIDLINE=4,stemW=.12; // staff position of the middle line; stem thickness
@@ -137,7 +154,7 @@ function layout(fig,o){
     bars.push({b,w,slots,pre,BT});
   }
   // prefix: names, brace/bracket, clef, key, time
-  const nameW=Math.max(0,...fig.staves.map(s=>s.name?s.name.length*.62+1.2:0));
+  const nameW=Math.max(0,...fig.staves.map(s=>s.name?Math.min(s.name.length,9)*.72+1.4:0));
   const grp=groupOf(fig),grpW=grp==='brace'?1.6:grp==='bracket'?1.3:(N>1?.4:0);
   const keyN=Math.abs(fig.key|0),keyW=keyN?keyN*1.05+.6:0,timeW=2.8;
   const prefix1=nameW+grpW+.8+3.4+keyW+timeW+.4,prefixN=nameW+grpW+.8+3.4+keyW+.4;
@@ -177,14 +194,19 @@ function layout(fig,o){
 }
 
 /* ---------- drawing ---------- */
-const COL={extra:'#64748b',wrong:'#d97706',ink:'#0b1324',line:'#1e293b',ok:'#059669',pitch:'#d97706',rhythm:'#7c3aed',missing:'#dc2626',sel:'#0284c7',ghost:'#0ea5e9',cursor:'rgba(14,165,233,.16)'};
+// marking colours: the essay marking's (light theme; notation is always on white paper): right, nearly right (pitch or
+// rhythm), wrong, missing, extra
+const COL={extra:'#64748b',wrong:'#b3302a',ink:'#0b1324',line:'#1e293b',ok:'#1d7442',pitch:'#86560a',rhythm:'#86560a',missing:'#b3302a',faint:'#a3adbb',sel:'#0284c7',ghost:'#0ea5e9',cursor:'rgba(14,165,233,.16)'};
 function render(fig,o){
   o=o||{};const L=layout(fig,o),sp=L.sp,hint=o.hint||'full',out=[],f=v=>(+v).toFixed(2);
   const lw=.13,stemW=.12;
   const P=(d,fill,extra)=>out.push(`<path d="${d}" fill="${fill||COL.ink}"${extra||''}/>`);
   const use=(d,x,y,fill,sc)=>out.push(`<path d="${d}" transform="translate(${f(x)} ${f(y)})${sc?` scale(${sc})`:''}" fill="${fill||COL.ink}"/>`);
   const line=(x1,y1,x2,y2,w,col)=>out.push(`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${col||COL.line}" stroke-width="${w||lw}"/>`);
-  const text=(x,y,t,sz,extra)=>out.push(`<text x="${f(x)}" y="${f(y)}" font-size="${sz}"${extra||''}>${String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</text>`);
+  // text and glyphs at 10x inside a 0.1 scale (tiny font sizes are laid out badly by browsers)
+  const text=(x,y,t,sz,extra)=>out.push(`<text transform="translate(${f(x)} ${f(y)}) scale(.1)" font-size="${f(sz*10)}"${extra||''}>${String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</text>`);
+  const glyph=(g,x,y,col,o2)=>{o2=o2||{};out.push(`<text class="smufl${o2.cls?' '+o2.cls:''}" transform="translate(${f(x)} ${f(y)}) scale(.1)" font-family="${FONT}" font-size="${f((o2.size||4)*10)}"${o2.anchor?` text-anchor="${o2.anchor}"`:''} fill="${col||COL.ink}">${typeof g==='number'?chr(g):g}</text>`)};
+  out.glyph=glyph;
   const N=fig.staves.length,km=keyMap(fig.key);
   for(const sy of L.systems){
     const top0=sy.staves[0].top,botN=sy.staves[N-1].top+4,left=L.nameW+L.grpW;
@@ -194,7 +216,7 @@ function render(fig,o){
     }
     if(hint==='full'||hint==='a'){
       // names
-      fig.staves.forEach((s,i)=>{if(s.name)text(L.nameW-.5,sy.staves[i].top+2.45,sy.first?s.name:abbrev(s.name),1.35,' text-anchor="end" font-family="Newsreader,Georgia,serif" fill="#0b1324"')});
+      fig.staves.forEach((s,i)=>{if(s.name)text(L.nameW-.6,sy.staves[i].top+2.45,sy.first?s.name:abbrev(s.name),1.35,` class="sname" text-anchor="end" font-family="Literata,Newsreader,Georgia,serif" fill="${COL.ink}"`)});
       // group symbol + system barline
       if(N>1){
         line(left,top0,left,botN,.16);
@@ -206,20 +228,17 @@ function render(fig,o){
       // clefs, key and time signatures
       fig.staves.forEach((s,i)=>{
         const top=sy.staves[i].top,x=left+.8;
-        if(s.clef==='treble'||s.clef==='treble8vb'){use(G.treble,x,top);if(s.clef==='treble8vb')text(x+1.15,top+7.1,'8',1.3,' font-family="Newsreader,Georgia,serif" font-style="italic" fill="#0b1324"')}
-        else if(s.clef==='bass')use(G.bass,x,top);
-        else use(G.cclef,x,top+(s.clef==='alto'?2:1));
+        clefGlyph(glyph,s.clef,x+.2,top,1,'clef');
         let kx=left+.8+3.4+.35;const kp=KEYPOS[s.clef]||KEYPOS.treble,n=Math.abs(fig.key|0);
-        for(let k=0;k<n;k++){const pos=(fig.key>0?kp.s:kp.f)[k],yy=top+4-pos/2;use(fig.key>0?G.sharp:G.flat,kx+.45,yy);kx+=1.05}
+        for(let k=0;k<n;k++){const pos=(fig.key>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(fig.key>0?SMUFL.sharp:SMUFL.flat,kx+.45-(fig.key>0?.49:.4),yy,COL.ink,{cls:'keysig'});kx+=1.05}
         if(sy.first){const tx=left+.8+3.4+L.keyW+1.25;
-          for(const [v,yy] of [[fig.time[0],top+1.5],[fig.time[1],top+3.5]])text(tx,yy+.72,v,2.25,' text-anchor="middle" font-family="Newsreader,Georgia,serif" font-weight="700" fill="#0b1324"')}
+          glyph(timeGlyphs(fig.time[0]),tx,top+1,COL.ink,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(fig.time[1]),tx,top+3,COL.ink,{anchor:'middle',cls:'timesig'})}
       });
       // time signature changes after a barline
       for(const bar of sy.bars)if(timeChange(fig,bar.b)){const tm=timeAt(fig,bar.b);fig.staves.forEach((s,i)=>{const top=sy.staves[i].top;
-        for(const [v,yy] of [[tm[0],top+1.5],[tm[1],top+3.5]])text(bar.x0+1.4,yy+.72,v,2.25,' text-anchor="middle" font-family="Newsreader,Georgia,serif" font-weight="700" fill="#0b1324"')})}
+        glyph(timeGlyphs(tm[0]),bar.x0+1.4,top+1,COL.ink,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(tm[1]),bar.x0+1.4,top+3,COL.ink,{anchor:'middle',cls:'timesig'})})}
       // clef changes (smaller clefs)
-      for(const c of L.clefMarks)if(L.systems[c.sys]===sy){const top=sy.staves[c.s].top,k=.72,cy=c.clef==='alto'?2:c.clef==='tenor'?1:0;
-        out.push(`<path d="${c.clef==='bass'?G.bass:cy?G.cclef:G.treble}" transform="translate(${f(c.x)} ${f(cy?top+cy:top+(c.clef==='bass'?1:3)*(1-k))}) scale(${k})" fill="${COL.ink}"/>`)}
+      for(const c of L.clefMarks)if(L.systems[c.sys]===sy)clefGlyph(glyph,c.clef,c.x,sy.staves[c.s].top,.72,'clefchange');
       // barlines (joined through bracketed/braced staves)
       for(const bar of sy.bars){const last=bar===sy.bars[sy.bars.length-1]&&sy===L.systems[L.systems.length-1];
         if(N>1&&L.grp!=='none')line(bar.x1,top0,bar.x1,botN,.16);else for(const st of sy.staves)line(bar.x1,st.top,bar.x1,st.top+4,.16);
@@ -264,7 +283,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
   const inGroup=new Map();groups.forEach(gr=>gr.forEach(r=>inGroup.set(r.i,gr)));
   const colourOf=i=>{const m=o.marks&&o.marks[s+':'+bar.b+':'+i];if(o.sel===s+':'+bar.b+':'+i)return COL.sel;return m&&m!=='ok'?COL[m]:m==='ok'&&o.showOk?COL.ok:COL.ink};
   // whole-bar rest
-  if(events.length===1&&events[0].rest&&ticks(events[0])===BT){const c=colourOf(0);use(`M0 0h1.25v.55H0Z`,(bar.x0+bar.x1)/2-.62,top+1,c);addHit(out,(bar.x0+bar.x1)/2-.8,top+.5,1.6,1.4,s,bar.b,0);return}
+  if(events.length===1&&events[0].rest&&ticks(events[0])===BT){const c=colourOf(0);out.glyph(SMUFL.restWhole,(bar.x0+bar.x1)/2-.65,top+1,c);addHit(out,(bar.x0+bar.x1)/2-.8,top+.5,1.6,1.4,s,bar.b,0);return}
   const stems={};
   for(const gr of groups){ // beamed group: one direction, beam line through stem ends
     let sum=0;gr.forEach(r=>r.e.notes.forEach(n=>sum+=posOf(n,r.clef)-MIDLINE));const up=sum<=0;
@@ -293,12 +312,13 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     const e=r.e,col=colourOf(r.i),x=r.x;
     if(e.rest){
       const d=e.dur;let y=top+2;
-      if(d==='w'){use(`M0 0h1.25v.55H0Z`,x,top+1,col)}
-      else if(d==='h'){use(`M0 -.55h1.25V0H0Z`,x,top+2,col)}
-      else if(d==='q')use(G.qrest,x+.5,top+2,col);
-      else use(G['r'+d]||G.r8,x+.6,top+1.5+(d==='32'?-.5:0),col);
+      const g=out.glyph;
+      if(d==='w')g(SMUFL.restWhole,x,top+1,col);
+      else if(d==='h')g(SMUFL.restHalf,x,top+2,col);
+      else if(d==='q')g(SMUFL.restQuarter,x+.1,top+2,col);
+      else g(SMUFL['rest'+d]||SMUFL.rest8,x,top+2,col);
       if(e.dots)out.push(`<path d="${circ(x+1.65,top+1.5,.2)}" fill="${col}"/>`);
-      if(e.dyn)text(x,dynY(top,fig,s),e.dyn,1.6,` font-family="Newsreader,Georgia,serif" font-style="italic" font-weight="700" fill="${col}"`);
+      if(e.dyn)dynamic(out,text,x,dynY(top,fig,s),e.dyn,col);
       addHit(out,x-.4,top,2,4,s,bar.b,r.i);
       return;
     }
@@ -315,8 +335,8 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     const withAcc=e.notes.map((n,k)=>({p:posOf(n,clef),a:accRow[k]})).filter(z=>z.a!=null).sort((a,b)=>b.p-a.p);
     for(const z of withAcc){if(lastP!=null&&lastP-z.p<6)col2++;else col2=0;lastP=z.p;
       const ax=x-.75-col2*1.15+(Object.values(shift).some(v=>v<0)?-HEADW:0),ay=yOf(z.p),g2=z.a===1?G.sharp:z.a===-1?G.flat:z.a===0?G.natural:null;
-      if(g2)use(g2,ax,ay,col);else if(z.a===2)out.push(`<path d="${G.dsharp}" transform="translate(${f(ax)} ${f(ay)})" stroke="${col}" stroke-width=".22"/>`);else{use(G.flat,ax,ay,col);use(G.flat,ax-.8,ay,col)}}
-    for(const p of ps)P(headPath(e.dur,x+(shift[p]||0),yOf(p)),col,' fill-rule="evenodd"');
+      const an=z.a===1?'sharp':z.a===-1?'flat':z.a===0?'natural':z.a===2?'dsharp':'dflat';out.glyph(SMUFL[an],ax-ACC_W[an]/2-(an==='dflat'?.4:0),ay,col,{cls:'acc'});void g2}
+    for(const p of ps)out.glyph(e.dur==='w'?SMUFL.headWhole:e.dur==='h'?SMUFL.headHalf:SMUFL.headBlack,x+(shift[p]||0)-(e.dur==='w'?.08:0),yOf(p),col,{size:4*HEAD_K,cls:'head'});
     // dots
     if(e.dots)for(const p of ps){const yy=yOf(p%2===0?p+1:p);for(let k=0;k<e.dots;k++)out.push(`<path d="${circ(x+HEADW+.55+k*.55+(Object.values(shift).some(v=>v>0)?HEADW:0),yy,.2)}" fill="${col}"/>`)}
     // stem and flags
@@ -327,22 +347,28 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
       const fl={'8':1,'16':2,'32':3}[e.dur]||0;
       if(fl&&!stem.beamed&&fl>1){y1+=up?-(fl-1)*.6:(fl-1)*.6}
       line(sx,y0+(up?-.15:.15),sx,y1,stemW,col);
-      if(fl&&!stem.beamed)for(let k=0;k<fl;k++)use(up?G.flagUp:G.flagDn,sx-.06,y1+(up?k*.8:-k*.8),col);
+      if(fl&&!stem.beamed)out.glyph(SMUFL['flag'+e.dur+(up?'Up':'Down')],sx-.06,y1,col,{cls:'flag'});
     }
-    if(e.dyn)text(x,dynY(top,fig,s),e.dyn,1.6,` font-family="Newsreader,Georgia,serif" font-style="italic" font-weight="700" fill="${col}"`);
+    if(e.dyn)dynamic(out,text,x,dynY(top,fig,s),e.dyn,col);
     if(e.art){ // on the notehead side, away from the stem
       const ay=up?Math.max(yOf(si.lo)+1.2,top+4.6):Math.min(yOf(si.hi)-1.2,top-.6),cx=x+HEADW/2;
-      if(e.art==='staccato')out.push(`<path d="${circ(cx,ay,.2)}" fill="${col}"/>`);
-      else if(e.art==='tenuto')line(cx-.6,ay,cx+.6,ay,.2,col);
-      else if(e.art==='accent')out.push(`<path d="M${f(cx-.75)} ${f(ay-.45)}L${f(cx+.75)} ${f(ay)}L${f(cx-.75)} ${f(ay+.45)}" fill="none" stroke="${col}" stroke-width=".16"/>`);
-      else{const d=up?1:-1;out.push(`<path d="M${f(cx-.6)} ${f(ay+.5*d)}L${f(cx)} ${f(ay-.55*d)}L${f(cx+.6)} ${f(ay+.5*d)}" fill="none" stroke="${col}" stroke-width=".2"/>`)}
+      const A=ART[e.art]||ART.accent,below=up; // below the notes when the stem is up
+      out.glyph(SMUFL[(ART[e.art]?e.art:'accent')+(below?'Below':'Above')],cx-A[0]/2,below?ay-A[1]/2:ay+A[1]/2,col,{cls:'art'});
     }
     addHit(out,x-.5,Math.min(yOf(si.hi),top)-.5,HEADW+1,Math.max(yOf(si.lo),top+4)-Math.min(yOf(si.hi),top)+1,s,bar.b,r.i);
   });
   // tuplet numbers over runs of tuplet notes (e.g. 3 over a triplet)
   for(let k=0;k<info.length;){const tp=info[k].e.tup;if(!tp){k++;continue}let j=k;while(j+1<info.length&&info[j+1].e.tup&&String(info[j+1].e.tup)===String(tp)&&j-k+1<tp[0])j++;
-    text((info[k].x+info[j].x+HEADW)/2,top-1.3,tp[0],1.4,` text-anchor="middle" font-family="Newsreader,Georgia,serif" font-style="italic" fill="${colourOf(info[k].i)}"`);k=j+1}
+    out.glyph(String(tp[0]).replace(/\d/g,d=>chr(SMUFL.tuplet0+ +d)),(info[k].x+info[j].x+HEADW)/2,top-1,colourOf(info[k].i),{anchor:'middle',size:3.2,cls:'tuplet'});k=j+1}
 }
+// a clef glyph: treble on the G line, bass on the F line, C clefs on their middle line; k < 1 for clef changes
+function clefGlyph(glyph,clef,x,top,k,cls){
+  if(clef==='bass')glyph(SMUFL.fClef,x,top+1,COL.ink,{size:4*k,cls});
+  else if(clef==='alto'||clef==='tenor')glyph(SMUFL.cClef,x,top+(clef==='alto'?2:1),COL.ink,{size:4*k,cls});
+  else glyph(clef==='treble8vb'?SMUFL.gClef8vb:SMUFL.gClef,x,top+3,COL.ink,{size:4*k,cls});
+}
+// dynamics: the music font's letters (p, mf, sfz…); words such as cresc. in italic text
+function dynamic(out,text,x,y,d,col){const g=dynGlyphs(d);if(g)out.glyph(g,x,y+.3,col,{size:3.6,cls:'dyn'});else text(x,y,d,1.5,` font-family="Literata,Newsreader,Georgia,serif" font-style="italic" fill="${col}"`)}
 function dynY(top,fig,s){const st=fig.staves[s];let lo=0,c=st.clef;st.bars.forEach(b=>b.forEach(e=>{if(e.clef)c=e.clef;if(e.notes)for(const n of e.notes)lo=Math.min(lo,posOf(n,c))}));return top+4+3.0+Math.max(0,(-lo-2)/2)}
 function drawHairpins(fig,L,o,out,f){
   fig.staves.forEach((st,s)=>{

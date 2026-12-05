@@ -49,9 +49,11 @@ test('write the figure by hand: read, marked and shown over the writing',async({
   const fig=M.normalise(FIGS.fa1),w=JSON.parse(JSON.stringify(fig));w.staves[0].bars[0][2].notes[0]=n('G',4); // last note wrong
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,w,L,{seed:4}));
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-sum')).toContainText('2 of 3 right');
-  await expect(page.locator('.frec-cmp figure')).toHaveCount(2);
-  expect(await page.locator('.frec-cmp figure').nth(1).locator('circle[stroke]').count()).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.frec-sum')).toContainText('2/3 right');
+  // the ink stays on the pad, every note read is marked in place; the correct engraving is shown under it
+  await expect(page.locator('.mpad .mpad-marks .mk')).toHaveCount(3);
+  await expect(page.locator('.mpad .mk-near')).toHaveCount(1);
+  await expect(page.locator('.frec-right')).toHaveCount(1);
 });
 
 test('the symbol classifier loads on the first Check (not with the page) and helps read the writing',async({page})=>{
@@ -61,7 +63,7 @@ test('the symbol classifier loads on the first Check (not with the page) and hel
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-sum')).toContainText('3 of 3 right');
+  await expect(page.locator('.frec-sum')).toContainText('3/3 right');
   const last=await page.evaluate(()=>[MusicSymNet.status(),MusicSymNet.last]);
   expect(last[0]).toBe('ready');expect(last[1].model).toBe(true);expect(last[1].timing.length).toBe(1);
   console.log(`symnet in the browser: model load ${last[1].loadMs} ms, per-stave batch ${last[1].timing.map(t=>t.ms+' ms ('+t.groups+' groups)').join(', ')}`);

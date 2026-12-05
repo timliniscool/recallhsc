@@ -54,7 +54,7 @@ test('a compressed .mxl file imports the same way',async({page})=>{
   expect(await page.evaluate(()=>MusicApp.getFig('fx1').extras.length)).toBeGreaterThan(5);
 });
 
-test('recall by tapping: notes auto-marked, extras self-marked and counted',async({page})=>{
+test('recall by tapping: notes auto-marked; the extras are only listed as not checked, never counted',async({page})=>{
   const errors=await openApp(page,{seed:seed(0),raw:{figMode:'"tap"'}});
   await importFixture(page);
   await page.evaluate(()=>{S.g=1;S.ti=0;loadTask()});
@@ -65,16 +65,13 @@ test('recall by tapping: notes auto-marked, extras self-marked and counted',asyn
   // tap in the right notes (plain values for the tuplets), then check
   await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.fig));g.staves.forEach(s=>s.bars.forEach(b=>b.forEach(e=>{delete e.tup;delete e.id;if(e.notes)e.notes.forEach(n=>delete n.mt)})));R.ed.replace(g)});
   await page.locator('#frecCheck').click();
-  await expect(page.locator('.frec-x li')).toHaveCount(await page.evaluate(()=>MusicApp.getFig('fx1').extras.length));
   await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
-  const n=await page.evaluate(()=>MusicApp._R().result.n),x=await page.locator('.frec-x li').count();
-  // nothing ticked yet: the extras count as not written
-  await expect(page.locator('#frecPct')).toHaveText(Math.round(100*n/(n+x))+'%');
-  const boxes=page.locator('.frec-x input');
-  for(let i=0;i<x;i++)await boxes.nth(i).check();
+  // no ticks anywhere, and the score is the auto-checked part alone
+  await expect(page.locator('.frec-res input[type=checkbox]')).toHaveCount(0);
+  await expect(page.locator('#frecDone')).toHaveCount(0);
   await expect(page.locator('#frecPct')).toHaveText('100%');
-  await expect(page.locator('#frecSelfSum')).toHaveText(`Self-marked: ${x} of ${x}`);
-  await page.locator('#frecDone').click();
+  await expect(page.locator('.frec-nc')).toContainText('Not checked:');
+  await expect(page.locator('.frec-nc')).toContainText('Glissando');
   await expect(page.locator('#bCont')).toBeVisible();
   expect(await page.evaluate(()=>S.stats.figPass)).toBe(1);
   expect(errors).toEqual([]);
@@ -89,20 +86,20 @@ test('a wrong note is coloured in the Verovio engraving',async({page})=>{
   await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
   const id=await page.evaluate(()=>MusicApp._R().fig.staves[1].bars[2][0].id);
   const col=await page.evaluate(i=>getComputedStyle(document.querySelector(`#frecRight [id="${i}"]`)).color,id);
-  expect(col).toBe('rgb(217, 119, 6)'); // wrong pitch
+  expect(col).toBe('rgb(134, 86, 10)'); // wrong pitch: amber, like a wrong word in the essay marking
   await expect(page.locator('.frec-sum')).toContainText('1 wrong pitch');
 });
 
-test('self-check mode: reveal, tick bars and extras',async({page})=>{
+test('self-check mode: reveal and tick bars (the extras are not ticked or counted)',async({page})=>{
   await openApp(page,{seed:seed(0),raw:{figMode:'"self"'}});
   await importFixture(page);
   await page.evaluate(()=>{S.g=1;S.ti=0;loadTask()});
   await page.locator('#frecCheck').click();
   await expect(page.locator('#frecRight svg .definition-scale')).toHaveCount(1,{timeout:90000});
-  const total=await page.locator('.frec-x li').count();
-  expect(total).toBe(3+await page.evaluate(()=>MusicApp.getFig('fx1').extras.length));
+  await expect(page.locator('.frec-x li')).toHaveCount(3);
+  await expect(page.locator('.frec-nc')).toContainText('Not checked:');
   await page.locator('.frec-x input').first().check();
-  await expect(page.locator('#frecPct')).toHaveText(Math.round(100/total)+'%');
+  await expect(page.locator('#frecPct')).toHaveText('33%');
   await page.locator('#frecDone').click();
   await expect(page.locator('#bRetry')).toBeVisible();
 });
@@ -115,7 +112,7 @@ test('the writing pad matches the figure: two staves, three bars, the time chang
   const L=await page.evaluate(()=>{const L=MusicApp._R().pad.layout;return{staves:L.systems[0].staves.length,bars:L.systems.reduce((a,s)=>a+s.bars.length,0)}});
   expect(L).toEqual({staves:2,bars:3});
   // the 5/8 is drawn after the first barline
-  expect(await page.locator('.mpad svg text').allTextContents()).toEqual(expect.arrayContaining(['5','8']));
+  expect(await page.locator('.mpad svg text.timesig').allTextContents()).toEqual(expect.arrayContaining(['','']));
 });
 
 // a tiny zip writer (deflate), only for building the test .mxl

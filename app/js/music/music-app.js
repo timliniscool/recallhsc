@@ -159,8 +159,8 @@ ${extrasEditor(f)}</div>
 // the self-marked list, with a switch per item (untick to leave it out of recall)
 function extrasEditor(f){
   const x=f.extras||[];
-  if(!x.length)return'<p><b>Self-marked:</b> nothing — everything in this figure is checked automatically.</p>';
-  return`<p><b>Self-marked after Check</b> (you tick what you wrote; it counts in the score). Untick anything you don't need to write:</p>
+  if(!x.length)return'<p><b>Not checked:</b> nothing — everything in this figure is checked automatically.</p>';
+  return`<p><b>Not checked by the app</b> (listed after Check as a reminder; never counted in the score). Untick anything you don't need to write:</p>
 <ul class="fx-list">${x.map((it,i)=>`<li><label><input type="checkbox" data-x="${i}" checked> <span>${h(staveName(f,it.s))}${h(it.text)}</span></label></li>`).join('')}</ul>`;
 }
 function bindExtrasEditor(root,f){
@@ -218,7 +218,7 @@ function renderTask(task,promptEl){
   promptEl.querySelector('.frec-mode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.disabled||b.dataset.mode===R.mode)return;R.mode=b.dataset.mode;lsTry('figMode',R.mode);renderTask(task,promptEl)};
   promptEl.querySelector('.frec-hint').onclick=e=>{const b=e.target.closest('[data-hint]');if(!b)return;setHintFor(fig.id,b.dataset.hint);renderTask(task,promptEl)};
   promptEl.querySelector('.frec-opts').hidden=mode!=='write';
-  const area=$('frecArea'),nx=(fig.extras||[]).length,xnote=nx?` After checking, you tick off ${nx} thing${nx>1?'s':''} the app can’t check (like ${h((t=>t[0].toLowerCase()+t.slice(1))(fig.extras[0].text.replace(/\s*\(b\..*\)$/,'')).slice(0,60))}).`:'';
+  const area=$('frecArea'),xnote='';
   if(mode==='self'){
     area.innerHTML=`<p class="frec-note">Write the figure on paper (or in your head), then reveal it and tick off what you got right.${checkable(fig)?'':' (This figure has nothing the app can read automatically.)'}</p>`;
     $('frecFoot').innerHTML=`<span class="spacer"></span><button class="btn primary" id="frecCheck">Reveal</button>`;
@@ -252,54 +252,82 @@ async function check(){
     if(R!==r0)return; // moved on while reading
     got=rd.fig;R.read=rd}
   const res=M.match(R.fig,got);R.result=res;R.got=got;
-  if(R.mode!=='tap'){const am=M.attemptMarks(R.fig,got);ink=R.pad.snapshot(R.read.overlay.map(o=>Object.assign({},o,{status:am[o.s+':'+o.b+':'+o.i]||'extra'})))}
+  if(R.mode!=='tap'){const am=M.attemptMarks(R.fig,got);ink=inkMarks(R.fig,res,am,R.read.overlay,R.pad.layout)}
   showResult(res,got,ink);
 }
-/* the score: auto-marked events + self-marked items, all counted (an unticked item counts as not written) */
-function combined(res,ticked,nx){
-  const auto=res?res.counts.ok+.5*(res.counts.pitch+res.counts.rhythm):0,den=(res?res.n+.5*res.counts.extra:0)+nx;
-  return den?Math.max(0,Math.round(100*(auto+ticked)/den)):0;
+/* ---------- marking, shown like the handwriting essay marking ----------
+   The student's own ink stays on the pad, and every note or symbol read from it is marked in place: right (green),
+   nearly right (amber: right pitch or right rhythm), wrong (red), missing (a dashed red box where it should be) and
+   extra (grey, struck through). The correct engraving underneath has the same differences coloured. The score counts
+   only what the app checks itself; anything it can't check is listed in a quiet "Not checked" note. */
+const KIND={ok:'ok',pitch:'near',rhythm:'near',wrong:'bad',missing:'miss',extra:'extra'};
+
+function inkMarks(fig,res,am,overlay,L){
+  const by=new Map();
+  for(const o of overlay||[]){const k=o.s+':'+o.b+':'+o.i;if(!by.has(k))by.set(k,{k,pts:[],rest:!!o.rest,status:am[k]||'extra'});by.get(k).pts.push([o.x,o.y])}
+  const items=[...by.values()].map(g=>({k:g.k,kind:KIND[g.status]||'extra',status:g.status,pts:g.pts,rest:g.rest}));
+  // missing notes: where they should have been (the bar's share of the beat, the expected line or space)
+  for(const [k,st] of Object.entries(res.marks)){if(st!=='missing')continue;const [s,b,i]=k.split(':').map(Number);
+    const sy=L.systems.find(z=>!z.extra&&z.bars.some(x=>x.b===b));if(!sy||!sy.staves[s])continue;const bar=sy.bars.find(x=>x.b===b),top=sy.staves[s].top;
+    const E=fig.staves[s].bars[b]||[];let t=0;for(let j=0;j<i;j++)t+=M.ticks(E[j]);const e=E[i],BT=bar.BT||M.barTicksAt(fig,b),x0=bar.x0+(bar.pre||0)+1.6,w=Math.max(1,bar.x1-x0-1.2);
+    const x=x0+w*t/BT,ys=e.rest?[top+2]:e.notes.map(nn=>top+4-M.posOf(nn,M.clefAt(fig,s,b,i))/2);
+    items.push({k,kind:'miss',status:'missing',pts:ys.map(y=>[x,y]),rest:!!e.rest})}
+  return items;
+}
+function notCheckedNote(f,x){return x&&x.length?`<p class="frec-nc"><b>Not checked:</b> ${h(x.map(it=>staveName(f,it.s==null?-1:it.s)+it.text).join('; '))}</p>`:''}
+function summaryHTML(res,x){
+  const c=res.counts,n=res.n,pitchOk=c.ok+c.rhythm,rhyOk=c.ok+c.pitch;
+  const bits=[`<span class="fsum-main"><strong>${c.ok}/${n}</strong> right</span>`,`<span class="fsum-main">pitch <strong>${pitchOk}/${n}</strong></span>`,`<span class="fsum-main">rhythm <strong>${rhyOk}/${n}</strong></span>`];
+  if(res.expr.n)bits.push(`<span class="fsum-soft">dynamics &amp; articulation ${res.expr.ok}/${res.expr.n} (not counted)</span>`);
+  // amber (half credit) for a wrong pitch or a wrong rhythm, red for both wrong or missing, as in the essay marking
+  const leg=[['ok',c.ok,'right'],['near',c.pitch,'wrong pitch'],['near',c.rhythm,'wrong rhythm'],['bad',c.wrong,'wrong pitch and rhythm'],['miss',c.missing,'missing'],['extra',c.extra,'extra']].filter(x=>x[1]).map(([k,v,l])=>`<span class="fk ${k}"><i></i>${v} ${l}</span>`).join('');
+  return`<div class="frec-sum" id="frecSum"><b class="frec-pct ${res.pct>=80?'ok':'bad'}" id="frecPct">${res.pct}%</b>${bits.join('<span class="fsum-dot" aria-hidden="true">·</span>')}<span class="frec-legend">${leg}</span></div>${notCheckedNote(R.fig,x)}`;
 }
 function showResult(res,got,ink){
   const area=$('frecArea');if(!area)return;
   const w=Math.max(300,area.clientWidth-10),x=R.fig.extras||[];
-  const c=res.counts,bits=[c.pitch&&`<span class="fk pitch">${c.pitch} wrong pitch</span>`,c.rhythm&&`<span class="fk rhythm">${c.rhythm} wrong rhythm</span>`,c.wrong&&`<span class="fk pitch">${c.wrong} wrong pitch and rhythm</span>`,c.missing&&`<span class="fk missing">${c.missing} missing</span>`,c.extra&&`<span class="fk extra">${c.extra} extra</span>`].filter(Boolean).join('');
-  const expr=res.expr.n?`<span class="fk soft">Dynamics &amp; articulation: ${res.expr.ok}/${res.expr.n}</span>`:'';
   const readNote=R.read&&R.read.notes&&R.read.notes.length?`<p class="frec-readnote">${R.read.notes.map(h).join(' ')}</p>`:'';
-  const pct0=x.length?combined(res,0,x.length):res.pct;
-  area.innerHTML=`<div class="frec-res"><div class="frec-sum"><b class="${pct0>=80?'ok':'bad'}" id="frecPct">${pct0}%</b> <span>${c.ok} of ${res.n} right</span>${bits}${expr}${x.length?`<span class="fk soft" id="frecSelfSum">Self-marked: 0 of ${x.length}</span>`:''}</div>
-${x.length?selfList(x,'Also in the figure — the app can’t check these. Tick each one you wrote correctly:'):''}
-<div class="frec-cmp stack"><figure><figcaption>Correct</figcaption><div class="frec-vrv" id="frecRight"></div></figure><figure><figcaption>${ink?'Your writing':'Your answer'}</figcaption>${ink?ink:'<div class="frec-vrv" id="frecMine"></div>'}</figure></div>${readNote}</div>`;
-  MusicVrv.show($('frecRight'),R.fig,{width:w,marks:res.marks,exprMarks:res.exprMarks,label:'Correct figure with your mistakes marked'});
-  if(!ink)MusicVrv.show($('frecMine'),M.normalise(Object.assign({},got,{id:R.fig.id,src:null,extras:null})),{width:w,label:'Your answer'});
+  const sum=document.createElement('div');sum.className='frec-res';sum.innerHTML=summaryHTML(res,x);
+  const right=`<figure class="frec-right"><figcaption>Correct, with the differences coloured</figcaption><div class="frec-vrv" id="frecRight"></div></figure>`;
+  if(ink&&R.pad){
+    // handwriting: the ink stays where it was written; the marks go on top of it
+    R.pad.lock(true);R.pad.mark(ink);
+    area.prepend(sum);
+    area.querySelectorAll(':scope > .frec-note').forEach(e=>e.remove());
+    area.insertAdjacentHTML('beforeend',`<div class="frec-cmp stack">${right}</div>${readNote}`);
+  }else{
+    // tapped: the answer engraved, each note coloured in place
+    const am=M.attemptMarks(R.fig,got);
+    const mine=M.render(M.normalise(Object.assign({},got,{id:R.fig.id,src:null,extras:null})),{sp:10,maxW:w,marks:am,showOk:true,maxScale:1.1,label:'Your answer, marked'}).svg;
+    area.innerHTML='';area.appendChild(sum);
+    area.insertAdjacentHTML('beforeend',`<div class="frec-cmp stack"><figure class="frec-mine"><figcaption>Your answer</figcaption><div class="frec-vrv frec-tapped">${mine}</div></figure>${right}</div>${readNote}`);
+  }
+  MusicVrv.show($('frecRight'),R.fig,{width:w,marks:res.marks,exprMarks:res.exprMarks,label:'Correct figure with your mistakes coloured'});
   document.querySelector('.frec-opts')&&(document.querySelector('.frec-opts').hidden=true);
-  if(!x.length){$('frecFoot').innerHTML='';if(self.figDone)figDone({pct:res.pct,pass:res.pass,res});return}
-  bindSelf(x,ticked=>combined(res,ticked,x.length),{res});
+  $('frecFoot').innerHTML='';
+  if(self.figDone)figDone({pct:res.pct,pass:res.pass,res});
 }
-// self-check mode: reveal, then tick bar by bar (and the extras)
+// self-check mode (chosen by the student): reveal, then tick each bar that is completely right
 function selfReveal(){
   const area=$('frecArea'),f=R.fig,w=Math.max(300,area.clientWidth-10),x=f.extras||[];
   const items=[];if(checkable(f))for(let b=0;b<f.bars;b++)items.push({text:`Bar ${b+1}: every note, rest and rhythm right`+(f.staves.length>1?' (all staves)':'')});
-  const all=items.concat(x);
-  area.innerHTML=`<div class="frec-res"><div class="frec-sum"><b class="bad" id="frecPct">0%</b> <span id="frecSelfSum">Self-marked: 0 of ${all.length}</span></div>
-${selfList(all,'Compare with what you wrote. Tick each thing you got right:')}
+  else items.push({text:'Everything written correctly'});
+  area.innerHTML=`<div class="frec-res"><div class="frec-sum"><b class="frec-pct bad" id="frecPct">0%</b> <span id="frecSelfSum">Ticked: 0 of ${items.length}</span></div>
+${selfList(items,'Compare with what you wrote. Tick each bar you got completely right:')}${notCheckedNote(f,x)}
 <div class="frec-cmp stack"><figure><figcaption>Correct</figcaption><div class="frec-vrv" id="frecRight"></div></figure></div></div>`;
   MusicVrv.show($('frecRight'),f,{width:w,label:'Correct figure'});
   document.querySelector('.frec-opts')&&(document.querySelector('.frec-opts').hidden=true);
-  bindSelf(all,t=>all.length?Math.round(100*t/all.length):0,{self:true});
+  bindSelf(items,t=>items.length?Math.round(100*t/items.length):0);
 }
 function selfList(x,head){
-  return`<div class="frec-x"><p class="frec-xh">${h(head)}</p><ul>${x.map((it,i)=>`<li><label><input type="checkbox" data-sx="${i}"> <span>${h(staveName(R.fig,it.s==null?-1:it.s))}${h(it.text)}</span></label></li>`).join('')}</ul></div>`;
+  return`<div class="frec-x"><p class="frec-xh">${h(head)}</p><ul>${x.map((it,i)=>`<li><label><input type="checkbox" data-sx="${i}"> <span>${h(it.text)}</span></label></li>`).join('')}</ul></div>`;
 }
-function bindSelf(x,pctOf,o){
-  const boxes=[...document.querySelectorAll('[data-sx]')],upd=()=>{const t=boxes.filter(b=>b.checked).length,p=pctOf(t);const el=$('frecPct');if(el){el.textContent=p+'%';el.className=p>=80?'ok':'bad'}const s=$('frecSelfSum');if(s)s.textContent=`Self-marked: ${t} of ${x.length}`;return p};
+function bindSelf(x,pctOf){
+  const boxes=[...document.querySelectorAll('[data-sx]')],upd=()=>{const t=boxes.filter(b=>b.checked).length,p=pctOf(t);const el=$('frecPct');if(el){el.textContent=p+'%';el.className='frec-pct '+(p>=80?'ok':'bad')}const s=$('frecSelfSum');if(s)s.textContent=`Ticked: ${t} of ${x.length}`;return p};
   boxes.forEach(b=>b.addEventListener('change',upd));
-  // highlight an extra in the engraving while its line is hovered or focused
-  boxes.forEach(b=>{const it=x[+b.dataset.sx];if(!it||!it.ids||!it.ids.length)return;const li=b.closest('li');const on=v=>{const el=$('frecRight');if(!el)return;let st=el.querySelector('style.hl');if(!st){st=document.createElement('style');st.className='hl';el.prepend(st)}st.textContent=v?it.ids.filter(i=>/^[A-Za-z0-9_.-]+$/.test(i)).map(i=>`#frecRight [id="${i}"]{color:#2563eb}`).join(''):''};
-    li.addEventListener('mouseenter',()=>on(true));li.addEventListener('mouseleave',()=>on(false));b.addEventListener('focus',()=>on(true));b.addEventListener('blur',()=>on(false))});
-  $('frecFoot').innerHTML=`<span class="frec-note">Self-marked items count in the score: tick only what you really wrote.</span><span class="spacer"></span><button class="btn primary" id="frecDone">Done marking</button>`;
+  $('frecFoot').innerHTML=`<span class="frec-note">Tick only what you really wrote.</span><span class="spacer"></span><button class="btn primary" id="frecDone">Done marking</button>`;
   $('frecDone').onclick=()=>{const p=upd();boxes.forEach(b=>b.disabled=true);$('frecFoot').innerHTML='';
-    if(self.figDone)figDone({pct:p,pass:p>=80,res:o.res||null,self:boxes.filter(b=>b.checked).length,selfN:x.length})};
+    if(self.figDone)figDone({pct:p,pass:p>=80,res:null,self:boxes.filter(b=>b.checked).length,selfN:x.length})};
 }
 function leaveTask(){document.body.classList.remove('figtask');if($('frecFoot'))$('frecFoot').innerHTML='';if(R&&R.ed)R.ed.destroy();if(R&&R.pad&&R.pad.destroy)R.pad.destroy();R=null}
 
@@ -350,7 +378,7 @@ self.MusicImport={async open(file,done){
       fig=M.normalise(Object.assign(M.extract(ex),{src:{fmt:'mei',data:ex},from:`${inf.title||file.name.replace(/\.[^.]+$/,'')} · b. ${labels[a-1]}–${labels[b-1]}`}));
       $('mxErr').textContent='';
       const sum=M.scoreSummary(fig);
-      $('mxSum').innerHTML=`<p><b>Checked automatically:</b> ${sum.auto} notes, chords and rests (first voice of each stave).</p>${(fig.extras||[]).length?`<p><b>Self-marked after Check</b> (untick anything you don’t need to write):</p><ul class="fx-list">${fig.extras.map((it,i)=>`<li><label><input type="checkbox" data-mx="${i}" checked> <span>${h(staveName(fig,it.s))}${h(it.text)}</span></label></li>`).join('')}</ul>`:'<p><b>Self-marked:</b> nothing.</p>'}`;
+      $('mxSum').innerHTML=`<p><b>Checked automatically:</b> ${sum.auto} notes, chords and rests (first voice of each stave).</p>${(fig.extras||[]).length?`<p><b>Not checked by the app</b> (listed after Check as a reminder, not counted; untick anything you don’t need to write):</p><ul class="fx-list">${fig.extras.map((it,i)=>`<li><label><input type="checkbox" data-mx="${i}" checked> <span>${h(staveName(fig,it.s))}${h(it.text)}</span></label></li>`).join('')}</ul>`:'<p><b>Not checked:</b> nothing.</p>'}`;
       await MusicVrv.show($('mxPrev'),fig,{label:'Preview of the excerpt'});
       if(my===gen)$('mxOk').disabled=false;
     }catch(e){if(my!==gen)return;fig=null;$('mxErr').textContent=e.message;$('mxPrev').innerHTML='';$('mxSum').innerHTML=''}
