@@ -191,6 +191,8 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   if(!cur||e.pointerId!==cur.pid||e.pointerType!==cur.kind)return;e.preventDefault();
   if(palm(e)){if(!cur.erase)drop(cur);cur=null;return} // the contact spread out: a palm landing, not a finger writing
+  // Apple Pencil hover (newer iPads) sends moves with nothing pressed: never draw then; the stroke ends there
+  if(e.pointerType==='pen'&&!(e.buttons&1)&&!(e.pressure>0)){end(e);return}
   if(cur.erase){eraseAt(at(e));return}
   let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e]; // some browsers return none
   const start=Math.max(0,cur.pts.length-1);

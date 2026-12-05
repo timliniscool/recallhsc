@@ -5,8 +5,8 @@
      sw.js, installs the new set alongside the old one, and waits. The page shows "An update is available";
      nothing reloads until the student taps Update. Old and new files are never mixed.
    - Google Fonts: stylesheet stale-while-revalidate, font files cache-first (open-licence fonts).
-   - Handwriting model: this music beta (/recallhsc/beta/music/) has no copy of its own; it uses the beta site's model at
-     ../models/ (/recallhsc/beta/models/), cache-first from the same cache name as the beta (MODEL below), so the
+   - Handwriting model: the music site (/recallhsc/music/) has no copy of its own; it uses the main site's model at
+     ../models/ (/recallhsc/models/), cache-first from the same cache name as the main site (MODEL below), so the
      ~107 MB download is shared. That path is outside this worker's scope, but it still sees every request its pages
      and workers make.
    - Music symbol model (js/music/model/, ~1 MB): this site's own, fetched only after the first handwritten Check, then
@@ -22,7 +22,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='adbeca86e911';
+const ASSET_HASH='67f361ecca7c';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -32,11 +32,11 @@ const FONTS='recallhsc-fonts-v1';
 // the model changes. Bump this together with MODEL_VERSION in js/handwriting/handwriting.js.
 // the beta's own model cache (same files, same name as the beta's worker uses), so the 107 MB model is stored once and
 // neither worker deletes it. Keep in step with MODEL in the beta's sw.js.
-const MODEL='recallhsc-model-recallhsc-beta@r8';
+const MODEL='recallhsc-model-recallhsc@r8'; // the main site's model cache (same files, at ../models/ from /recallhsc/music/)
 const MODELS_PATH=new URL('../models/',self.registration.scope).pathname; // the parent site's models/
 // the music symbol classifier (js/music/model/). Not 'recallhsc-model-…': the main and beta workers delete every
 // model cache but their own by that prefix. Bump with MODEL_REV in js/music/symnet.js.
-const MUSICSYM='recallhsc-musicsym-s3';
+const MUSICSYM='recallhsc-musicsym-s4';
 const MUSICSYM_PATH=new URL('js/music/model/',self.registration.scope).pathname;
 // Verovio (js/vendor/verovio/): its own cache, named after the vendored version. Bump with VER in js/music/vrv.js.
 const VEROVIO='recallhsc-verovio-6.4.1';
