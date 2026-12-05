@@ -382,3 +382,22 @@ Rebelo dataset 1 is CC BY-SA 4.0. ONNX Runtime Web is MIT (`js/vendor/ort/LICENS
 **Grouping model** (`js/music/model/grouping.json`): trained on synthetic scenes that use HOMUS symbols (research use,
 cite Calvo-Zaragoza & Oncina 2014) and letters from UJI Pen Characters v2 (Prat, Castro, Llorens, Marzal & Vilar;
 CC BY 4.0); shared on the same non-commercial terms as the classifier.
+
+## The Music HSC guide (replaces the Rubric guide on this site only)
+
+* The **Music HSC guide** view (`js/music/guide.js`) takes over `renderGuide()` and the guide's nav list (`GNAV`, which
+  the Ctrl K list reads) from `app.js`. The main and beta sites keep the English rubric guide.
+* Content: `js/music/guide-docs.json`, built from the student's Markdown files by
+  `node tools/music-guide.cjs "<folder with the .md files>" --workbook "<updated workbook .md>"` (the student's updated
+  workbook, kept whole with its "My example" column). Text is verbatim; the tool only cleans conversion
+  artefacts (navigation lines, page headers and numbers, broken tables, bullets run together, page-break splits).
+  Each document carries its group, title, source line and an optional note.
+* It is public (no toolkit password). Left out: the two commercial web articles (MasterClass, School of Composition),
+  Music Concepts Book, the scraped glossary (`ozgy.md`), `motif-development.md` (repeated in the workbook) and the NESA
+  teacher guide. The student essays have names and numbers stripped and skip the copy of the concepts guide they repeat.
+* The current Music 2 syllabus ends in 2026: the two NESA documents (from the new 2025 syllabus) carry a note, keep only
+  the musicology-essay marking guidelines, and drop exam logistics (playings, pauses, timing, mark allocations,
+  score attachments, mapping grid).
+* Rendering: a small Markdown renderer (headings, lists, tables, emphasis; HTML is escaped). Contents per document: a
+  column at 1280 px and wider, otherwise a **Contents** button that opens a sheet. Search matches every word inside one
+  paragraph, list, table or heading across all documents. Tests: `tests/e2e/music-guide.spec.cjs`.

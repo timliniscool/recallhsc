@@ -172,3 +172,78 @@ body.calnav-on .modal.calmodal .sheet.calsheet{bottom:calc(max(8px,env(safe-area
 
 .calheadnav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .calheadnav .btn{min-height:40px}
+
+/* ---------- the Music HSC guide (js/music/guide.js): long-form reading on iPad, light and dark ---------- */
+#viewGuide .gnav button{font-weight:500}
+.hgsearch{position:relative;display:flex;align-items:center;margin:0 0 24px}
+.hgsearch>.ic{position:absolute;left:14px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.hgsearch input{width:100%;height:48px;padding:0 48px 0 42px;border:1px solid var(--line-2);border-radius:var(--r3);background:var(--surface);color:var(--ink);font:400 16px/1 var(--sans);-webkit-appearance:none;appearance:none}
+.hgsearch input::-webkit-search-cancel-button{display:none}
+.hgsearch input:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:transparent}
+.hgsearch .ibtn{position:absolute;right:4px}
+.hgload,.hgnone,.hgcount{color:var(--muted);font-size:var(--t4)}
+.hggrid{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:start}
+.hgdoc{min-width:0}
+.hghead{padding-bottom:20px!important}
+.hghead h1{margin:6px 0 10px;font:700 clamp(26px,3vw,32px)/1.18 var(--sans);letter-spacing:-.025em;color:var(--ink)}
+.hgsrc{margin:0;font-size:var(--t3);line-height:1.5;color:var(--muted)}
+.hgsrc span{display:inline-block;margin-right:6px;font-weight:600;color:var(--ink-2)}
+.hgnote{margin:12px 0 0;padding:10px 14px;max-width:68ch;border-radius:var(--r2);background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--ink-2);font-size:var(--t3);line-height:1.55}
+.hgtocbtn{margin-top:16px;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+/* the text: a comfortable measure and size for reading on an iPad */
+.hgbody{max-width:72ch;font-size:17px;line-height:1.7;color:var(--ink-2);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
+.hgbody>*{scroll-margin-top:calc(var(--top-h) + 76px)}
+.hgbody h2,.hgbody h3,.hgbody h4,.hgbody h5{color:var(--ink);letter-spacing:-.015em;line-height:1.3}
+.hgbody h2{margin:36px 0 10px;font-size:23px}
+.hgbody h3{margin:30px 0 8px;font-size:19px}
+.hgbody h4,.hgbody h5{margin:24px 0 6px;font-size:17px}
+.hgbody>:first-child{margin-top:4px}
+.hgbody p{margin:0 0 14px}
+.hgbody ul,.hgbody ol{margin:4px 0 16px;padding-left:24px}
+.hgbody li{margin:5px 0;padding-left:2px}
+.hgbody li::marker{color:var(--muted)}
+.hgbody strong{color:var(--ink);font-weight:600}
+.hgbody hr{border:0;border-top:1px solid var(--line-2);margin:32px 0}
+.hgbody mark,.hghits mark{background:var(--warn-soft);color:var(--ink);border-radius:3px;padding:0 1px}
+.hgtable{max-width:100%;overflow-x:auto;margin:12px 0 20px;border:1px solid var(--line);border-radius:var(--r2);-webkit-overflow-scrolling:touch}
+.hgtable:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hgbody table{width:100%;margin:0;border-collapse:collapse;font-size:15px;line-height:1.5}
+.hgbody th,.hgbody td{padding:9px 12px;border:0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;min-width:120px}
+.hgbody th{background:var(--surface-2);color:var(--ink);font-weight:600;position:sticky;top:0}
+.hgbody tr:last-child td{border-bottom:0}
+.hgbody td+td,.hgbody th+th{border-left:1px solid var(--line)}
+.hgbody tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface-2) 45%,transparent)}
+@keyframes hgflash{from{background:var(--accent-soft)}to{background:transparent}}
+.hgflash{animation:hgflash 1.6s var(--ease)}
+@media (prefers-reduced-motion:reduce){.hgflash{animation:none;outline:2px solid var(--accent-line);outline-offset:4px}}
+.hgpager{display:flex;justify-content:space-between;gap:12px;max-width:72ch;margin:40px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.hgpager .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;height:auto;min-height:56px;padding:10px 14px;max-width:48%;text-align:left;white-space:normal;line-height:1.3}
+.hgpager .btn:last-child{align-items:flex-end;text-align:right;margin-left:auto}
+.hgpager small{font-size:var(--t2);color:var(--muted);font-weight:400}
+/* contents: a column beside the text on wide screens, a sheet everywhere else */
+.hgtoc{list-style:none;margin:0;padding:0}
+.hgtoc li{margin:0}
+.hgtoc a{display:block;padding:7px 10px;border-radius:var(--r1);color:var(--ink-2);text-decoration:none;font-size:var(--t3);line-height:1.35}
+.hgtoc li.l3 a{padding-left:22px;color:var(--muted)}
+.hgtoc li.l4 a{padding-left:34px;color:var(--muted);font-size:var(--t2)}
+@media (hover:hover){.hgtoc a:hover{background:var(--hover);color:var(--ink)}}
+.hgside{display:none}
+.hgside-h{padding:0 10px 8px;font:600 var(--t2)/1 var(--sans);color:var(--ink-2)}
+@media (min-width:1280px){
+  #viewGuide .gwrap{max-width:1400px}
+  .hggrid:not(.notoc){grid-template-columns:minmax(0,1fr) 240px}
+  .hgside{display:block;position:sticky;top:calc(var(--top-h) + 24px);max-height:calc(100vh - var(--top-h) - 48px);overflow:auto;padding:4px 0}
+  .hgtocbtn{display:none}
+}
+.hgsheet{width:min(520px,calc(100vw - 24px));max-height:min(78vh,720px);padding:0;border:1px solid var(--line);border-radius:var(--r4);background:var(--surface);color:var(--ink);box-shadow:var(--sheet-pop);overflow:auto}
+.hgsheet::backdrop{background:var(--scrim)}
+.hgsheet-h{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.hgsheet .hgtoc{padding:8px 10px 16px}
+.hgsheet .hgtoc a{min-height:44px;display:flex;align-items:center;font-size:var(--t4)}
+@media (max-width:699px){.hgsheet{margin:auto auto 0;width:100%;max-width:100%;border-radius:var(--r4) var(--r4) 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+/* search results */
+.hghits{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.hghits button{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);color:var(--ink-2);text-align:left;font:400 var(--t4)/1.55 var(--sans);cursor:pointer}
+.hghits button small{font:600 var(--t2)/1.3 var(--sans);color:var(--accent-ink)}
+@media (hover:hover){.hghits button:hover{border-color:var(--line-3)}}
+@media (max-width:899px){.hgbody{font-size:17px}.hgsearch{margin-bottom:16px}}
