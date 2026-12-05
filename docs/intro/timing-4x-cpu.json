@@ -1,0 +1,45 @@
+{
+  "note": "main-thread frame gaps (ms) with the CPU slowed 4x at iPad landscape; the opening itself runs on the compositor (transform/opacity) while the app boots underneath",
+  "light": {
+    "frames": 344,
+    "p50": 7,
+    "p95": 7.1,
+    "max": 424.3,
+    "longTasksMs": 334,
+    "goAtMs": 347,
+    "introMs": 1926,
+    "longTasks": [
+      [
+        395,
+        192
+      ],
+      [
+        668,
+        142
+      ]
+    ]
+  },
+  "dark": {
+    "frames": 400,
+    "p50": 7,
+    "p95": 7.1,
+    "max": 146.2,
+    "longTasksMs": 283,
+    "goAtMs": 336,
+    "introMs": 1925,
+    "longTasks": [
+      [
+        285,
+        51
+      ],
+      [
+        358,
+        87
+      ],
+      [
+        592,
+        145
+      ]
+    ]
+  }
+}
