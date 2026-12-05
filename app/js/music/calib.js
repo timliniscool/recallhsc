@@ -99,14 +99,15 @@ function samplesOf(state){
   const out=[];
   for(const[k,strokes]of Object.entries(state.rows||{})){
     const p=(state.prompts||[])[+k];if(!p||!strokes||!strokes.length)continue;
-    assignToBoxes(strokes,REPS,BOXW,X0).forEach((b,rep)=>{if(b.length)out.push({label:p.label,prompt:+k,rep,strokes:b})});
+    const bw=(state.boxW||{})[k]||BOXW;   // the boxes widen to fill wide screens (at least BOXW)
+    assignToBoxes(strokes,REPS,bw,X0).forEach((b,rep)=>{if(b.length)out.push({label:p.label,prompt:+k,rep,boxW:+bw.toFixed(3),strokes:b})});
   }
   return out;
 }
 function buildExport(state,d){
   d=d||new Date();
   return{format:'recallhsc-music-samples',version:1,created:d.toISOString(),reps:REPS,
-    units:'staff spaces. samples: x = 0 at the left edge of the box, y = 0 on the top stave line, y = 4 on the bottom line. figures and dense bars: the writing pad layout units (layout.systems[].staves[].top is each stave\'s top line; layout.systems[].bars[] the bars\' x ranges); dense-bar elements give y from the top line and onset in crotchet beats from the bar line.',
+    units:'staff spaces. samples: x = 0 at the left edge of the box (boxW wide), y = 0 on the top stave line, y = 4 on the bottom line. figures and dense bars: the writing pad layout units (layout.systems[].staves[].top is each stave\'s top line; layout.systems[].bars[] the bars\' x ranges; systems with extra:true are extra room the pad adds after the figure, with no bars); dense-bar elements give y from the top line and onset in crotchet beats from the bar line.',
     samples:samplesOf(state),
     figures:(state.figures||[]).filter(f=>f.strokes&&f.strokes.length).map(f=>({id:f.id,label:f.label||'',figure:f.figure,layout:f.layout,strokes:f.strokes})),
     // dense bars: the passage's MusicXML and element list (labels with bar, onset and stave height) with the writing
@@ -328,28 +329,34 @@ function nav(body,onNext){
 /* one symbol: a stave with REPS boxes, one sample per box */
 function renderSymbol(body,p){
   body.innerHTML=`<p style="font-size:1.15em">Write <b>${h(p.text)}</b> — once in each box.</p><div class="calpad"></div>`;
-  stage=boxPad(body.querySelector('.calpad'),REPS,st.rows[st.step]||null);
-  nav(body,()=>{const strokes=stage.strokes();if(strokes.length)st.rows[st.step]=strokes.map(s=>s.slice());else delete st.rows[st.step]});
+  st.boxW=st.boxW||{};
+  stage=boxPad(body.querySelector('.calpad'),REPS,st.rows[st.step]||null,st.rows[st.step]&&st.boxW[st.step]);
+  nav(body,()=>{const strokes=stage.strokes();if(strokes.length){st.rows[st.step]=strokes.map(s=>s.slice());st.boxW[st.step]=stage.boxW}else{delete st.rows[st.step];delete st.boxW[st.step]}});
 }
-// a canvas with one stave and n boxes; ink in staff spaces (x from the stave's left edge, y from the top line)
-function boxPad(host,n,init){
+// a canvas with one stave and n boxes; ink in staff spaces (x from the stave's left edge, y from the top line).
+// The stave fills the width: the writing size follows the screen height, and the boxes widen (at least BOXW) to fill
+// the rest. A box width once written in (bw0) is kept, so the stored ink stays in its boxes.
+function boxPad(host,n,init,bw0){
   const wrap=document.createElement('div');wrap.className='mpad';wrap.style.width='100%';host.appendChild(wrap);
   const cv=document.createElement('canvas');wrap.appendChild(cv);cv.style.position='relative';cv.style.display='block';cv.style.width='100%';
   const cx=cv.getContext('2d');
-  const TOPM=4.5,BOTM=8.5,W=X0*2+BOXW*n;   // staff spaces: room above and below the stave (ledger lines, dynamics)
+  const TOPM=4.5,BOTM=8.5,HS=TOPM+4+BOTM;   // staff spaces: room above and below the stave (ledger lines, dynamics)
+  let bw=bw0||BOXW,W=X0*2+bw*n;
   let strokes=init?init.map(s=>s.slice()):[],cur=null,pid=null,sp=16,dpr=1;
   const penKey='essayRecall2m.penSeen';let penSeen=false;try{penSeen=localStorage.getItem(penKey)==='1'}catch(_){}
   const ta=()=>{wrap.style.touchAction=penSeen?'pan-x pan-y':'none'};ta(); // once a pencil is used, fingers scroll the body
-  function size(){const w=Math.max(300,host.clientWidth||600);sp=Math.min(22,w/W);dpr=Math.min(2,devicePixelRatio||1);
+  function size(){const w=Math.max(300,host.clientWidth||600);
+    if(!bw0&&!strokes.length){const sp0=Math.max(14,Math.min(26,innerHeight*.45/HS));bw=Math.max(BOXW,(w/sp0-2*X0)/n);W=X0*2+bw*n}
+    sp=w/W;dpr=Math.min(2,devicePixelRatio||1);
     cv.style.height=((TOPM+4+BOTM)*sp).toFixed(0)+'px';cv.width=Math.round(W*sp*dpr);cv.height=Math.round((TOPM+4+BOTM)*sp*dpr);cv.style.width=(W*sp).toFixed(0)+'px';draw()}
   function draw(){
     cx.setTransform(dpr*sp,0,0,dpr*sp,0,TOPM*sp*dpr);cx.clearRect(-1,-TOPM-1,W+2,TOPM+BOTM+6);
     cx.lineWidth=.07;cx.strokeStyle='#64748b';
     for(let i=0;i<5;i++){cx.beginPath();cx.moveTo(X0,i);cx.lineTo(W-X0,i);cx.stroke()}
     cx.setLineDash([.25,.25]);cx.strokeStyle='#cbd5e1';
-    for(let k=0;k<=n;k++){const x=X0+k*BOXW;cx.beginPath();cx.moveTo(x,-TOPM+.4);cx.lineTo(x,4+BOTM-.4);cx.stroke()}
+    for(let k=0;k<=n;k++){const x=X0+k*bw;cx.beginPath();cx.moveTo(x,-TOPM+.4);cx.lineTo(x,4+BOTM-.4);cx.stroke()}
     cx.setLineDash([]);cx.fillStyle='#94a3b8';cx.font='0.8px sans-serif';
-    for(let k=0;k<n;k++)cx.fillText(String(k+1),X0+k*BOXW+.25,-TOPM+1.1);
+    for(let k=0;k<n;k++)cx.fillText(String(k+1),X0+k*bw+.25,-TOPM+1.1);
     cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#0b1324';cx.fillStyle='#0b1324';cx.lineWidth=.16;
     for(const s of strokes.concat(cur?[cur]:[])){if(s.length===1){cx.beginPath();cx.arc(s[0][0],s[0][1],.1,0,7);cx.fill();continue}
       cx.beginPath();cx.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)cx.lineTo(s[i][0],s[i][1]);cx.stroke()}
@@ -367,7 +374,7 @@ function boxPad(host,n,init){
   cv.addEventListener('touchstart',e=>{if(!penSeen||[...e.touches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
   const onR=()=>size();addEventListener('resize',onR);
   requestAnimationFrame(size);size();
-  return{boxW:BOXW,x0:X0,strokes:()=>strokes,setStrokes(s){strokes=s.map(x=>x.slice());draw()},undo(){strokes.pop();draw()},clear(){strokes=[];draw()},destroy(){removeEventListener('resize',onR);wrap.remove()}};
+  return{get boxW(){return bw},x0:X0,strokes:()=>strokes,setStrokes(s){strokes=s.map(x=>x.slice());draw()},undo(){strokes.pop();draw()},clear(){strokes=[];draw()},destroy(){removeEventListener('resize',onR);wrap.remove()}};
 }
 
 /* one of the student's own figures, on the normal writing pad (staves, clefs, key and time drawn; no notes) */
@@ -379,13 +386,13 @@ function renderFigure(body,item,i,nfig){
   const pad=self.MusicPad.create(body.querySelector('.calpad'),item.fig,{hint:'a',reserve:420});
   const prev=st.figures.find(f=>f.id===item.id);
   if(prev)pad.setStrokes(prev.strokes);
-  stage={undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
+  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
   nav(body,()=>{
     st.figures=st.figures.filter(f=>f.id!==item.id);
     if(!pad.hasInk())return;
     const L=pad.layout;
     st.figures.push({id:item.id,label:item.label,figure:item.fig,strokes:pad.strokes.map(s=>s.slice()),
-      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}});
+      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}});
   });
 }
 
@@ -405,13 +412,13 @@ function renderDense(body,P,take,i){
   engrave(body.querySelector('.caldense'),q.xml,P);
   const pad=self.MusicPad.create(body.querySelector('.calpad'),self.RecallMusic.normalise(denseFig(P)),{hint:'b',reserve:420});
   const prev=st.dense[key];if(prev)pad.setStrokes(prev.strokes);
-  stage={undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
+  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
   nav(body,()=>{
     delete st.dense[key];
     if(!pad.hasInk())return;
     const L=pad.layout;
     st.dense[key]={passage:P.id,take,strokes:pad.strokes.map(s=>s.slice()),
-      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
+      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
   });
 }
 
@@ -446,5 +453,5 @@ function hook(){
     new MutationObserver(put).observe(pop,{childList:true});put()}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
-self.MusicCalib=Object.assign({open,close,save,state:()=>st,go(n){if(!st)return;commit();st.step=n;saveDraft();render()},_build:()=>buildExport(st)},api);
+self.MusicCalib=Object.assign({open,close,save,state:()=>st,boxW:()=>stage&&stage.boxW,pad:()=>stage&&stage.pad,go(n){if(!st)return;commit();st.step=n;saveDraft();render()},_build:()=>buildExport(st)},api);
 })();

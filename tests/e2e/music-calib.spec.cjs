@@ -14,7 +14,7 @@ const seed=()=>({lib:[{id:'m1',title:'Music essay',text:ESSAY,kind:'essay',updat
 async function writeInBox(page,k){
   const cv=page.locator('#calModal .calpad canvas');
   const box=await cv.boundingBox();
-  const {BOXW,X0}=await page.evaluate(()=>({BOXW:MusicCalib.BOXW,X0:MusicCalib.X0}));
+  const {BOXW,X0}=await page.evaluate(()=>({BOXW:MusicCalib.boxW(),X0:MusicCalib.X0}));
   const W=X0*2+BOXW*4,u=box.width/W,top=4.5;
   const X=s=>box.x+(X0+k*BOXW+s)*u,Y=s=>box.y+(top+s)*u;
   await page.mouse.move(X(2.5),Y(2.5));await page.mouse.down();
