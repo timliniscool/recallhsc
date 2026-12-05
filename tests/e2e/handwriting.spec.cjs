@@ -75,7 +75,7 @@ test('normal mode only, focus-style: game mode and the stats panels are off whil
   expect(await page.evaluate(()=>[document.body.classList.contains('focus'),localStorage.getItem('essayRecall2.betaFocus')])).toEqual([false,'0']); // the panels come back; the setting never changed
 });
 
-test('eraser removes whole strokes; paper button shows the other style; Clear asks first',async({page})=>{
+test('eraser removes whole strokes; the paper button says which paper it is and switches; Clear asks first',async({page})=>{
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   await stroke(page,'pen',0,40);await stroke(page,'pen',2,40);
@@ -85,9 +85,11 @@ test('eraser removes whole strokes; paper button shows the other style; Clear as
   await stroke(page,'pen',0,40); // drag the eraser over the first stroke: it goes, whole
   expect(await nStrokes(page)).toBe(1);
   await page.locator('#hwErase').click();
-  await expect(page.locator('#hwPaper')).toHaveText(/Blank/);
-  await page.locator('#hwPaper').click();
   await expect(page.locator('#hwPaper')).toHaveText(/Lined/);
+  await page.locator('#hwPaper').click();
+  await expect(page.locator('#hwPaper')).toHaveText(/Blank/);
+  expect(await page.evaluate(()=>document.getElementById('hwSheet').classList.contains('lined'))).toBe(false);
+  await page.locator('#hwPaper').click();
   await page.locator('#hwClear').click();
   await expect(page.locator('#cfModal')).toBeVisible();
   await page.locator('#cfNo').click();
@@ -103,8 +105,9 @@ test('Check: finished lines are prepared while writing; the reading shows line b
   await expect.poll(()=>page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread')),{timeout:8000}).toBe(true); // line 1 read (or, saving power, prepared) in the background
   await page.locator('#hwDone').click();
   await page.waitForFunction(()=>phase==='ok'||phase==='review');
-  await expect(page.locator('#foot .hwstats')).toContainText('wpm');
-  await expect(page.locator('#foot .hwstats')).toContainText('strokes/s');
+  await expect(page.locator('#foot .hwstats')).toContainText('words a minute');
+  await expect(page.locator('#foot .hwstats')).toContainText('passed by hand');
+  expect(await page.evaluate(()=>document.querySelector('#foot').textContent.includes('s/word'))).toBe(false); // typing figures don't belong here
   await expect(page.locator('#hwPad')).toBeVisible();   // the ink stays…
   await expect(page.locator('#typebox')).toBeVisible(); // …with the marked answer under it
   expect(await nStrokes(page)).toBe(2);
@@ -145,15 +148,54 @@ test('endless paper: writing near the bottom adds more lines, and the page (not 
   expect(await page.evaluate(()=>{const s=document.getElementById('hwSheet');return[s.scrollHeight<=s.clientHeight+2,s.offsetHeight>=document.getElementById('hwPage').offsetHeight,document.documentElement.scrollHeight>innerHeight]})).toEqual([true,true,true]);
 });
 
-test('first-time download shows a progress bar along the bottom edge, clear of the header and the toolbar',async({page})=>{
-  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
-    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
+test('the reader\'s progress card: stage, an always-visible %, MB, one-off; never backwards; above everything, clear of the header',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.__send=null;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')window.__send=d=>w.onmessage&&w.onmessage({data:d})}};return w}});
   await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
-  await expect(page.locator('#hwLoad')).toBeVisible();
-  await expect(page.locator('#hwLoad')).toContainText('30%');
-  const b=await page.locator('#hwLoad').boundingBox(),vh=page.viewportSize().height,top=await page.locator('.top').boundingBox();
-  expect(Math.round(b.y+b.height)).toBe(vh);expect(b.y).toBeGreaterThan(top.y+top.height); // revision 2: it used to cover the header
+  await page.waitForFunction(()=>window.__send);
+  await page.evaluate(()=>__send({type:'progress',loaded:47185920,total:112197632,files:2})); // 45 of 107 MB
+  const card=page.locator('#hwLoad');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.hwl-stage')).toHaveText('Downloading the handwriting reader');
+  await expect(card.locator('.hwl-pct')).toHaveText('42%');
+  await expect(card.locator('.hwl-sub')).toContainText('45 of 107 MB');
+  await expect(card.locator('.hwl-sub')).toContainText('works offline');
+  await page.evaluate(()=>__send({type:'progress',loaded:30000000,total:112197632})); // a smaller number (a new file starting) never sends it back
+  await expect(card.locator('.hwl-pct')).toHaveText('42%');
+  await page.evaluate(()=>__send({type:'progress',loaded:112197632,total:112197632}));
+  await expect(card.locator('.hwl-stage')).toHaveText('Getting it ready…');
+  await expect(card.locator('.hwl-pct')).toHaveText('100%');
+  const b=await card.boundingBox(),vh=page.viewportSize().height,top=await page.locator('.top').boundingBox();
+  expect(b.y).toBeGreaterThan(top.y+top.height);expect(b.y+b.height).toBeLessThanOrEqual(vh);
+  expect(await page.evaluate(()=>+getComputedStyle(document.getElementById('hwLoad')).zIndex)).toBeGreaterThan(100); // never behind the sheet
+  await page.evaluate(()=>__send({type:'ready',device:'wasm'}));
+  await expect(card).toBeHidden();
+});
+// regression: the card used to depend on a 'downloaded before' flag shared with the main site (one origin), while each
+// site keeps its own copy of the model, so the beta downloaded with no % at all after the main site had
+test('the card shows the download even when the main site already downloaded its own copy',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:10e6,total:100e6}}),20)}};return w}});
+  await openApp(page,{raw:{'hwModelCached.r8':'1'}});
+  await page.evaluate(()=>HW.setOn(true));
+  await expect(page.locator('#hwLoad .hwl-pct')).toHaveText('10%');
+});
+// while Check reads the page, the same card says which line it's on
+test('reading your writing: the card follows the lines, then goes',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){const send=(d,t)=>setTimeout(()=>w.onmessage&&w.onmessage({data:d}),t);
+      if(m.type==='load')send({type:'ready',device:'wasm'},5);
+      if(m.type==='check'){m.lines.forEach((_,i)=>send({type:'line',id:m.id,i,text:m.expected,ok:null},300+i*300));send({type:'result',id:m.id,texts:m.lines.map(()=>m.expected),oks:m.lines.map(()=>true),ms:9,device:'wasm'},300+m.lines.length*300)}}};return w}});
+  await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(100);
+  await stroke(page,'pen',0);await stroke(page,'pen',2);
+  await page.locator('#hwDone').click();
+  await expect(page.locator('#hwLoad.read')).toBeVisible();
+  await expect(page.locator('#hwLoad .hwl-stage')).toContainText(/Reading your writing… line \d of \d|Checking against your essay/);
+  await expect(page.locator('#hwLoad .hwl-sub')).toContainText('Nothing is uploaded');
+  await page.waitForFunction(()=>phase==='ok'||phase==='review'||phase==='fail');
+  await expect(page.locator('#hwLoad')).toBeHidden();
 });
 
 test('handwriting counts towards progress, but only its own statistics change (typing stats untouched)',async({page})=>{
@@ -300,12 +342,17 @@ test("the hint's reading keeps every letter (whitespace is tidied, not the lette
   expect(want).toMatch(/s/);expect(read).toBe(want);
 });
 
-test('the download bar shows only the first time; later loads are silent',async({page})=>{
-  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
-    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
+test('already downloaded: a quick start shows nothing; a slow start says it is getting ready, with a %',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.__ready=null;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')window.__ready=()=>w.onmessage&&w.onmessage({data:{type:'ready',device:'wasm'}})}};return w}});
   await openApp(page);
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwModelCached.r8','1');HW.setOn(true)});
-  await page.waitForTimeout(400);
+  await page.evaluate(()=>HW.setOn(true));
+  await page.waitForTimeout(500);
+  await expect(page.locator('#hwLoad')).toBeHidden();                       // no bytes arriving and not slow yet: nothing
+  await expect(page.locator('#hwLoad.prepare')).toBeVisible({timeout:4000});  // slow: say so
+  await expect(page.locator('#hwLoad .hwl-stage')).toHaveText('Getting the handwriting reader ready…');
+  await expect(page.locator('#hwLoad .hwl-pct')).toHaveText(/^[0-9]+%$/);
+  await page.evaluate(()=>__ready());
   await expect(page.locator('#hwLoad')).toBeHidden();
 });
 

@@ -240,17 +240,16 @@ test('stats: calm and useful when empty, figures when there is history; no dashe
   await expect(page.locator('#paraBars .pbar')).toHaveCount(await page.evaluate(()=>PARAS.length));
 });
 
-test('intro: plays on a first visit, never on a quick reload, never with reduced motion; ?intro shows it',async({page})=>{
+test('intro: plays on every launch, never on a reload in the same session, never with reduced motion; ?intro shows it',async({page})=>{
   await openApp(page);
-  const d=await page.evaluate(()=>{const D=RecallIntro.decide,now=Date.now(),G=RecallIntro.GAP;return{
-    first:D({now,last:0}),reload:D({now,last:now-5000}),later:D({now,last:now-G-1}),reduce:D({now,last:0,reduce:true}),
-    lite:D({now,last:0,lite:true}),deep:D({now,last:0,deep:true}),bot:D({now,last:0,webdriver:true}),force:D({now,last:now,reduce:true,force:true})}});
-  expect(d).toEqual({first:true,reload:false,later:true,reduce:false,lite:false,deep:false,bot:false,force:true});
+  const d=await page.evaluate(()=>{const D=RecallIntro.decide;return{
+    launch:D({}),reload:D({shownThisSession:true}),reduce:D({reduce:true}),liteChosen:D({liteChosen:true}),deep:D({deep:true}),bot:D({webdriver:true}),force:D({shownThisSession:true,reduce:true,force:true})}});
+  expect(d).toEqual({launch:true,reload:false,reduce:false,liteChosen:false,deep:false,bot:false,force:true});
   // automated browsers skip it, so the app is usable at once
   await expect(page.locator('#intro')).toHaveCount(0);
   await page.goto('./?intro');
   await expect(page.locator('#intro')).toBeVisible();
-  await expect(page.locator('#intro')).toHaveCount(0,{timeout:4000}); // gone after about 1.7 s
+  await expect(page.locator('#intro')).toHaveCount(0,{timeout:4000}); // gone after about 2 s
   await page.waitForFunction(()=>typeof task!=='undefined'&&task);
   // a tap skips it straight away
   await page.goto('./?intro');await expect(page.locator('#intro.go')).toBeVisible();

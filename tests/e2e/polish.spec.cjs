@@ -99,10 +99,10 @@ test('Don sits bottom left, above the dock and beside the essay, never over it; 
 test('live readout: updates while typing, counts the run of passes, can be switched off in View and stays off',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   const line=page.locator('#liveLine');
-  await expect(line).toBeVisible();
-  await expect(line).toContainText('0 in a row');
+  await expect(line).toBeHidden();                                                // nothing yet this visit: no row of dashes
   const text=await page.evaluate(()=>task.text);
   await page.locator('#ta').pressSequentially(text.slice(0,12),{delay:220});      // more than two seconds of typing
+  await expect(line).toBeVisible();await expect(line).toContainText('0 in a row');
   await expect(line.locator('.ll-dot')).toHaveClass(/on/);
   await expect(line).toContainText(/\b\d+\s*wpm/);                                // a speed, not a dash
   await expect(line).toContainText(/0:0[1-9] this session/);
@@ -140,17 +140,17 @@ test('% memorised never goes down without a reason: chunks, Back into a learnt s
   };
   for(let i=0;i<9;i++)await step();                                                // into the second sentence
   expect(await page.evaluate(()=>S.learned[0]&&!S.learned[1])).toBe(true);
-  const before=await page.evaluate(()=>parseInt(document.getElementById('topPct').textContent));
+  const before=await page.evaluate(()=>+document.getElementById('topPct').dataset.pct);
   // back into the learnt first sentence and pass a chunk there: the second sentence keeps its partial credit
   await page.evaluate(()=>{while(S.g>0)back()});await step();await step(true);
-  expect(await page.evaluate(()=>parseInt(document.getElementById('topPct').textContent))).toBeGreaterThanOrEqual(before);
+  expect(await page.evaluate(()=>+document.getElementById('topPct').dataset.pct)).toBeGreaterThanOrEqual(before);
   await page.evaluate(()=>skip());await step();
   await page.evaluate(()=>setStudy('para'));await page.evaluate(()=>setStudy('chunks'));
   for(let i=0;i<4;i++)await step();
   const seq=await page.evaluate(()=>__pct);
   for(let i=1;i<seq.length;i++)expect(seq[i],JSON.stringify(seq)).toBeGreaterThanOrEqual(seq[i-1]);
   // the sidebar's % for this essay always says the same as the top
-  expect(await page.evaluate(()=>document.querySelector('.eitem.on .p').textContent)).toBe(await page.evaluate(()=>parseInt(document.getElementById('topPct').textContent)+'%'));
+  expect(await page.evaluate(()=>document.querySelector('.eitem.on .p').textContent)).toBe(await page.evaluate(()=>document.getElementById('topPct').dataset.pct+'%'));
 });
 
 test('light theme: a faint static sky glow behind the page; none in dark or with lighter visuals on',async({page})=>{
