@@ -104,8 +104,8 @@ test('dense bars: each original passage is engraved above a blank stave and writ
 });
 
 /* iPad (portrait 820×1180, landscape 1180×820, and both with Safari's toolbars taking height): on every writing screen
-   the action bar (Back, Undo, Clear, Skip, Next / Finish and save) and Save are on screen without scrolling; the last
-   dense-bars take offers "Finish and save", which opens the save at once; dense bars alone can be saved. */
+   the action bar (Back, Undo, Clear, Skip, Next / Finish and submit) and Save are on screen without scrolling; the last
+   dense-bars take offers "Finish and submit", which opens the save at once; dense bars alone can be saved. */
 const IPAD_UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
 for(const [w,hgt] of [[820,1180],[1180,820],[1180,740]]){
 test.describe(`iPad ${w}×${hgt}`,()=>{
@@ -122,16 +122,16 @@ test('the action bar is always visible on every writing screen, and the last tak
     await expect(page.locator('#calModal .calpad canvas, #calModal .calpad .mpad').first()).toBeVisible();
     for(const a of ['back','undo','clear','skip','next'])await inView(`#calNav [data-a="${a}"]`);
     await inView('#calSave');
-    await expect(page.locator('#calNav [data-a="next"]')).toHaveText(step===total-1?'Finish and save':'Next');
+    await expect(page.locator('#calNav [data-a="next"]')).toHaveText(step===total-1?'Finish and submit':'Next');
   }
-  // the last take: write, then Finish and save -> the end screen and the share sheet with the file
+  // the last take: write, then Finish and submit -> the end screen and the share sheet with the file
   await page.evaluate(()=>{window.__shared=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{window.__shared=o.files[0].name}});
   const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
   await page.locator('#calNav [data-a="next"]').click();
   await expect(page.locator('#calBody')).toContainText('All done');
   await expect.poll(()=>page.evaluate(()=>window.__shared)).toMatch(/^recallhsc-music-samples-\d{8}-\d{4}\.json$/);
-  await inView('#calSave2');await expect(page.locator('#calSave2')).toHaveText('Save my samples');
+  await inView('#calSave2');await expect(page.locator('#calSave2')).toHaveText('Submit');
   await expect(page.locator('#calBody')).toContainText('OneDrive');
   expect(errors).toEqual([]);
 });
@@ -148,4 +148,21 @@ test('dense bars alone can be saved (no symbols or figures written)',async({page
   const r=await page.evaluate(async()=>{let got=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{got=JSON.parse(await o.files[0].text())};const r=await MusicCalib.save();return{r,dense:got&&got.dense.length}});
   expect(r).toEqual({r:'shared',dense:1});
   expect(errors).toEqual([]);
+});
+
+test('the Eraser removes a stroke, and Submit is in the header on every step',async({page})=>{
+  await openApp(page,{seed:seed()});
+  await page.locator('#btnMore').click();await page.locator('#mCalib').click();
+  await expect(page.locator('#calSave')).toHaveText('Submit');
+  await page.locator('#calGo').click();
+  await writeInBox(page,0);await writeInBox(page,1);
+  expect(await page.evaluate(()=>document.querySelectorAll('#calModal canvas').length)).toBe(1);
+  await page.locator('#calNav [data-a="erase"]').click();
+  await expect(page.locator('#calNav [data-a="erase"]')).toHaveText('Eraser on');
+  await writeInBox(page,0);   // drawn with the eraser on: rubs out the strokes it touches in box 1
+  await page.locator('#calNav [data-a="erase"]').click();
+  await page.locator('#calModal [data-a="next"]').click();
+  const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('recallhsc.musicCalib.v1')).rows[0].length);
+  expect(rows).toBe(2);   // box 2's two strokes stay; box 1's are gone
+  await expect(page.locator('#calSave')).toBeVisible();
 });

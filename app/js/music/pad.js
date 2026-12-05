@@ -61,15 +61,19 @@ function create(host,fig,o){
     }
   }
   const at=e=>{const r=wrap.getBoundingClientRect(),u=L.W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u]};
-  let pid=null,scrolling=null;
+  let pid=null,scrolling=null,erasing=false;
+  // eraser: touching a stroke removes it (the Eraser button turns it on; a pencil's eraser end too, where reported)
+  const eraseAt=p=>{const n=strokes.length;strokes=strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));if(strokes.length!==n){redraw();o.onInk&&o.onInk(strokes.length)}};
   wrap.addEventListener('pointerdown',e=>{
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;wrap.style.touchAction='';try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
     else if(e.pointerType==='touch'&&penSeen)return; // palm rejection
     if(pid!=null||scrolling)return;
     e.preventDefault();pid=e.pointerId;try{wrap.setPointerCapture(pid)}catch(_){}
-    cur=[at(e)];redraw();
+    if(erasing||e.button===5||(e.buttons&32)){cur=null;wrap._er=1;eraseAt(at(e));return}
+    wrap._er=0;cur=[at(e)];redraw();
   });
   wrap.addEventListener('pointermove',e=>{
+    if(e.pointerId===pid&&wrap._er){eraseAt(at(e));return}
     if(e.pointerId!==pid||!cur)return;
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.03)cur.push(p)}
     redraw();
@@ -109,6 +113,7 @@ function create(host,fig,o){
       return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${(W*10).toFixed(2)}" height="${(H*10).toFixed(2)}" style="width:100%;height:auto;max-width:${(W*16).toFixed(2)}px" role="img" aria-label="Your writing">${body}<g>${paths}</g><g>${marks}</g></svg>`;
     },
     undo(){strokes.pop();redraw()},
+    setEraser(v){erasing=!!v;wrap.classList.toggle('erasing',erasing)},get erasing(){return erasing},
     clear(){strokes=[];if(nExtra!==1){nExtra=1;extra();fit()}redraw()},
     setStrokes(s){strokes=s.map(x=>x.slice());grow();redraw()},
     get layout(){return L},get strokes(){return strokes},get extraSystems(){return nExtra},

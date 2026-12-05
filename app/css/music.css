@@ -84,6 +84,9 @@ body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom
 .calsheet{display:flex;flex-direction:column;max-width:980px;width:100%;height:calc(var(--appvh,100vh) - 16px);max-height:calc(var(--appvh,100vh) - 16px);overflow:hidden;padding:0}
 @supports(height:100dvh){.calsheet{height:calc(min(var(--appvh,100dvh),100dvh) - 16px);max-height:calc(min(var(--appvh,100dvh),100dvh) - 16px)}}
 .calsheet .sheet-head{position:static;margin:0;padding:14px 18px 10px;border-bottom:1px solid var(--line2);flex:none}
+.calsheet{background:var(--surface,#fff)!important;opacity:1!important}
+.calsheet .calpad{background:#fff;border-radius:10px}
+.mpad.erasing,.mpad.erasing canvas{cursor:cell}
 .calbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 18px 18px}
 .calnav{flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);background:var(--surface)}
 .calnav .btn{min-height:44px}

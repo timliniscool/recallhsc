@@ -228,8 +228,8 @@ function renderTask(task,promptEl){
   }else{
     R.pad=self.MusicPad?MusicPad.create(area,fig,{hint}):null;
     if(R.pad&&hint==='c')$('frecArea').insertAdjacentHTML('beforeend','<p class="frec-note">Blank paper: draw your own stave lines (five long lines per stave), clef, key and time, then the notes.</p>');
-    $('frecFoot').innerHTML=`<button class="btn small" id="frecUndo">↶ Undo</button><button class="btn small" id="frecClear">Clear</button><span class="frec-note">${self.RecallPen?'':'Write with Apple Pencil, a stylus or your finger. '}Write it all, then check.${xnote}</span><span class="spacer"></span><button class="btn primary" id="frecCheck">Check</button>`;
-    $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecClear').onclick=()=>R.pad&&R.pad.clear();
+    $('frecFoot').innerHTML=`<button class="btn small" id="frecUndo">↶ Undo</button><button class="btn small" id="frecErase" aria-pressed="false">Eraser</button><button class="btn small" id="frecClear">Clear</button><span class="frec-note">${self.RecallPen?'':'Write with Apple Pencil, a stylus or your finger. '}Write it all, then check.${xnote}</span><span class="spacer"></span><button class="btn primary" id="frecCheck">Check</button>`;
+    $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecErase').onclick=e=>{const x=e.currentTarget,on=x.getAttribute('aria-pressed')!=='true';x.setAttribute('aria-pressed',String(on));x.classList.toggle('primary',on);x.textContent=on?'Eraser on':'Eraser';R.pad&&R.pad.setEraser&&R.pad.setEraser(on)};$('frecClear').onclick=()=>R.pad&&R.pad.clear();
   }
   $('frecCheck').onclick=check;
   if(self.MusicVrv)MusicVrv.warm();

@@ -259,7 +259,7 @@ function ensureModal(){
   // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
   modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
-<span id="calProg" class="snote" aria-live="polite"></span><button class="btn" id="calSave">Save my samples</button><button class="btn" id="calClose">Close</button></div>
+<span id="calProg" class="snote" aria-live="polite"></span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
 <div id="calBody" class="calbody"></div><div id="calNav" class="calnav" hidden></div></div>`;
   document.body.appendChild(modal);
   $('calClose').onclick=close;
@@ -274,6 +274,7 @@ function open(){
   const d=loadDraft();
   st=d||fresh(-1);
   setVh();if(self.visualViewport)visualViewport.addEventListener('resize',setVh);addEventListener('resize',setVh);
+  document.querySelectorAll('.modal:not([hidden])').forEach(m=>{if(m!==modal)m.hidden=true});
   document.body.classList.add('calopen');
   modal.hidden=false;render();
 }
@@ -291,8 +292,8 @@ function render(){
   if(st.step<0){
     st.dense=st.dense||{};
     const resumed=Object.keys(st.rows).length||st.figures.length||Object.keys(st.dense).length;
-    body.innerHTML=`<p>The handwriting reader learns your writing best from your own samples. You'll write each symbol your figures use <b>${REPS} times</b>, one in each box, then write your ${nf?nf+' ':''}figures once. It takes about 10–15 minutes. Write the way you normally do in the exam.</p>
-<p class="snote">Nothing is uploaded. When you're done (or whenever you stop), press <b>Save my samples</b>: on iPad choose <b>Save to Files</b> and put the file in the <b>RecallHSC music samples</b> folder in OneDrive.</p>
+    body.innerHTML=`<p>The handwriting reader learns your writing best from your own samples. You'll write each symbol your figures use <b>${REPS} times</b> across a stave, then write your ${nf?nf+' ':''}figures once. It takes about 10–15 minutes. Write the way you normally do in the exam.</p>
+<p class="snote">Nothing is uploaded. When you're done (or whenever you stop), press <b>Submit</b> (top right, any time): on iPad choose <b>Save to Files</b> and put the file in the <b>RecallHSC music samples</b> folder in OneDrive.</p>
 <p class="snote"><b>Dense bars</b> (at the end): ${DENSE.length} short passages full of notation, each copied twice — once neatly, once fast and messy. You can go straight there.</p>
 <p><button class="btn primary" id="calGo">${resumed?'Carry on where I stopped':'Start'}</button>${resumed?' <button class="btn" id="calRestart">Start again</button>':''} <button class="btn" id="calDense">Go to the dense bars</button></p>`;
     $('calDense').onclick=()=>{st.step=st.prompts.length+figList().length;saveDraft();render()};
@@ -307,19 +308,20 @@ function render(){
   const di=fi-figs.length;
   if(di<DENSE.length*TAKES.length)return renderDense(body,DENSE[di>>1],TAKES[di&1],di>>1);
   st.step=total();
-  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Save my samples</b>: on iPad choose <b>Save to Files</b>, then <b>OneDrive</b> → the <b>RecallHSC music samples</b> folder.</p>
+  body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Submit</b>: on iPad choose <b>Save to Files</b>, then <b>OneDrive</b> → the <b>RecallHSC music samples</b> folder.</p>
 <p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p>`;
   const bar=$('calNav');bar.hidden=false;
-  bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Save my samples</button>`;
+  bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Submit</button>`;
   $('calSave2').onclick=()=>save();bar.querySelector('[data-a="back"]').onclick=()=>{st.step=total()-1;saveDraft();render()};
 }
 // the action bar for a writing step (always visible under the scrolling body): Back, Undo, Clear, Skip and the primary
-// action — "Next", or on the last step "Finish and save" (keeps the step, shows the end and opens the save at once)
+// action — "Next", or on the last step "Finish and submit" (keeps the step, shows the end and opens the save at once)
 function nav(body,onNext){
   stage.commit=onNext;   // keeps what is on screen (Next, Back, Save, Close, go)
   const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;
-  bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and save':'Next'}</button>`;
+  bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="erase" aria-pressed="false">Eraser</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and submit':'Next'}</button>`;
   bar.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+    if(k==='erase'){const on=a.getAttribute('aria-pressed')!=='true';a.setAttribute('aria-pressed',String(on));a.classList.toggle('primary',on);a.textContent=on?'Eraser on':'Eraser';stage.setEraser&&stage.setEraser(on);return}
     if(k==='undo')stage.undo();else if(k==='clear')stage.clear();
     else if(k==='back'){onNext(false);st.step=Math.max(-1,st.step-1);saveDraft();render()}
     else if(k==='skip'){st.step++;saveDraft();render()}
@@ -328,7 +330,7 @@ function nav(body,onNext){
 
 /* one symbol: a stave with REPS boxes, one sample per box */
 function renderSymbol(body,p){
-  body.innerHTML=`<p style="font-size:1.15em">Write <b>${h(p.text)}</b> — once in each box.</p><div class="calpad"></div>`;
+  body.innerHTML=`<p style="font-size:1.15em">Write <b>${h(p.text)}</b> ${REPS} times, left to right across the stave.</p><div class="calpad"></div>`;
   st.boxW=st.boxW||{};
   stage=boxPad(body.querySelector('.calpad'),REPS,st.rows[st.step]||null,st.rows[st.step]&&st.boxW[st.step]);
   nav(body,()=>{const strokes=stage.strokes();if(strokes.length){st.rows[st.step]=strokes.map(s=>s.slice());st.boxW[st.step]=stage.boxW}else{delete st.rows[st.step];delete st.boxW[st.step]}});
@@ -342,7 +344,8 @@ function boxPad(host,n,init,bw0){
   const cx=cv.getContext('2d');
   const TOPM=4.5,BOTM=8.5,HS=TOPM+4+BOTM;   // staff spaces: room above and below the stave (ledger lines, dynamics)
   let bw=bw0||BOXW,W=X0*2+bw*n;
-  let strokes=init?init.map(s=>s.slice()):[],cur=null,pid=null,sp=16,dpr=1;
+  let strokes=init?init.map(s=>s.slice()):[],cur=null,pid=null,sp=16,dpr=1,erasing=false,er=false;
+  const eraseAt=p=>{const n=strokes.length;strokes=strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));if(strokes.length!==n)draw()};
   const penKey='essayRecall2m.penSeen';let penSeen=false;try{penSeen=localStorage.getItem(penKey)==='1'}catch(_){}
   const ta=()=>{wrap.style.touchAction=penSeen?'pan-x pan-y':'none'};ta(); // once a pencil is used, fingers scroll the body
   function size(){const w=Math.max(300,host.clientWidth||600);
@@ -353,10 +356,6 @@ function boxPad(host,n,init,bw0){
     cx.setTransform(dpr*sp,0,0,dpr*sp,0,TOPM*sp*dpr);cx.clearRect(-1,-TOPM-1,W+2,TOPM+BOTM+6);
     cx.lineWidth=.07;cx.strokeStyle='#64748b';
     for(let i=0;i<5;i++){cx.beginPath();cx.moveTo(X0,i);cx.lineTo(W-X0,i);cx.stroke()}
-    cx.setLineDash([.25,.25]);cx.strokeStyle='#cbd5e1';
-    for(let k=0;k<=n;k++){const x=X0+k*bw;cx.beginPath();cx.moveTo(x,-TOPM+.4);cx.lineTo(x,4+BOTM-.4);cx.stroke()}
-    cx.setLineDash([]);cx.fillStyle='#94a3b8';cx.font='0.8px sans-serif';
-    for(let k=0;k<n;k++)cx.fillText(String(k+1),X0+k*bw+.25,-TOPM+1.1);
     cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#0b1324';cx.fillStyle='#0b1324';cx.lineWidth=.16;
     for(const s of strokes.concat(cur?[cur]:[])){if(s.length===1){cx.beginPath();cx.arc(s[0][0],s[0][1],.1,0,7);cx.fill();continue}
       cx.beginPath();cx.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)cx.lineTo(s[i][0],s[i][1]);cx.stroke()}
@@ -366,15 +365,16 @@ function boxPad(host,n,init,bw0){
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;ta();try{localStorage.setItem(penKey,'1')}catch(_){}}}
     else if(e.pointerType==='touch'&&penSeen)return;
     if(pid!=null)return;e.preventDefault();pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
-    cur=[at(e)];draw()});
-  cv.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!cur)return;
+    if(erasing||e.button===5||(e.buttons&32)){er=true;cur=null;eraseAt(at(e));return}
+    er=false;cur=[at(e)];draw()});
+  cv.addEventListener('pointermove',e=>{if(e.pointerId===pid&&er){eraseAt(at(e));return}if(e.pointerId!==pid||!cur)return;
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.03)cur.push(p)}draw()});
   const end=e=>{if(e.pointerId!==pid)return;pid=null;if(cur&&cur.length)strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;draw()};
   cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   cv.addEventListener('touchstart',e=>{if(!penSeen||[...e.touches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
   const onR=()=>size();addEventListener('resize',onR);
   requestAnimationFrame(size);size();
-  return{get boxW(){return bw},x0:X0,strokes:()=>strokes,setStrokes(s){strokes=s.map(x=>x.slice());draw()},undo(){strokes.pop();draw()},clear(){strokes=[];draw()},destroy(){removeEventListener('resize',onR);wrap.remove()}};
+  return{get boxW(){return bw},x0:X0,strokes:()=>strokes,setStrokes(s){strokes=s.map(x=>x.slice());draw()},undo(){strokes.pop();draw()},clear(){strokes=[];draw()},setEraser(v){erasing=!!v;wrap.classList.toggle('erasing',erasing)},destroy(){removeEventListener('resize',onR);wrap.remove()}};
 }
 
 /* one of the student's own figures, on the normal writing pad (staves, clefs, key and time drawn; no notes) */
@@ -386,7 +386,7 @@ function renderFigure(body,item,i,nfig){
   const pad=self.MusicPad.create(body.querySelector('.calpad'),item.fig,{hint:'a',reserve:420});
   const prev=st.figures.find(f=>f.id===item.id);
   if(prev)pad.setStrokes(prev.strokes);
-  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
+  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),setEraser:v=>pad.setEraser(v),destroy:()=>pad.destroy()};
   nav(body,()=>{
     st.figures=st.figures.filter(f=>f.id!==item.id);
     if(!pad.hasInk())return;
@@ -412,7 +412,7 @@ function renderDense(body,P,take,i){
   engrave(body.querySelector('.caldense'),q.xml,P);
   const pad=self.MusicPad.create(body.querySelector('.calpad'),self.RecallMusic.normalise(denseFig(P)),{hint:'b',reserve:420});
   const prev=st.dense[key];if(prev)pad.setStrokes(prev.strokes);
-  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
+  stage={pad,undo:()=>pad.undo(),clear:()=>pad.clear(),setEraser:v=>pad.setEraser(v),destroy:()=>pad.destroy()};
   nav(body,()=>{
     delete st.dense[key];
     if(!pad.hasInk())return;
