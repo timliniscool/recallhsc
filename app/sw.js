@@ -70,6 +70,8 @@ self.addEventListener('fetch',e=>{
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
+  // the music site (/recallhsc/music/) has its own service worker and pages
+  if(url.pathname===scope.pathname+'music'||url.pathname.startsWith(scope.pathname+'music/'))return;
   if(url.pathname.startsWith(scope.pathname+'models/')||url.pathname.startsWith(scope.pathname+'js/vendor/transformers/')){e.respondWith(cacheFirst(req,MODEL));return}
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
