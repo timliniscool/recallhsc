@@ -29,12 +29,15 @@ function open(modal){
   stack.push({modal,opener:document.activeElement});
   background(true);
   stack.forEach(e=>{e.modal.inert=e.modal!==modal});
-  requestAnimationFrame(()=>{
+  // focus moves in straight away (keys pressed right after opening go to the window), and again a frame later in case
+  // the window's own code filled it in after opening
+  const into=()=>{
     if(modal.hidden||modal.contains(document.activeElement))return;
     const sheet=modal.querySelector('.sheet')||modal;
     const target=sheet.querySelector('[autofocus]')||[...sheet.querySelectorAll(FOCUSABLE)].find(visible)||sheet;
     target.focus({preventScroll:true});
-  });
+  };
+  into();requestAnimationFrame(into);
 }
 function close(modal){
   const i=stack.findIndex(e=>e.modal===modal);if(i<0)return;

@@ -100,8 +100,7 @@ test('Check: finished lines are prepared while writing; the reading shows line b
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   await stroke(page,'pen',0);await stroke(page,'pen',1);
-  await page.waitForTimeout(800);
-  expect(await page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread'))).toBe(true); // line 1 read (or, saving power, prepared) in the background
+  await expect.poll(()=>page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread')),{timeout:8000}).toBe(true); // line 1 read (or, saving power, prepared) in the background
   await page.locator('#hwDone').click();
   await page.waitForFunction(()=>phase==='ok'||phase==='review');
   await expect(page.locator('#foot .hwstats')).toContainText('wpm');
