@@ -9,3 +9,7 @@ Rebelo et al. 2010; Calvo-Zaragoza, Rizo & Iñesta 2016 (bimodal); Bravura/Petal
 (MuseScore, OFL).
 
 See docs/MUSIC_MODE.md (Credits and licences) in the repository.
+
+grouping.json: learned stroke-pair grouping used by js/music/symnet.js (round 2). Trained on synthetic scenes built
+with HOMUS symbols (Calvo-Zaragoza & Oncina 2014; research use) and UJI Pen Characters v2 letters (Prat, Castro,
+Llorens, Marzal & Vilar; CC BY 4.0). Same non-commercial terms as the classifier.

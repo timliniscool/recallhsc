@@ -218,14 +218,17 @@ against geometry and the expected figure.
 * **When**: nothing loads with the page. The first handwritten **Check** starts loading the model and waits for it
   (up to 8 s); later checks reuse it. If it can't load (offline before the first download, no wasm, an error), or
   fails while reading, the rule-based reader is used and the result is exactly what it was without the model.
-* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s1`, not
+* **Grouping model**: `js/music/model/grouping.json` (~200 KB), a learned stroke-pair "same symbol?" scorer (see
+  *Learned grouping* below). It is fetched with the classifier; if it can't be fetched (or is broken) the hand-written
+  grouping rules are used, exactly as before.
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s2`, not
   `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
   `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
 
 How it is combined with the rules (all after Check, never per stroke):
 
 1. **Group** the strokes spatially with the model's own grouping (a stem touching its head becomes one note; beams
-   never join stems), then **classify each stave in one batch** and re-rank stem/barline and beam/ledger line with the
+   never join stems; with `grouping.json`, the learned pair scorer below decides), then **classify each stave in one batch** and re-rank stem/barline and beam/ledger line with the
    stave's geometry. Groups in the clef/key/time area are not classified (the reader ignores them anyway).
 2. **Choose a label** for each group against the expected figure: top-1 probability below 0.3 → the rules decide;
    top-1 0.8 or more (about 95% right on held-out writers) → that label, even if unexpected (a real mistake stays a
@@ -249,7 +252,39 @@ Speed: one stave of 11 symbols takes about 30 ms in desktop Edge (3 symbols: abo
 model and runtime the first time took about 0.5 s from a local server. Older iPads are several times slower per core;
 not yet measured on one.
 
-Tests: `tests/unit/music-symnet.test.cjs` runs the real model in Node (ONNX Runtime Web's wasm backend, from
+#### Learned grouping (`grouping.json`, round 2)
+
+Grouping, not classification, was the main source of misreads in dense figures. Two strokes now join when a small
+gradient-boosted tree model says they belong to one symbol (probability over 0.6; union-find over all nearby pairs).
+Its 35 inputs are pair geometry: distances (closest ink, end point to ink), box overlaps and offsets, sizes, straightness, the
+stroke kinds (upright, ledger-like, beam-like, tremolo slash, dot), the parallel-line gap, sharp-bar crossings and
+the hand-written rules' own decision. The other round-2 grouping changes are in the same code: tremolo slashes stay
+off their stem, stacked beams and the two lines of a double barline join, clef dots join the clef, pen hooks no
+longer spoil straightness, and loose sharp bars that stop just short still join. It was trained on synthetic
+handwritten scenes built from the *other* bars of the student's pieces (the quoted bars and their neighbours
+excluded), written with held-out-split writers' clefs, accidentals and rests (HOMUS), letters (UJI Pen Characters)
+and a pencil-stroke generator. The code is a verbatim copy of the training repository's reference client
+(`out/r2g/musicsym.js`), so the groups are identical to what was evaluated.
+
+* **Effect** (300 synthetic handwritten renditions of the ten planned quotations, held-out writers, 9,813 elements,
+  the same round-1 classifier): elements grouped exactly 63% → 87%; read right end to end 50% → 76% (top 3: 55% →
+  83%). On round 1's own synthetic test bars (different generator, real held-out HOMUS symbols): grouped exactly 82% →
+  91%, read right 75% → 84%. The classifier is unchanged (held-out writers: 88% top-1, 98% top-3).
+* **Dynamics and words**: the learned scorer tends to split letters (mp, mf and f lost 10–20 points in the figure
+  test). Mitigation: for small curved strokes more than 6 staff spaces below a stave's top line (where dynamics and
+  words are written), the old rule (touching letters join) is also allowed to join them. With it, mp and mf read
+  better than with the rules alone (68% and 63% against 59% and 62%). Dynamics or words written closer to the stave
+  can still split into letters.
+* **Speed**: about 2 ms for 56 strokes (two staves, two bars) in desktop Edge, 11 ms for a dense 76-stroke figure in
+  Node; expect several times that on an old iPad, once per Check.
+* **Not yet tested on real student writing**: the scenes are synthetic, so real Apple Pencil figures may group
+  differently; the samples from "Train the reader on my writing" will be used to check and retrain it.
+
+Tests: `tests/unit/music-grouping.test.cjs` checks that symnet's groups are identical to the reference client's
+(`tests/fixtures/musicsym-r2g.mjs`) on inked figures with and without the pair model, that the rules are used when
+`grouping.json` is missing or broken, and that inked figures read at least as well with it;
+`tests/e2e/music-grouping.spec.cjs` times the grouping in the browser and checks the fallback when `grouping.json` is
+blocked. `tests/unit/music-symnet.test.cjs` runs the real model in Node (ONNX Runtime Web's wasm backend, from
 `node_modules`; skipped if it isn't installed): the class mapping, the fallbacks (no model, a failing model: identical
 to the rules), a bar written heads-first with stems drawn separately, a sharp and a beamed quaver pair, wrong notes
 staying wrong, hint levels b and c, and the test figures reading at least as well as without the model. The browser
@@ -315,3 +350,7 @@ trained weights (`js/music/model/music-symbols.onnx`) are derived from this data
 4.0, for non-commercial use only, with the attribution above. RecallHSC is free and non-commercial; any commercial or
 wider use needs a model retrained without those datasets (or the authors' permission). The fonts are SIL OFL 1.1 and
 Rebelo dataset 1 is CC BY-SA 4.0. ONNX Runtime Web is MIT (`js/vendor/ort/LICENSE-onnxruntime`).
+
+**Grouping model** (`js/music/model/grouping.json`): trained on synthetic scenes that use HOMUS symbols (research use,
+cite Calvo-Zaragoza & Oncina 2014) and letters from UJI Pen Characters v2 (Prat, Castro, Llorens, Marzal & Vilar;
+CC BY 4.0); shared on the same non-commercial terms as the classifier.
