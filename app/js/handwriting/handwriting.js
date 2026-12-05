@@ -294,7 +294,16 @@ function markLine(i,state,text){
 const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
 const CACHED='essayRecall2.hwModelCached.'+MODEL_VERSION;
 let slowT=0;
-let W=null,ready=false,seq=0;const waiting=new Map();
+let W=null,ready=false,seq=0,lastBeat=0,dog=0,restarts=0;const waiting=new Map();
+const WASM_KEY='essayRecall2.hwCpu',appleTouch=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const cpuOnly=()=>appleTouch||(()=>{try{return localStorage.getItem(WASM_KEY)==='1'}catch(_){return false}})();
+function stuck(){ // no bytes and no 'ready' for 40 s: start again on the CPU path (files already here are kept)
+  if(ready||!W)return;try{W.terminate()}catch(_){}W=null;try{localStorage.setItem(WASM_KEY,'1')}catch(_){}
+  if(restarts++<1){reader();return}
+  if(typeof card!=='function'){loading(null);say('The handwriting reader didn’t start. Check your connection, then switch handwriting off and on.');return}
+  card('prepare',100,'The handwriting reader didn’t start','Check your connection, then tap Retry.');
+  const sub=document.getElementById('hwLoadSub');if(sub&&!document.getElementById('hwRetry')){const b=document.createElement('button');b.className='btn small';b.id='hwRetry';b.type='button';b.textContent='Retry';b.onclick=()=>{b.remove();restarts=0;reader()};sub.appendChild(b)}
+}
 /* The reader (and its ~107 MB model, plus the runtime) is only started once handwriting is really used: the student
    switches it on, starts writing on the sheet, or presses Check. Never on page load, so a tablet where handwriting is
    on by default but the student just types downloads nothing. */
@@ -303,15 +312,16 @@ function reader(){
   try{W=new Worker(new URL('hw.worker.js',SRC),{type:'module'})}catch(_){W=null;return null}
   powerCheck();
   if(!ready){if(get(CACHED)!=='1')loading(2);else{clearTimeout(slowT);slowT=setTimeout(()=>{if(!ready&&!busy)say('Getting the reader ready…')},2500)}}
-  W.onmessage=e=>{const m=e.data||{};
+  lastBeat=performance.now();clearInterval(dog);dog=setInterval(()=>{if(ready){clearInterval(dog);return}if(performance.now()-lastBeat>40000){clearInterval(dog);stuck()}},2000);
+  W.onmessage=e=>{const m=e.data||{};if(m.type==='progress'||m.type==='ready')lastBeat=performance.now();
     // the download bar only the first time: after that the reader loads from the device's storage
     if(m.type==='progress'&&!ready&&m.total&&get(CACHED)!=='1')loading(m.loaded/m.total*100);
     else if(m.type==='ready'){ready=true;put(CACHED,'1');loading(null);clearTimeout(slowT);if(!busy)say('')}
     else if(m.type==='line'){const w=waiting.get(m.id);if(w&&w.onLine)w.onLine(m)}
     else if(m.type==='result'||m.type==='error'){const w=waiting.get(m.id);if(w){waiting.delete(m.id);m.type==='result'?w.ok(m):w.no(new Error(m.message))}else if(m.type==='error'&&!busy)say('The handwriting reader couldn’t start. Check your connection, then try again.')}
   };
-  W.onerror=()=>{for(const w of waiting.values())w.no(new Error('worker'));waiting.clear();W=null;ready=false};
-  W.postMessage({type:'load'});
+  W.onerror=()=>{for(const w of waiting.values())w.no(new Error('worker'));waiting.clear();W=null;ready=false;clearInterval(dog);if(restarts<2)stuck()};
+  W.postMessage({type:'load',wasm:cpuOnly()});
   return W;
 }
 function checkLines(lines,expected,onLine){

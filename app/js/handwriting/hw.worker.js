@@ -58,7 +58,7 @@ env.useBrowserCache=true;
 env.backends.onnx.wasm.wasmPaths=new URL('../vendor/transformers/',import.meta.url).href; // our own copy, not a CDN
 env.backends.onnx.wasm.numThreads=1; // GitHub Pages can't enable cross-origin isolation, so no threads
 
-let M=null,device='wasm';
+let M=null,device='wasm',forceWasm=false;
 const files=new Map();
 const cache=new Map(); // line key -> encoder output (newest last; capped)
 let queue=Promise.resolve(); // one model, one job at a time
@@ -67,12 +67,13 @@ async function hasWebGPU(){try{return !!(self.navigator&&navigator.gpu&&await na
 function load(){
   if(M)return M;
   M=(async()=>{
-    device=await hasWebGPU()?'webgpu':'wasm';
+    device=!forceWasm&&await hasWebGPU()?'webgpu':'wasm';
     const progress_callback=p=>{if(p.status==='progress'&&p.file){files.set(p.file,[p.loaded||0,p.total||0]);let l=0,t=0;for(const[a,b] of files.values()){l+=a;t+=b}postMessage({type:'progress',loaded:l,total:t})}};
     // image encoder on the GPU when there is one (one big pass per line); the word-by-word reader always on the CPU
     // (each word is a tiny step, and a GPU round trip per word is slower than just doing it)
     const make=gpu=>VisionEncoderDecoderModel.from_pretrained(MODEL,{device:gpu?{encoder_model:'webgpu',decoder_model_merged:'wasm'}:'wasm',dtype:{encoder_model:gpu?'fp16':'q8',decoder_model_merged:'q8'},progress_callback});
-    let model;try{model=await make(device==='webgpu')}catch(e){if(device==='wasm')throw e;device='wasm';model=await make(false)} // no usable GPU: CPU
+    const gpuOrTimeout=()=>Promise.race([make(true),new Promise((_,no)=>setTimeout(()=>no(new Error('gpu start timed out')),25000))]);
+    let model;try{model=device==='webgpu'?await gpuOrTimeout():await make(false)}catch(e){if(device==='wasm')throw e;device='wasm';model=await make(false)} // no usable (or a hanging) GPU: CPU
     if(!model.forward_params.includes('encoder_outputs'))model.forward_params.push('encoder_outputs'); // so generate() reuses a cached encoding
     const [proc,tok]=await Promise.all([AutoProcessor.from_pretrained(MODEL),AutoTokenizer.from_pretrained(MODEL)]);
     return {model,proc,tok};
@@ -290,7 +291,7 @@ async function rescue(mlines,vs,lines,E,perf,stop){
 
 onmessage=e=>{
   const m=e.data||{};
-  if(m.type==='load'){load();return}
+  if(m.type==='load'){forceWasm=!!m.wasm;load();return}
   if(m.type==='encode'){job(()=>encode(m.key,m.blob)).catch(()=>{});return}
   if(m.type==='preread'){job(()=>preread(m)).then(()=>postMessage({type:'preread-done'}),err=>postMessage({type:'preread-done',message:String(err&&err.message||err)}));return}
   if(m.type==='check'){checksWaiting++;job(()=>{checksWaiting--;return check(m)}).then(r=>postMessage({type:'result',id:m.id,...r,device}),err=>postMessage({type:'error',id:m.id,message:String(err&&err.message||err)}))}
