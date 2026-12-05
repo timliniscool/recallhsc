@@ -145,3 +145,15 @@ test('cloud sync is off on the music beta',async({page})=>{
   await expect(page.locator('#syncBox')).toContainText('Cloud sync is off on the music beta');
   await expect(page.locator('#syLoad')).toHaveCount(0);
 });
+
+test('iPad landscape: Undo, Clear and Check stay on screen under the writing pad (sticky action bar)',async({page})=>{
+  await page.setViewportSize({width:1180,height:740});
+  await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
+  for(const hint of ['a','b','c']){
+    await page.evaluate(([NS,h])=>localStorage.setItem(NS+'figHints',JSON.stringify({fa1:h})),[NS,hint]);
+    await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
+    await expect(page.locator('.mpad svg')).toBeVisible();
+    await expect(page.locator(`.frec-hint [data-hint="${hint}"]`)).toHaveAttribute('aria-checked','true');
+    for(const id of ['#frecUndo','#frecClear','#frecCheck']){const r=await page.locator(id).boundingBox();expect(r.y+r.height,id+' '+hint).toBeLessThanOrEqual(740);expect(r.y).toBeGreaterThanOrEqual(0)}
+  }
+});

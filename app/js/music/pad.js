@@ -39,7 +39,7 @@ function create(host,fig,o){
   const at=e=>{const r=wrap.getBoundingClientRect(),u=L.W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u]};
   let pid=null;
   wrap.addEventListener('pointerdown',e=>{
-    if(e.pointerType==='pen'){if(!penSeen){penSeen=true;try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
+    if(e.pointerType==='pen'){if(!penSeen){penSeen=true;wrap.style.touchAction='';try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
     else if(e.pointerType==='touch'&&penSeen)return; // palm rejection
     if(pid!=null)return;
     e.preventDefault();pid=e.pointerId;try{wrap.setPointerCapture(pid)}catch(_){}

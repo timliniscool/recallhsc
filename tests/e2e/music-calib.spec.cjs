@@ -102,3 +102,50 @@ test('dense bars: each original passage is engraved above a blank stave and writ
   expect(x.dense[0].layout.systems[0].bars.length).toBe(2);
   expect(errors).toEqual([]);
 });
+
+/* iPad (portrait 820×1180, landscape 1180×820, and both with Safari's toolbars taking height): on every writing screen
+   the action bar (Back, Undo, Clear, Skip, Next / Finish and save) and Save are on screen without scrolling; the last
+   dense-bars take offers "Finish and save", which opens the save at once; dense bars alone can be saved. */
+const IPAD_UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+for(const [w,hgt] of [[820,1180],[1180,820],[1180,740]]){
+test.describe(`iPad ${w}×${hgt}`,()=>{
+test.use({viewport:{width:w,height:hgt},userAgent:IPAD_UA,hasTouch:true});
+test('the action bar is always visible on every writing screen, and the last take finishes and saves',async({page})=>{
+  test.setTimeout(150000);
+  const errors=await openApp(page,{seed:seed()});
+  await page.evaluate(()=>MusicCalib.open());
+  await page.locator('#calGo').click();
+  const inView=async sel=>{const r=await page.locator(sel).boundingBox();expect(r,sel).not.toBeNull();expect(r.y,sel).toBeGreaterThanOrEqual(0);expect(r.y+r.height,sel).toBeLessThanOrEqual(hgt)};
+  const np=await page.evaluate(()=>MusicCalib.state().prompts.length),total=np+1+8;
+  for(const step of [0,np-1,np,np+1,np+2,np+5,total-1]){
+    await page.evaluate(n=>MusicCalib.go(n),step);
+    await expect(page.locator('#calModal .calpad canvas, #calModal .calpad .mpad').first()).toBeVisible();
+    for(const a of ['back','undo','clear','skip','next'])await inView(`#calNav [data-a="${a}"]`);
+    await inView('#calSave');
+    await expect(page.locator('#calNav [data-a="next"]')).toHaveText(step===total-1?'Finish and save':'Next');
+  }
+  // the last take: write, then Finish and save -> the end screen and the share sheet with the file
+  await page.evaluate(()=>{window.__shared=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{window.__shared=o.files[0].name}});
+  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
+  await page.locator('#calNav [data-a="next"]').click();
+  await expect(page.locator('#calBody')).toContainText('All done');
+  await expect.poll(()=>page.evaluate(()=>window.__shared)).toMatch(/^recallhsc-music-samples-\d{8}-\d{4}\.json$/);
+  await inView('#calSave2');await expect(page.locator('#calSave2')).toHaveText('Save my samples');
+  await expect(page.locator('#calBody')).toContainText('OneDrive');
+  expect(errors).toEqual([]);
+});
+});
+}
+
+test('dense bars alone can be saved (no symbols or figures written)',async({page})=>{
+  const errors=await openApp(page,{seed:seed()});
+  await page.evaluate(()=>MusicCalib.open());
+  await page.locator('#calDense').click();
+  await expect(page.locator('#calModal .calpad .mpad svg')).toBeVisible();
+  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
+  const r=await page.evaluate(async()=>{let got=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{got=JSON.parse(await o.files[0].text())};const r=await MusicCalib.save();return{r,dense:got&&got.dense.length}});
+  expect(r).toEqual({r:'shared',dense:1});
+  expect(errors).toEqual([]);
+});
