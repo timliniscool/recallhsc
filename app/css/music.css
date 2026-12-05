@@ -101,6 +101,30 @@ body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom
 .calnav .btn{min-height:44px}
 .calnav .calhint{font-size:12.5px;color:var(--muted);flex:1 1 160px}
 .frec-note{font-size:12.5px;color:var(--muted)}
+/* learning a figure step by step */
+.flearn-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font:400 var(--t3)/1.4 var(--sans);color:var(--ink-2)}
+.flearn-top b{color:var(--ink);font-weight:600}
+.flearn-track{flex:1 1 120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;min-width:80px}
+.flearn-track i{display:block;height:100%;background:var(--accent)}
+.flearn-layers{display:flex;flex-wrap:wrap;gap:4px 6px}
+.fl-l{font:500 var(--t1,11px)/1.2 var(--sans);padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.fl-l.done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
+.fl-l.cur{color:var(--accent-ink);border-color:var(--accent-line);background:var(--accent-soft)}
+.flearn-say{margin:2px 0;font:400 var(--t4)/1.45 var(--sans);color:var(--ink)}
+.flearn-show,.flearn-guide{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;overflow:auto}
+.flearn-show svg,.flearn-guide svg{display:block;margin:0 auto}
+.flearn-guide{opacity:.95;position:relative}
+.flearn-gl{display:block;font:600 11px/1.2 var(--sans);color:#64748b;margin:0 0 2px 4px}
+.flearn-name{margin:0;font:500 var(--t4)/1.4 var(--serif);color:var(--ink)}
+.flearn-done{margin:0;font:400 var(--t3)/1.4 var(--sans);color:var(--ok)}
+.flearn #flIn{margin-top:6px}
+.flearn-cmp{display:flex;flex-direction:column;gap:8px}.flearn-cmp figure{margin:0}.flearn-cmp figcaption{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px 4px}
+.flset-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.flset-l{font:500 var(--t2)/1.3 var(--sans);color:var(--muted);min-width:48px}
+.flset-order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;flex:1 1 240px}
+.flset-order li{display:flex;align-items:center;gap:6px;font:400 var(--t3)/1.3 var(--sans);color:var(--ink)}
+.flset-order li span{flex:1}
+.flset-order .btn{min-width:40px;min-height:36px}
 .frec-empty{font-size:14px;color:var(--ink2)}
 .frec-res{display:flex;flex-direction:column;gap:8px}
 /* the result line, like the essay marking's: the score, then notes and rhythm, then a legend in the marking colours */

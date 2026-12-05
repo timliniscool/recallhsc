@@ -155,3 +155,100 @@ test('the pad draws its staves with the music font: label clear of the clef, rea
   expect(errors).toEqual([]);
 });
 });
+
+test.describe('learning a figure step by step',()=>{
+test.use({viewport:IPAD,hasTouch:true});
+const learnOn=(o={})=>JSON.stringify(Object.assign({on:true,chunk:'1'},o));
+// tap the expected notes of the current step (only what the step asks for) and check
+const tapStep=async page=>{await page.evaluate(()=>{const R=MusicApp._R();R.ed.replace(JSON.parse(JSON.stringify(R.sub)))});await page.locator('#frecCheck').click()};
+
+test('layer by layer, a beat at a time: see it, recall it (checked on that layer only), then the whole figure',async({page})=>{
+  const errors=await openApp(page,{seed:seed(1),raw:{figMode:'"tap"',figLearn:learnOn()}});
+  const steps=await page.evaluate(()=>MusicApp._R().learn.steps.map(s=>s.layer+':'+s.b0+'-'+s.b1+':'+(s.t1===null||s.t1>1e8?'end':s.t1)));
+  // default order; noteheads and rhythm built up beat by beat (beat 1, 1–2, 1–3, the bar) per bar, then joined
+  expect(steps).toEqual(['sig:0-0:end',
+    'heads:0-0:16','heads:0-0:32','heads:0-0:48','heads:0-0:end','heads:1-1:16','heads:1-1:32','heads:1-1:48','heads:1-1:end','heads:0-1:end',
+    'rhythm:0-0:16','rhythm:0-0:32','rhythm:0-0:48','rhythm:0-0:end','rhythm:1-1:16','rhythm:1-1:32','rhythm:1-1:48','rhythm:1-1:end','rhythm:0-1:end',
+    'name:0-1:end']);
+  await expect(page.locator('#flStep')).toContainText('Clef, key & time');
+  // 1. clef, key and time: see, write, compare (not marked), next
+  await page.screenshot({path:'docs/figux/learn-1-sig-see.png'});
+  await page.locator('#flGo').click();await page.locator('#frecCheck').click();await page.locator('#flNext').click();
+  // 2. noteheads, bar 1 beat 1: the target shows one notehead (no stems: rhythm comes later)
+  await expect(page.locator('#flStep')).toContainText('Noteheads');await expect(page.locator('#flStep')).toContainText('bar 1, beat 1');
+  await expect(page.locator('#flShow text.head')).toHaveCount(1);
+  await expect(page.locator('#flShow line[stroke-width="0.12"]')).toHaveCount(0); // no stems
+  await expect(page.locator('#flShow text.clef')).toHaveAttribute('fill','#a3adbb'); // learnt already: pale
+  await page.screenshot({path:'docs/figux/learn-2-heads-see.png'});
+  await page.locator('#flGo').click();
+  await expect(page.locator('.flearn-guide')).toBeVisible();
+  // a wrong pitch on this step is wrong (only the pitch is checked)
+  await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.sub));g.staves[0].bars[0][0].notes[0].step='A';g.staves[0].bars[0][0].dur='h';R.ed.replace(g)});
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('#frecSum')).toContainText('0/1 pitches right');
+  await expect(page.locator('#flRetry')).toBeVisible();await page.locator('#flRetry').click();
+  // the right pitch with any note value passes: the rhythm isn't this layer
+  await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.sub));g.staves[0].bars[0][0].dur='w';R.ed.replace(g)});
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('#frecSum')).toContainText('1/1 pitches right');
+  await page.screenshot({path:'docs/figux/learn-3-heads-checked.png'});
+  await page.locator('#flNext').click();
+  // beats 1–2 build on beat 1
+  await expect(page.locator('#flStep')).toContainText('bar 1, beats 1–2');
+  await expect(page.locator('#flShow text.head')).toHaveCount(2);
+  await page.locator('#flGo').click();await tapStep(page);await page.locator('#flNext').click();
+  // run through the rest of the noteheads; then rhythm shows the noteheads pale and asks for the rhythm
+  for(let i=0;i<7;i++){await page.locator('#flGo').click();await tapStep(page);await expect(page.locator('#frecSum')).toContainText('100%');await page.locator('#flNext').click()}
+  await expect(page.locator('#flStep')).toContainText('Rhythm');await expect(page.locator('#flStep')).toContainText('bar 1, beat 1');
+  await expect(page.locator('#flShow text.head').first()).toHaveAttribute('fill','#a3adbb');
+  await page.screenshot({path:'docs/figux/learn-4-rhythm-see.png'});
+  await page.locator('#flGo').click();
+  await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.sub));g.staves[0].bars[0][0].dur='h';R.ed.replace(g)});
+  await page.locator('#frecCheck').click();await expect(page.locator('#frecSum')).toContainText('0/1 rhythms right');
+  // skip ahead: the whole figure is recalled as before, and that is what counts
+  await page.locator('#flSkip').click();
+  await page.locator('#flSkipAll').click();
+  await expect(page.locator('.flearn-done')).toBeVisible();
+  await expect(page.locator('.med-score svg')).toBeVisible();
+  await page.evaluate(()=>{const R=MusicApp._R();R.ed.replace(JSON.parse(JSON.stringify(R.fig)))});
+  await page.locator('#frecCheck').click();await expect(page.locator('#frecPct')).toHaveText('100%');
+  expect(await page.evaluate(()=>S.learned[1])).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+
+const stepKeys=()=>MusicApp._R().learn.steps.map(s=>s.layer+':'+s.b0+'-'+s.b1+':'+(s.t1>1e8?'end':s.t1));
+
+test('settings: chunk of 2 beats or a bar, and the layer order, change the steps; figures only drill learns too',async({page})=>{
+  await openApp(page,{seed:seed(1),raw:{figMode:'"tap"',figLearn:learnOn({chunk:'2',order:['heads','rhythm','sig','expr','name']})}});
+  let st=await page.evaluate(stepKeys);
+  expect(st.slice(0,5)).toEqual(['heads:0-0:32','heads:0-0:end','heads:1-1:32','heads:1-1:end','heads:0-1:end']);
+  expect(st[st.length-2]).toBe('sig:0-0:end');
+  await page.evaluate(()=>{const p=MusicApp._learn.learnPrefs();p.chunk='bar';MusicApp._learn.setLearnPrefs(p)});
+  st=await page.evaluate(()=>MusicApp._learn.buildSteps(MusicApp._R().fig,MusicApp._learn.learnPrefs()).map(s=>s.layer+':'+s.b0+'-'+s.b1));
+  expect(st.slice(0,2)).toEqual(['heads:0-0','heads:0-1']);
+  // in the write mode the step's pad has just that step's bars, with the pale guide above it
+  await page.locator('[data-mode="write"]').click();
+  await page.locator('#flGo').click();
+  await expect(page.locator('#flIn .mpad > svg')).toBeVisible();
+  await page.screenshot({path:'docs/figux/learn-5-write-step.png'});
+  // figures only: a figure not yet learnt starts with its steps there too
+  await page.evaluate(()=>{FIGDRILL={i:0};loadTask()});
+  await expect(page.locator('#flStep')).toBeVisible();
+});
+
+test('the settings panel: on/off, chunk size and reordering the layers',async({page})=>{
+  await openApp(page,{seed:seed(1),raw:{figLearn:learnOn()}});
+  await page.evaluate(()=>{document.getElementById('setModal').hidden=false});
+  const box=page.locator('#sFigLearn');
+  await box.locator('[data-chunk="2"]').click();
+  await box.locator('[data-down="0"]').click();  // clef/key/time after the noteheads
+  const p=await page.evaluate(()=>MusicApp._learn.learnPrefs());
+  expect(p.chunk).toBe('2');expect(p.order.slice(0,2)).toEqual(['heads','sig']);
+  await expect(box.locator('#sFigOrder li').first()).toContainText('1. Noteheads');
+  await box.locator('[data-on="0"]').click();
+  expect(await page.evaluate(()=>MusicApp._learn.learnPrefs().on)).toBe(false);
+  await box.locator('#sFigOrderReset').click();
+  expect(await page.evaluate(()=>MusicApp._learn.learnPrefs().order[0])).toBe('sig');
+});
+});

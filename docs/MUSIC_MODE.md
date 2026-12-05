@@ -109,14 +109,19 @@ print them, ties, dynamics, hairpins, articulations, clef and time changes; each
   (`recallhsc-verovio-6.4.1`, kept across app updates; bump with `VER` in `vrv.js`). Each engraving is cached by its
   MEI and width (rounded to 40 px) in memory and in Cache Storage (`recallhsc-musicsvg-1`, newest 80 kept), so a figure
   is engraved once per device and later appears at once, without loading the engraver at all.
-* **Look**: sized for the container, one ink colour (`#0b1324`, via `currentColor`) on the site's white score cards;
+* **Look**: sized for the container, one ink colour (`#0b1324`, via `currentColor`) on the site's white score cards
+  in both themes (`.vrv .note{color:inherit}` keeps the site's `.note` callout colour off Verovio's notes in dark mode);
   marks recolour elements by id (`[id="…"]{color:…}`). Verovio's text music font (Leipzig) is embedded in the SVG as a
   `data:` font, so the page's CSP allows `font-src data:`.
 * **Fallback**: until Verovio is ready, or if it can't load (offline before the first download, very old browser), the
   built-in engraver (`js/music/render.js`) draws the checkable notes, with a note saying so.
 
-The **built-in engraver** (`js/music/render.js`) is still used for the tap editor (hit-testing) and the writing pad
-(the recogniser needs its layout). It now also draws time-signature changes after a barline, clef changes (smaller
+The **built-in engraver** (`js/music/render.js`) is still used for the tap editor (hit-testing), the writing pad
+(the recogniser needs its layout) and the learning steps. Its music symbols are SMuFL glyphs from **RecallHSC
+Notation** (`css/fonts/recall-notation.woff2`, ~10 KB, precached): a subset of Leland (MuseScore, SIL OFL 1.1),
+renamed because "Leland" is a Reserved Font Name (`css/fonts/OFL.txt`). Text and glyphs are drawn at 10x inside a 0.1
+scale, since browsers lay out tiny SVG font sizes badly (that smeared the instrument label). The page's CSP allows
+`font-src 'self'` for it. It now also draws time-signature changes after a barline, clef changes (smaller
 clefs, at a bar start or before their note; on the blank pad in proportion to the beat), tuplet numbers, and bars that
 hold more than the time allows (tuplets entered as plain values).
 
@@ -138,12 +143,12 @@ tap editor work unchanged on it:
   accidentals, tremolos, text instructions and tempo marks, dynamics outside the reader's list, unmatched hairpins,
   fermatas, trills/ornaments, arpeggios, breath marks, pedal, fingering, l.v. ties, rehearsal marks, repeat signs,
   clef/key/time changes, unusual clefs and any element the extractor doesn't know (listed by name, never dropped).
-* **After Check** the result lists the extras beside the engraving; hovering/focusing one highlights it in blue. The
-  student ticks what they wrote, then presses **Done marking**. They count honestly in the score:
-  `(ok + ½·(pitch-only + rhythm-only) + ticked) / (events + ½·extra written + extras)`; an unticked item counts as not
-  written. 80% passes. The summary shows the auto-marked and self-marked parts separately.
-* **Self-check mode** (third answer mode, and the only one for a figure with nothing checkable): write on paper,
-  **Reveal**, tick each bar that is completely right and each extra; score = ticked / items.
+* **Not checked (Dec 2026):** the extras are no longer ticked or counted. After Check they are listed in one quiet line,
+  **Not checked: …**; the score is only what the app checks itself (see Marking). The figure window and the excerpt
+  picker still let the student untick extras they don't need to write (that only shortens the note).
+* **Self-check mode** (third answer mode, chosen by the student, and the only one for a figure with nothing checkable):
+  write on paper, **Reveal**, tick each bar that is completely right (or "Everything written correctly"); score =
+  ticked / items. The extras are only noted there too.
 * The writing pad and the tap editor get the figure's staves (names, clefs), bars, key, time changes and clef changes.
 
 What the student's own transcriptions showed (tried locally only; nothing from them is in the repository): Verovio
@@ -151,6 +156,25 @@ engraves the quartet and piano excerpts well, including tuplets (also nested and
 and multi-voice piano writing, tremolos, harmonics with diamond heads, 8va lines, courtesy accidentals, rehearsal marks
 and text. Not shown: glissandi whose end note isn't in the file (a MusicXML glissando start with no stop), repeat
 signs and wavy "keep repeating" lines that exist only as editorial text. Long editorial text can overlap.
+
+## Learning a figure step by step
+
+A figure the student hasn't learnt yet (in the sentence chain or in **Figures only**) starts with learning steps, like
+the essay's chunk building (`js/music/music-app.js`, *learning a figure step by step*):
+
+* **Layers**, in the order the student writes (Settings → Hints → *Figures: learn step by step*, reorderable; default):
+  clef, key & time · noteheads · rhythm (stems, flags, beams, dots, rests) · dynamics & articulation (only if the figure
+  has any) · instrument name & figure number.
+* **Chunks** inside a layer: 1 beat (default), 2 beats or 1 bar, growing: beat 1, beats 1–2, … the bar, then the next
+  bar, then the whole layer (with 1-bar chunks: bars 1, 1–2, … up to four, then the whole figure). A beat with no note
+  starting in it joins the chunk before.
+* Each step: **see** it (the layers already learnt pale, drawn by render.js with `layers`/`faint`), then **Hide and
+  write**, with the learnt layers as a pale guide above a pad (or tap editor) for just those bars. Only that layer is
+  checked, against just those beats: noteheads with `pitchOnly` (rests left out, any note value), rhythm with
+  `rhythmOnly`, dynamics/articulation by the soft check. 80% moves on (or **Next anyway**). Clef/key/time and the name
+  aren't read by the reader, so those steps are compared by eye and not marked.
+* Then the whole figure is recalled as before (that recall is what counts and marks it learnt). **Skip to the whole
+  figure** at any time; **Learn step by step** under any figure recall starts the steps again.
 
 ## Recalling a figure
 
@@ -182,10 +206,18 @@ the last system used. The training window's symbol stave now fills its box (the 
 For each stave and bar the written events are aligned with the expected ones left to right by dynamic programming
 (substitute / insert / delete), so one missing or extra note doesn't shift every later note into "wrong". Each expected
 event is **ok**, **wrong pitch**, **wrong rhythm**, **both** or **missing**; unpaired written events are **extra**.
+Each stave is aligned as a whole (its bars flattened in order, pairing across a barline costing a little more), so a
+note the reader put in the wrong bar is still marked wrong pitch/rhythm, not one missing plus one extra.
 Score = (ok + half of pitch-only/rhythm-only) / (events + half the extras); 80% passes. Dynamics, hairpins and
 articulations are a separate, softer check shown beside the score but not counted in it. Ties are not marked.
-The result shows the engraved correct figure with mistakes coloured, next to (or above) the student's own writing with
-each recognised note ringed in the same colours.
+
+**How the result looks** (like the handwriting essay marking): the student's ink stays on the pad (locked), and each
+note or rest read from it is marked in place, a tinted box underlined in the essay marking's colours: right (green),
+wrong pitch or wrong rhythm (amber, half credit), both wrong (red), missing (a dashed red box where the note belongs),
+extra (grey, struck through). Above it one line: the score, `n/N right · pitch p/N · rhythm r/N` (dynamics noted, not
+counted) and a legend; under it the Verovio engraving with the same differences coloured. Tapped answers are engraved
+with each note coloured. The guided settle only treats a head within 0.2 staff spaces of the expected line or space as
+aiming at it; a head nearer another line or space keeps that pitch (it is never pulled onto the right one).
 
 ### Reading handwriting (`js/music/recog.js`)
 

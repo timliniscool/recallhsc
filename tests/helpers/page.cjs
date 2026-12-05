@@ -13,6 +13,8 @@ async function openApp(page,{seed,raw}={}){
     const st={startG:0,g:0,ti:0,learned:[],started:true};
     localStorage.setItem(NS+'state.sample',JSON.stringify(st));
     for(const[k,v]of Object.entries(seed||{}))localStorage.setItem(NS+k,JSON.stringify(v));
+    // figures are learnt step by step by default; tests of the whole-figure recall start there (music-figux tests the steps)
+    localStorage.setItem(NS+'figLearn','{"on":false}');
     for(const[k,v]of Object.entries(raw||{}))localStorage.setItem(NS+k,v);
   },{seed,raw,NS});
   await page.goto('./');

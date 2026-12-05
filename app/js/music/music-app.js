@@ -205,11 +205,15 @@ function renderTask(task,promptEl){
   }
   let mode=R&&R.task===task&&R.mode?R.mode:defaultMode(fig);if(mode!=='self'&&!checkable(fig))mode='self';
   const hint=hintFor(fig.id);
+  // a new figure is first learnt step by step (layer by layer, a beat at a time); then it is recalled whole
+  const LS=checkable(fig)?learnFor(task,fig):null;
+  if(LS&&!LS.done){R={task,fig,mode,hint,label,learn:LS};renderLearn(promptEl);return}
   R={task,fig,mode,hint,label};
   const ctx=contextText(task);
   promptEl.innerHTML=`<div class="frec" id="frec">
 <div class="frec-h"><b class="frec-n">${h(label)}</b><span class="frec-cue">${ctx?`…${h(ctx)}`:''}</span><span class="spacer"></span>
 <div class="seg frec-mode" role="radiogroup" aria-label="Answer by"><button type="button" role="radio" data-mode="write">✎ Write</button><button type="button" role="radio" data-mode="tap">Tap notes</button><button type="button" role="radio" data-mode="self">Self-check</button></div></div>
+${LS&&LS.done?'<p class="flearn-done">Learnt step by step. Now write the whole figure.</p>':''}
 <div class="frec-opts"><span class="frec-l">Given:</span><div class="seg frec-hint" role="radiogroup" aria-label="What's given">${Object.entries(HINTS).map(([k,v])=>`<button type="button" role="radio" data-hint="${k}">${v}</button>`).join('')}</div></div>
 <div class="frec-area" id="frecArea"></div></div>`;
   $('frecFoot').innerHTML='';
@@ -232,6 +236,9 @@ function renderTask(task,promptEl){
     $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecErase').onclick=e=>{const x=e.currentTarget,on=x.getAttribute('aria-pressed')!=='true';x.setAttribute('aria-pressed',String(on));x.classList.toggle('primary',on);x.textContent=on?'Eraser on':'Eraser';R.pad&&R.pad.setEraser&&R.pad.setEraser(on)};$('frecClear').onclick=()=>R.pad&&R.pad.clear();
   }
   $('frecCheck').onclick=check;
+  // learn (again) step by step, whenever the student wants
+  if(checkable(fig)&&mode!=='self'){$('frecFoot').insertAdjacentHTML('afterbegin','<button class="btn small" id="frecLearn">Learn step by step</button>');
+    $('frecLearn').onclick=()=>{if(startLearn(task,fig))renderTask(task,promptEl)}}
   if(self.MusicVrv)MusicVrv.warm();
 }
 // the words just before the figure, as a cue
@@ -331,6 +338,164 @@ function bindSelf(x,pctOf){
 }
 function leaveTask(){document.body.classList.remove('figtask');if($('frecFoot'))$('frecFoot').innerHTML='';if(R&&R.ed)R.ed.destroy();if(R&&R.pad&&R.pad.destroy)R.pad.destroy();R=null}
 
+/* ---------- learning a figure step by step (like the essay's chunk building) ----------
+   A new figure is built up in the order the student writes it, one layer at a time (Settings: clef, key and time;
+   noteheads; rhythm; dynamics and articulation; instrument name and figure number), and inside a layer a chunk at a
+   time (1 beat, 2 beats or 1 bar), growing: beat 1, then beats 1–2, … to the end of the bar (with 1-bar chunks: up to
+   four bars), then the whole layer. Each step shows the target (the layers already learnt pale), then the student
+   writes (or taps) it from memory and only that layer is checked against just those beats. After the last step the
+   whole figure is recalled as before; that recall is what counts. Nothing here is stored except the settings. */
+const LAYERS={sig:'Clef, key & time',heads:'Noteheads',rhythm:'Rhythm',expr:'Dynamics & articulation',name:'Name & figure number'};
+const LAYER_SAY={sig:'the clef, key and time signature',heads:'the noteheads (the pitches)',rhythm:'the rhythm: stems, flags, beams, dots and rests',expr:'the dynamics and articulations',name:'the instrument name and the figure number'};
+const DEF_ORDER=['sig','heads','rhythm','expr','name'];
+function validOrder(a){const r=Array.isArray(a)?a.filter((k,i)=>DEF_ORDER.includes(k)&&a.indexOf(k)===i):[];for(const k of DEF_ORDER)if(!r.includes(k))r.push(k);return r}
+function learnPrefs(){const o=ls.get('figLearn')||{};return{on:o.on!==false,chunk:['1','2','bar'].includes(o.chunk)?o.chunk:'1',order:validOrder(o.order)}}
+function setLearnPrefs(p){lsTry('figLearn',{on:!!p.on,chunk:p.chunk,order:validOrder(p.order)})}
+const hasExpr=f=>f.staves.some(s=>s.bars.some(b=>b.some(e=>e.dyn||e.hp||e.art)));
+// the chunks of a figure: [{b, t0, t1}], a beat (or two, or a bar) each; a stretch with no note starting in it joins the chunk before
+function chunksOf(fig,mode){
+  const out=[];
+  for(let b=0;b<fig.bars;b++){
+    const BT=M.barTicksAt(fig,b),beat=M.beamBeat(M.timeAt(fig,b)),c=mode==='bar'?BT:mode==='2'?beat*2:beat,on=[];
+    fig.staves.forEach(st=>{let t=0;for(const e of st.bars[b]||[]){on.push(t);t+=M.ticks(e)}});
+    let cur=null;
+    for(let t0=0;t0<BT-1e-6;t0+=c){const t1=Math.min(BT,t0+c);if(on.some(t=>t>=t0-1e-6&&t<t1-1e-6)){cur={b,t0,t1};out.push(cur)}else if(cur)cur.t1=t1}
+    if(cur)cur.t1=Infinity; // the bar's last chunk takes everything left (bars of tuplets entered plainly can run over)
+  }
+  return out;
+}
+function buildSteps(fig,p){
+  const units=chunksOf(fig,p.chunk),segs=[],steps=[],all={b0:0,b1:fig.bars-1,t1:Infinity,whole:true};
+  for(const u of units){const last=segs[segs.length-1];if(last&&(p.chunk==='bar'?last.length<4:last[0].b===u.b))last.push(u);else segs.push([u])}
+  for(const layer of p.order){
+    if(layer==='expr'&&!hasExpr(fig))continue;
+    if(layer==='sig'){steps.push({layer,study:true,b0:0,b1:0,t1:Infinity,whole:fig.bars===1});continue} // the first bar is enough to see them
+    if(layer==='name'){steps.push(Object.assign({layer,study:true},all));continue}
+    if(layer==='expr'){steps.push(Object.assign({layer},all));continue}
+    for(const sg of segs)for(let k=0;k<sg.length;k++)steps.push({layer,b0:sg[0].b,b1:sg[k].b,t1:sg[k].t1,whole:segs.length===1&&k===sg.length-1});
+    if(segs.length>1)steps.push(Object.assign({layer},all));
+  }
+  return steps;
+}
+// bars b0..b1 of the figure, the last one cut at t1, as a figure of its own (with the clefs and time in force)
+function subFig(fig,st){
+  const f={id:fig.id,key:fig.key,time:M.timeAt(fig,st.b0),bars:st.b1-st.b0+1,group:fig.group,label:'',loose:fig.loose};
+  if(fig.times)f.times=fig.times.slice(st.b0,st.b1+1);
+  f.staves=fig.staves.map((s,i)=>{const r={name:s.name,clef:M.clefAt(fig,i,st.b0,-1),bars:[]};
+    for(let b=st.b0;b<=st.b1;b++){let t=0;const bar=[];for(const e of s.bars[b]||[]){if(b===st.b1&&t>=st.t1-1e-6)break;const c=M.clone(e);if(b===st.b0&&bar.length===0&&c.clef===r.clef)delete c.clef;bar.push(c);t+=M.ticks(e)}r.bars.push(bar)}
+    if(s.cc){const cc=s.cc.filter(x=>x.b>=st.b0&&x.b<=st.b1).map(x=>({b:x.b-st.b0,t:x.t,clef:x.clef}));if(cc.length)r.cc=cc}
+    return r});
+  if(st.layer==='heads')f.staves.forEach(s=>{s.bars=s.bars.map(bar=>bar.filter(e=>!e.rest))}); // noteheads only: no rests to write
+  return M.normalise(f);
+}
+function stepRange(fig,st){
+  if(st.whole)return'the whole figure';
+  if(st.b0!==st.b1)return`bars ${st.b0+1}–${st.b1+1}`;
+  const BT=M.barTicksAt(fig,st.b1),beat=M.beamBeat(M.timeAt(fig,st.b1));
+  if(st.t1>=BT)return`bar ${st.b0+1}`;
+  const n=Math.max(1,Math.round(st.t1/beat));return`bar ${st.b0+1}, beat${n>1?'s 1–'+n:' 1'}`;
+}
+const LEARN=new WeakMap(); // task -> {steps, k, phase, done}
+function learnFor(task,fig){
+  if(LEARN.has(task))return LEARN.get(task);
+  const p=learnPrefs();
+  if(!p.on||!checkable(fig)||task.review||(typeof S!=='undefined'&&S.learned&&S.learned[task.a]))return null;
+  return startLearn(task,fig);
+}
+function startLearn(task,fig){const p=learnPrefs(),steps=buildSteps(fig,p);if(!steps.length)return null;const LS={steps,k:0,phase:'see',done:false,order:p.order};LEARN.set(task,LS);return LS}
+function layersBefore(LS,st){const used=new Set(LS.steps.map(x=>x.layer));return LS.order.filter(k=>used.has(k)).slice(0,LS.order.filter(k=>used.has(k)).indexOf(st.layer))}
+function clearInput(){if(R&&R.ed){R.ed.destroy();R.ed=null}if(R&&R.pad){R.pad.destroy&&R.pad.destroy();R.pad=null}}
+function engr(fig,o){return M.render(fig,Object.assign({sp:11,maxW:Math.max(300,($('frecArea')||document.body).clientWidth-12),maxScale:1.25},o)).svg}
+function renderLearn(promptEl){
+  const LS=R.learn,st=LS.steps[LS.k],fig=R.fig,prev=layersBefore(LS,st),sub=subFig(fig,st),ctx=contextText(R.task);
+  R.sub=sub;R.step=st;clearInput();
+  const mode=R.mode==='self'?(self.RecallPen||navigator.maxTouchPoints>1?'write':'tap'):R.mode;
+  promptEl.innerHTML=`<div class="frec flearn" id="frec" data-layer="${st.layer}" data-phase="${LS.phase}">
+<div class="frec-h"><b class="frec-n">${h(R.label)}</b><span class="frec-cue">${ctx?`…${h(ctx)}`:''}</span><span class="spacer"></span>
+<div class="seg frec-mode" role="radiogroup" aria-label="Answer by"><button type="button" role="radio" data-mode="write">✎ Write</button><button type="button" role="radio" data-mode="tap">Tap notes</button></div></div>
+<div class="flearn-top"><span class="flearn-step" id="flStep">Learning step ${LS.k+1} of ${LS.steps.length} · <b>${h(LAYERS[st.layer])}</b>${st.study?'':' · '+h(stepRange(fig,st))}</span>
+<span class="flearn-track" aria-hidden="true"><i style="width:${Math.round(100*LS.k/LS.steps.length)}%"></i></span></div>
+<div class="flearn-layers" aria-label="Layers">${LS.order.filter(k=>LS.steps.some(x=>x.layer===k)).map(k=>`<span class="fl-l ${k===st.layer?'cur':prev.includes(k)?'done':''}">${h(LAYERS[k])}</span>`).join('')}</div>
+<div class="frec-area" id="frecArea"></div></div>`;
+  promptEl.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  promptEl.querySelector('.frec-mode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===mode)return;R.mode=b.dataset.mode;lsTry('figMode',R.mode);if(LS.phase!=='see')LS.phase='recall';renderLearn(promptEl)};
+  const area=$('frecArea'),foot=$('frecFoot'),skipAll=`<button class="btn small" id="flSkipAll">Skip to the whole figure</button>`;
+  const go=ph=>{LS.phase=ph;renderLearn(promptEl)};
+  const next=()=>{if(LS.k+1<LS.steps.length){LS.k++;LS.phase='see';renderLearn(promptEl)}else{LS.done=true;renderTask(R.task,promptEl)}};
+  if(LS.phase==='see'){
+    area.innerHTML=`<p class="flearn-say">Look at ${h(LAYER_SAY[st.layer])}${st.study?'':' in '+h(stepRange(fig,st))}${prev.length?' (what you have learnt already is pale)':''}. Then hide it and write it from memory.</p>
+<div class="flearn-show" id="flShow">${engr(st.layer==='name'?fig:sub,{layers:prev.concat(st.layer),faint:prev,final:st.whole,label:'Learn this'})}</div>
+${st.layer==='name'?`<p class="flearn-name">${h(R.label)}${fig.staves.some(s=>s.name)?' · '+h(fig.staves.map(s=>s.name).filter(Boolean).join(', ')):''}</p>`:''}`;
+    foot.innerHTML=`${skipAll}<span class="spacer"></span><button class="btn primary" id="flGo">Hide and write</button>`;
+    $('flGo').onclick=()=>go('recall');
+  }else if(LS.phase==='recall'){
+    const guide=prev.length?`<div class="flearn-guide"><span class="flearn-gl">Learnt so far</span>${engr(sub,{layers:prev,faint:prev,label:'Learnt so far'})}</div>`:'';
+    area.innerHTML=`<p class="flearn-say">Now write ${h(LAYER_SAY[st.layer])}${st.study?'':' in '+h(stepRange(fig,st))}.${st.layer==='heads'?' Just the noteheads: stems and rhythm come next.':''}</p>${guide}<div id="flIn"></div>`;
+    const blank=M.blankOf(sub);if(st.layer==='heads')blank.loose=true;
+    if(st.study||mode==='write'){
+      R.pad=self.MusicPad?MusicPad.create($('flIn'),sub,{hint:st.layer==='sig'?'b':'a',reserve:380}):null;
+      foot.innerHTML=`<button class="btn small" id="frecUndo">↶ Undo</button><button class="btn small" id="frecClear">Clear</button><span class="spacer"></span><button class="btn small" id="flSee">Show again</button><button class="btn primary" id="frecCheck">${st.study?'Compare':'Check'}</button>`;
+      $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecClear').onclick=()=>R.pad&&R.pad.clear();
+    }else{
+      R.ed=M.createEditor($('flIn'),{fig:blank,mode:'answer'});
+      foot.innerHTML=`<span class="spacer"></span><button class="btn small" id="flSee">Show again</button><button class="btn primary" id="frecCheck">Check</button>`;
+    }
+    $('flSee').onclick=()=>go('see');
+    $('frecCheck').onclick=()=>st.study?compareStudy(promptEl,next):checkLearn(promptEl,next,mode);
+  }
+  if($('flSkipAll'))$('flSkipAll').onclick=()=>{LS.done=true;renderTask(R.task,promptEl)};
+}
+// the clef/key/time and name steps: the reader doesn't check these, so the student compares their writing with the target
+function compareStudy(promptEl,next){
+  const st=R.step,fig=R.fig;if(R.pad)R.pad.lock(true);
+  $('frecArea').insertAdjacentHTML('beforeend',`<div class="flearn-res"><p class="frec-nc">Compare with what you wrote (not marked):</p><div class="flearn-show">${engr(st.layer==='name'?fig:R.sub,{layers:[st.layer],label:'The answer'})}</div></div>`);
+  $('frecFoot').innerHTML=`<span class="spacer"></span><button class="btn small" id="flRetry">Try again</button><button class="btn primary" id="flNext">Next step</button>`;
+  $('flRetry').onclick=()=>{R.learn.phase='recall';renderLearn(promptEl)};$('flNext').onclick=next;
+}
+let learnReading=false;
+async function checkLearn(promptEl,next,mode){
+  if(learnReading)return;const st=R.step,sub=R.sub,r0=R;let got,read=null;
+  if(mode==='tap'||!R.pad)got=R.ed?R.ed.fig:null;
+  else{if(!R.pad.hasInk()){toast('Write it first');return}
+    const b=$('frecCheck');learnReading=true;if(b){b.disabled=true;b.textContent='Reading…'}
+    try{read=await R.pad.readAsync()}catch(e){read=R.pad.read()}finally{learnReading=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Check'}}
+    if(R!==r0||R.step!==st)return;got=read.fig}
+  if(!got)return;
+  const o=st.layer==='heads'?{pitchOnly:true}:st.layer==='rhythm'?{rhythmOnly:true}:{},res=M.match(sub,got,o);
+  let right=res.counts.ok,total=res.n,pct=res.pct;
+  if(st.layer==='expr'){right=res.expr.ok;total=res.expr.n;pct=total?Math.round(100*right/total):100}
+  const pass=pct>=80;R.learn.last={pct,pass,right,total};
+  // inside one layer a wrong pitch (or rhythm) is simply wrong
+  const one=v=>v==='pitch'||v==='rhythm'?'wrong':v,am={},marks={};
+  for(const [k,v] of Object.entries(M.attemptMarks(sub,got,o)))am[k]=one(v);for(const [k,v] of Object.entries(res.marks))marks[k]=one(v);
+  const noun={heads:'pitches',rhythm:'rhythms',expr:'dynamics & articulations'}[st.layer];
+  const sum=`<div class="frec-sum" id="frecSum"><b class="frec-pct ${pass?'ok':'bad'}" id="frecPct">${pct}%</b><span class="fsum-main"><strong>${right}/${total}</strong> ${noun} right</span><span class="fsum-soft">${pass?'Well done.':'80% to move on.'}</span></div>`;
+  const area=$('frecArea');
+  if(read&&R.pad){R.pad.lock(true);R.pad.mark(inkMarks(sub,{marks},am,read.overlay,R.pad.layout));area.querySelector('.flearn-say').insertAdjacentHTML('afterend',sum)}
+  else{area.innerHTML=sum+`<div class="flearn-cmp"><figure class="frec-mine"><figcaption>Your answer</figcaption><div class="flearn-show">${engr(M.normalise(Object.assign({},got,{id:sub.id})),{marks:am,showOk:true,layers:st.layer==='heads'?['sig','heads']:undefined,label:'Your answer, marked'})}</div></figure></div>`}
+  area.insertAdjacentHTML('beforeend',`<div class="flearn-cmp"><figure class="frec-right"><figcaption>Correct</figcaption><div class="flearn-show">${engr(sub,{marks,layers:layersBefore(R.learn,st).concat(st.layer),faint:layersBefore(R.learn,st),label:'Correct, with the differences coloured'})}</div></figure></div>`);
+  $('frecFoot').innerHTML=pass?`<span class="spacer"></span><button class="btn small" id="flRetry">Again</button><button class="btn primary" id="flNext">${R.learn.k+1<R.learn.steps.length?'Next step':'Now the whole figure'}</button>`
+    :`<span class="spacer"></span><button class="btn small" id="flSkip">Next anyway</button><button class="btn small" id="flSee">Show again</button><button class="btn primary" id="flRetry">Try again</button>`;
+  if($('flNext'))$('flNext').onclick=next;if($('flSkip'))$('flSkip').onclick=next;
+  if($('flSee'))$('flSee').onclick=()=>{R.learn.phase='see';renderLearn(promptEl)};
+  $('flRetry').onclick=()=>{R.learn.phase='recall';renderLearn(promptEl)};
+}
+// Settings → Hints: learning figures step by step, the chunk size and the order of the layers
+function bindLearnSettings(){
+  const box=$('sFigLearn');if(!box)return;
+  const paint=()=>{const p=learnPrefs();
+    box.querySelectorAll('[data-on]').forEach(b=>{const on=(b.dataset.on==='1')===p.on;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+    box.querySelectorAll('[data-chunk]').forEach(b=>{const on=b.dataset.chunk===p.chunk;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+    $('sFigOrder').innerHTML=p.order.map((k,i)=>`<li data-k="${k}"><span>${i+1}. ${h(LAYERS[k])}</span><button type="button" class="btn small" data-up="${i}" aria-label="Move ${h(LAYERS[k])} earlier" ${i?'':'disabled'}>↑</button><button type="button" class="btn small" data-down="${i}" aria-label="Move ${h(LAYERS[k])} later" ${i<p.order.length-1?'':'disabled'}>↓</button></li>`).join('')};
+  box.onclick=e=>{const p=learnPrefs(),b=e.target.closest('button');if(!b)return;
+    if(b.dataset.on)p.on=b.dataset.on==='1';else if(b.dataset.chunk)p.chunk=b.dataset.chunk;
+    else if(b.dataset.up||b.dataset.down){const i=+(b.dataset.up||b.dataset.down),j=b.dataset.up?i-1:i+1;if(j<0||j>=p.order.length)return;[p.order[i],p.order[j]]=[p.order[j],p.order[i]]}
+    else if(b.id==='sFigOrderReset')p.order=DEF_ORDER.slice();
+    setLearnPrefs(p);paint()};
+  paint();
+}
+bindLearnSettings();
+
 /* ---------- import: MusicXML (.musicxml/.xml), compressed .mxl or MEI -> choose bars and staves -> excerpt ----------
    The whole score is read once by Verovio (MEI). The excerpt (chosen bars and staves, with the clefs, key and time in
    force) is stored as MEI in the figure, so it is engraved identically later; its checkable subset becomes the figure's
@@ -420,5 +585,5 @@ function oldImport(text,file,done,why){
 /* ---------- boot: chip editors for the upload and edit boxes ---------- */
 for(const id of ['upText','mgText']){const el=$(id);if(el){chipEditor(el);addFigBar(el)}}
 
-self.MusicApp={busy:()=>!!(R&&((R.pad&&R.pad.hasInk())||(R.ed&&!M.isEmpty(R.ed.fig))||document.querySelector('#frecDone'))),getFig,putFig,numbers,labelOf,html,plain,renderTask,leaveTask,check,openFigure,viewFigure,get figs(){return FIGS},set figs(v){FIGS={};for(const[k,f]of Object.entries(v||{})){const c=M.normalise(Object.assign({},f,{id:k}));if(c)FIGS[k]=c}lsTry('figs',FIGS)},reload:loadFigs,_R:()=>R,insertFigure,serialise};
+self.MusicApp={busy:()=>!!(R&&((R.pad&&R.pad.hasInk())||(R.ed&&!M.isEmpty(R.ed.fig))||document.querySelector('#frecDone'))),getFig,putFig,numbers,labelOf,html,plain,renderTask,leaveTask,check,openFigure,viewFigure,get figs(){return FIGS},set figs(v){FIGS={};for(const[k,f]of Object.entries(v||{})){const c=M.normalise(Object.assign({},f,{id:k}));if(c)FIGS[k]=c}lsTry('figs',FIGS)},reload:loadFigs,_R:()=>R,_learn:{buildSteps,subFig,chunksOf,learnPrefs,setLearnPrefs},insertFigure,serialise};
 })();
