@@ -106,9 +106,9 @@ function create(host,fig,o){
   layout();
   return{
     hasInk:()=>strokes.length>0,
-    read(){return M.readInk(strokes,L,fig,{hint})},
+    read(){return M.readInk(strokes,L,fig,{hint,headsOnly:!!o.headsOnly})},
     // the same, with the trained symbol classifier's help when it can be loaded (js/music/symnet.js)
-    readAsync(){return self.MusicSymNet?MusicSymNet.readInk(strokes,L,fig,{hint}):Promise.resolve(M.readInk(strokes,L,fig,{hint}))},
+    readAsync(){const ro={hint,headsOnly:!!o.headsOnly};return self.MusicSymNet?MusicSymNet.readInk(strokes,L,fig,ro):Promise.resolve(M.readInk(strokes,L,fig,ro))},
     // the student's writing as an SVG (their ink over the same staves, down to the last system written in), for the result
     snapshot(over){
       const h2=hint==='c'?'b':hint,r=M.padLayout(fig,{hint:h2,maxW:mw*10,sp:10});

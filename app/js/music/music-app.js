@@ -434,7 +434,7 @@ ${st.layer==='name'?`<p class="flearn-name">${h(R.label)}${fig.staves.some(s=>s.
     area.innerHTML=`<p class="flearn-say">Now write ${h(LAYER_SAY[st.layer])}${st.study?'':' in '+h(stepRange(fig,st))}.${st.layer==='heads'?' Just the noteheads: stems and rhythm come next.':''}</p>${guide}<div id="flIn"></div>`;
     const blank=M.blankOf(sub);if(st.layer==='heads')blank.loose=true;
     if(st.study||mode==='write'){
-      R.pad=self.MusicPad?MusicPad.create($('flIn'),sub,{hint:st.layer==='sig'?'b':'a',reserve:380}):null;
+      R.pad=self.MusicPad?MusicPad.create($('flIn'),sub,{hint:st.layer==='sig'?'b':'a',reserve:380,headsOnly:st.layer==='heads'}):null;
       foot.innerHTML=`<button class="btn small" id="frecUndo">↶ Undo</button><button class="btn small" id="frecClear">Clear</button><span class="spacer"></span><button class="btn small" id="flSee">Show again</button><button class="btn primary" id="frecCheck">${st.study?'Compare':'Check'}</button>`;
       $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecClear').onclick=()=>R.pad&&R.pad.clear();
     }else{

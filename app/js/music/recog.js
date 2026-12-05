@@ -77,6 +77,15 @@ function straightness(pts){const l=plen(pts);if(l<1e-6)return 1;return Math.hypo
 
 /* ---------- 2 classification (heuristic default) ---------- */
 // ink coverage of the middle of a shape on a fine grid: coloured-in heads are full, open heads are empty in the middle
+// strokes whose boxes touch (or nearly), joined into blobs, for the noteheads-only steps
+function headBlobs(strokes){
+  const items=strokes.filter(x=>x&&x.length).map(x=>({pts:x,bb:bbox(x)}));
+  const par=items.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i].bb,b=items[j].bb;
+    if(!inter(a,b,.2))continue;const u=bbox(items[i].pts.concat(items[j].pts));if(u.w>3||u.h>2.2)continue;par[find(i)]=find(j)}
+  const g=new Map();items.forEach((it,i)=>{const r=find(i);if(!g.has(r))g.set(r,[]);g.get(r).push(it)});
+  return[...g.values()].map(ps=>{const pts=ps.flatMap(p=>p.pts);return{pieces:ps.map(p=>({pts:p.pts,bb:p.bb,len:plen(p.pts)})),pts,bb:bbox(pts),len:ps.reduce((a,p)=>a+plen(p.pts),0)}});
+}
 function innerInk(g){
   const b=g.bb,cell=.12,W=Math.max(1,Math.ceil(b.w/cell)),H=Math.max(1,Math.ceil(b.h/cell)),grid=new Uint8Array(W*H);
   for(const p of g.pieces)for(const q of resample(p.pts,.05)){const x=Math.min(W-1,Math.floor((q[0]-b.x0)/cell)),y=Math.min(H-1,Math.floor((q[1]-b.y0)/cell));grid[y*W+x]=1}
@@ -145,6 +154,14 @@ function read(strokes,L,exp,opts){
   const ctx={L,exp,hint};
   const groups=(CLASSIFIER&&CLASSIFIER.groupStrokes?CLASSIFIER.groupStrokes(strokes,ctx):defaultGroup(strokes)).map(g=>g.bb?g:Object.assign(g,{bb:bbox(g.pts)}));
   for(const g of groups){const c=(CLASSIFIER?CLASSIFIER.classify(g,ctx):null)||defaultClassify(g);Object.assign(g,{label:c.label,prob:c.prob,heads:c.heads||null,slope:c.slope,model:c.model||null});g.used=false}
+  // noteheads-only steps (opts.headsOnly): everything written is a notehead, so each blob of ink (strokes that touch)
+  // is one head, placed by the middle of its box. Whatever shape it is (slanted, flat, a scribble), only its height counts.
+  if(opts.headsOnly){
+    const blobs=headBlobs(strokes);groups.length=0;
+    for(const g of blobs){const mx=Math.max(g.bb.w,g.bb.h);if(mx<=.3)continue;
+      const ii=innerInk(g),hollow=ii.inner<.2&&ii.fill<.55&&mx>=.6;
+      groups.push(Object.assign(g,{label:hollow?'head-hollow':'head-filled',prob:1,heads:null,used:false}))}
+  }
   // the stave each group belongs to, and drop anything in the clef/key/time area
   const prefixX=sy=>sy.prefix-.2;
   for(const g of groups){const f=staffOf(L,g.bb.cx,g.bb.cy);g.st=f;if(!f||g.bb.cx<prefixX(f.sy)||f.d>6)g.ignore=true}
