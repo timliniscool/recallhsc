@@ -10,7 +10,7 @@
    clefs, flags and rests their thick and thin strokes. */
 (function(M){
 'use strict';
-const {CLEFS,KEYPOS,ticks,barTicks,keyMap,beamBeat,dn,posOf,groupOf,DUR_TICKS}=M;
+const {CLEFS,KEYPOS,ticks,barTicks,keyMap,beamBeat,dn,posOf,groupOf,DUR_TICKS,barTicksAt,timeAt}=M;
 
 /* ---------- geometry helpers ---------- */
 function catmull(pts,n){ // sample a Catmull-Rom spline through pts
@@ -93,32 +93,48 @@ function accidentalPlan(fig,s,b){
 }
 function lastTies(fig,s,b){const bar=eventsOf(fig,s,b),e=bar[bar.length-1],o={};if(e&&e.notes)for(const n of e.notes)if(n.tie)o[n.step+n.oct]=n.alter|0;return o}
 
+/* the clef in force at every event (clef changes: e.clef) and at the start of every bar: {ev:[s][b][i], start:[s][b]} */
+function clefMap(fig){
+  const ev=[],start=[];
+  fig.staves.forEach((st,s)=>{ev.push([]);start.push([]);for(let b=0;b<fig.bars;b++){const bar=st.bars[b]||[];start[s].push(M.clefAt(fig,s,b,-1));ev[s].push(bar.map((e,i)=>M.clefAt(fig,s,b,i)))}});
+  return{ev,start};
+}
+// does bar b begin with a new time signature (drawn after the barline)?
+const timeChange=(fig,b)=>b>0&&!!fig.times&&String(timeAt(fig,b))!==String(timeAt(fig,b-1));
 function layout(fig,o){
-  o=o||{};const sp=o.sp||10,N=fig.staves.length,BT=barTicks(fig.time),hint=o.hint||'full',noNotes=hint!=='full';
+  o=o||{};const sp=o.sp||10,N=fig.staves.length,hint=o.hint||'full',noNotes=hint!=='full',CM=clefMap(fig);
   // vertical: each stave keeps room for its highest and lowest notes (ledger lines)
-  const ext=fig.staves.map((st,s)=>{let lo=-3,hi=11;if(!noNotes)st.bars.forEach(bar=>bar.forEach(e=>{if(e.notes)for(const n of e.notes){const p=posOf(n,st.clef);lo=Math.min(lo,p-4);hi=Math.max(hi,p+4)}}));
+  const ext=fig.staves.map((st,s)=>{let lo=-3,hi=11;if(!noNotes)st.bars.forEach((bar,b)=>bar.forEach((e,i)=>{if(e.notes)for(const n of e.notes){const p=posOf(n,(CM.ev[s][b]||[])[i]||st.clef);lo=Math.min(lo,p-4);hi=Math.max(hi,p+4)}}));
     if(o.ghost&&o.ghost.s===s&&o.ghost.pos!=null){lo=Math.min(lo,o.ghost.pos-4);hi=Math.max(hi,o.ghost.pos+4)}return{lo,hi}});
   const gapMin=o.gap||(noNotes?8:6.5);
   const dynAt=fig.staves.map(st=>!noNotes&&st.bars.some(b=>b.some(e=>e.dyn||e.hp)));
   // horizontal: per bar, the union of onsets across staves
   const bars=[];
+  const clefMarks=[];
   for(let b=0;b<fig.bars;b++){
-    const on=new Map();
+    const on=new Map(),BT=barTicksAt(fig,b);
+    // a new time signature and/or clef at the start of the bar takes room after the barline
+    let pre=timeChange(fig,b)?2.8:0;
+    for(let s=0;s<N;s++){const c0=b>0?M.clefAt(fig,s,b-1,null):fig.staves[s].clef,first=eventsOf(fig,s,b)[0];
+      if(b>0&&first&&first.clef&&first.clef!==c0){clefMarks.push({s,b,t:0,clef:first.clef});pre=Math.max(pre,(timeChange(fig,b)?2.8:0)+2.4)}
+      // a blank copy (writing pad, tap answer): the original's clef changes
+      for(const x of fig.staves[s].cc||[])if(x.b===b){clefMarks.push({s,b,t:x.t,clef:x.clef});if(x.t===0&&b>0)pre=Math.max(pre,(timeChange(fig,b)?2.8:0)+2.4)}}
     for(let s=0;s<N;s++){let t=0;const acc=noNotes?[]:accidentalPlan(fig,s,b);eventsOf(fig,s,b).forEach((e,i)=>{
       const r=on.get(t)||{acc:0,dot:0,minD:1e9,heads2:0};
+      if(e.clef&&i>0&&e.clef!==CM.ev[s][b][i-1]){clefMarks.push({s,b,t,clef:e.clef});r.clef=1}
       if(!noNotes){r.acc=Math.max(r.acc,(acc[i]||[]).filter(x=>x!=null).length);if(e.dots)r.dot=1;r.minD=Math.min(r.minD,ticks(e))}
-      on.set(t,r);t+=ticks(e)})}
+      on.set(t,r);t=Math.round((t+ticks(e))*1000)/1000})}
     if(o.cursor&&o.cursor.b===b&&!on.has(o.cursor.t))on.set(o.cursor.t,{acc:0,dot:0,minD:BT-o.cursor.t,cursor:1});
     // editor: every bar that isn't full keeps a slot where the next note goes
-    if(o.openSlots)for(let s=0;s<N;s++){const u=eventsOf(fig,s,b).reduce((a,e)=>a+ticks(e),0);if(u<BT&&!on.has(u))on.set(u,{acc:1,dot:0,minD:BT-u,cursor:1})}
+    if(o.openSlots)for(let s=0;s<N;s++){const u=M.usedTicks(eventsOf(fig,s,b));if((u<BT||o.loose)&&!on.has(u))on.set(u,{acc:1,dot:0,minD:Math.max(16,BT-u),cursor:1})}
     if(!on.has(0))on.set(0,{acc:0,dot:0,minD:BT,empty:1});
     const ts=[...on.keys()].sort((a,b)=>a-b);
-    let x=1.4,slots=[];
-    ts.forEach((t,i)=>{const r=on.get(t);x+=r.acc?1.25*Math.min(2,r.acc):0;slots.push({t,x});
-      const d=(i<ts.length-1?ts[i+1]:BT)-t;x+=Math.max(spacing(Math.max(1,d)),r.dot?2.4:0)+(r.empty&&noNotes?0:0)});
+    let x=1.4+pre,slots=[];
+    ts.forEach((t,i)=>{const r=on.get(t);x+=(r.acc?1.25*Math.min(2,r.acc):0)+(r.clef&&!noNotes?2.3:0);slots.push({t,x});
+      const d=(i<ts.length-1?ts[i+1]:BT)-t;x+=Math.max(spacing(Math.max(1,d)),r.dot?2.4:0)});
     let w=Math.max(x+.6,o.minBarW||0);
-    if(noNotes)w=Math.max(w,o.minBarW||14);
-    bars.push({b,w,slots});
+    if(noNotes)w=Math.max(w,(o.minBarW||14)+pre);
+    bars.push({b,w,slots,pre,BT});
   }
   // prefix: names, brace/bracket, clef, key, time
   const nameW=Math.max(0,...fig.staves.map(s=>s.name?s.name.length*.62+1.2:0));
@@ -144,13 +160,18 @@ function layout(fig,o){
     for(let s=0;s<N;s++){const e=ext[s];if(s===0)yy+=Math.max(3,(8-e.lo)/2+.5)+ (o.top||0);else{const prev=ext[s-1];yy+=4+Math.max(gapMin-4,(prev.lo<0?-prev.lo/2:0)+(e.hi>8?(e.hi-8)/2:0)+2.2+(dynAt[s-1]?2.6:0))}staves.push({top:yy})}
     const bottom=yy+4+Math.max(2.5,(ext[N-1].lo<0?-ext[N-1].lo/2:0)+1.2)+(dynAt[N-1]?2.6:0);
     let x=sy.prefix;const bl=[];
-    for(const bar of sy.bars){const w=bar.w*k,sc=k;bl.push({b:bar.b,x0:x,x1:x+w,slots:bar.slots.map(z=>({t:z.t,x:x+z.x*sc}))});x+=w}
+    for(const bar of sy.bars){const w=bar.w*k,sc=k;bl.push({b:bar.b,x0:x,x1:x+w,pre:bar.pre,BT:bar.BT,slots:bar.slots.map(z=>({t:z.t,x:x+z.x*sc}))});x+=w}
     L.systems.push({y,first:sy.first,prefix:sy.prefix,x0:0,x1:x,staves,bars:bl,bottom});
     y=bottom+(o.sysGap||1.5);
   }
-  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.nameW=nameW;L.grp=grp;L.grpW=grpW;L.keyW=keyW;
+  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.nameW=nameW;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
   // event positions
-  for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++){let t=0;eventsOf(fig,s,bar.b).forEach((e,i)=>{const sl=bar.slots.find(z=>z.t===t);L.events.push({s,b:bar.b,i,t,x:sl?sl.x:bar.x0+1.4,dur:ticks(e),sys:L.systems.indexOf(sy)});t+=ticks(e)})}
+  for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++){let t=0;eventsOf(fig,s,bar.b).forEach((e,i)=>{const sl=bar.slots.find(z=>z.t===t);L.events.push({s,b:bar.b,i,t,x:sl?sl.x:bar.x0+1.4+(bar.pre||0),dur:ticks(e),sys:L.systems.indexOf(sy)});t=Math.round((t+ticks(e))*1000)/1000})}
+  // clef changes: at the bar start, just before their note, or (no notes drawn: the writing pad) in proportion to the beat
+  L.clefMarks=clefMarks.map(c=>{for(const sy of L.systems){const bar=sy.bars.find(z=>z.b===c.b);if(!bar)continue;
+    const prop=bar.x0+(bar.pre||0)+(bar.x1-bar.x0-(bar.pre||0))*c.t/(bar.BT||64)-1,sl=noNotes?null:bar.slots.find(z=>z.t===c.t);
+    const x=c.t===0?bar.x0+.4+(timeChange(fig,c.b)?2.8:0):sl?sl.x-2.4:prop;
+    return Object.assign({x,sys:L.systems.indexOf(sy)},c)}return null}).filter(Boolean);
   return L;
 }
 
@@ -192,6 +213,12 @@ function render(fig,o){
         if(sy.first){const tx=left+.8+3.4+L.keyW+1.25;
           for(const [v,yy] of [[fig.time[0],top+1.5],[fig.time[1],top+3.5]])text(tx,yy+.72,v,2.25,' text-anchor="middle" font-family="Newsreader,Georgia,serif" font-weight="700" fill="#0b1324"')}
       });
+      // time signature changes after a barline
+      for(const bar of sy.bars)if(timeChange(fig,bar.b)){const tm=timeAt(fig,bar.b);fig.staves.forEach((s,i)=>{const top=sy.staves[i].top;
+        for(const [v,yy] of [[tm[0],top+1.5],[tm[1],top+3.5]])text(bar.x0+1.4,yy+.72,v,2.25,' text-anchor="middle" font-family="Newsreader,Georgia,serif" font-weight="700" fill="#0b1324"')})}
+      // clef changes (smaller clefs)
+      for(const c of L.clefMarks)if(L.systems[c.sys]===sy){const top=sy.staves[c.s].top,k=.72,cy=c.clef==='alto'?2:c.clef==='tenor'?1:0;
+        out.push(`<path d="${c.clef==='bass'?G.bass:cy?G.cclef:G.treble}" transform="translate(${f(c.x)} ${f(cy?top+cy:top+(c.clef==='bass'?1:3)*(1-k))}) scale(${k})" fill="${COL.ink}"/>`)}
       // barlines (joined through bracketed/braced staves)
       for(const bar of sy.bars){const last=bar===sy.bars[sy.bars.length-1]&&sy===L.systems[L.systems.length-1];
         if(N>1&&L.grp!=='none')line(bar.x1,top0,bar.x1,botN,.16);else for(const st of sy.staves)line(bar.x1,st.top,bar.x1,st.top+4,.16);
@@ -225,10 +252,10 @@ function stemInfo(e,clef){
   return{ps,lo,hi,up:far<MIDLINE||(far===MIDLINE&&false)?true:far>MIDLINE?false:true};
 }
 function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
-  const st=fig.staves[s],top=sy.staves[s].top,events=st.bars[bar.b]||[],clef=st.clef,acc=accidentalPlan(fig,s,bar.b);
-  const yOf=pos=>top+4-pos/2,BT=barTicks(fig.time),beat=beamBeat(fig.time);
+  const st=fig.staves[s],top=sy.staves[s].top,events=st.bars[bar.b]||[],acc=accidentalPlan(fig,s,bar.b),clefs=(L.CM.ev[s][bar.b]||[]);
+  const yOf=pos=>top+4-pos/2,BT=barTicksAt(fig,bar.b),beat=beamBeat(timeAt(fig,bar.b));
   // groups for beams
-  let t=0;const info=events.map((e,i)=>{const r={e,i,t,x:(bar.slots.find(z=>z.t===t)||{x:bar.x0+1.4}).x};t+=ticks(e);return r});
+  let t=0;const info=events.map((e,i)=>{const r={e,i,t,clef:clefs[i]||st.clef,x:(bar.slots.find(z=>z.t===t)||{x:bar.x0+1.4}).x};t=Math.round((t+ticks(e))*1000)/1000;return r});
   const groups=[];let g=[];
   info.forEach(r=>{const beamable=!r.e.rest&&DUR_TICKS[r.e.dur]<=8;
     if(beamable&&g.length&&Math.floor(g[0].t/beat)===Math.floor(r.t/beat))g.push(r);
@@ -240,8 +267,8 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
   if(events.length===1&&events[0].rest&&ticks(events[0])===BT){const c=colourOf(0);use(`M0 0h1.25v.55H0Z`,(bar.x0+bar.x1)/2-.62,top+1,c);addHit(out,(bar.x0+bar.x1)/2-.8,top+.5,1.6,1.4,s,bar.b,0);return}
   const stems={};
   for(const gr of groups){ // beamed group: one direction, beam line through stem ends
-    let sum=0;gr.forEach(r=>r.e.notes.forEach(n=>sum+=posOf(n,clef)-MIDLINE));const up=sum<=0;
-    const ends=gr.map(r=>{const ps=r.e.notes.map(n=>posOf(n,clef));const ext=up?Math.max(...ps):Math.min(...ps);return{x:r.x+(up?HEADW-.06:.06),y:yOf(ext)+(up?-3.5:3.5),r}});
+    let sum=0;gr.forEach(r=>r.e.notes.forEach(n=>sum+=posOf(n,r.clef)-MIDLINE));const up=sum<=0;
+    const ends=gr.map(r=>{const ps=r.e.notes.map(n=>posOf(n,r.clef));const ext=up?Math.max(...ps):Math.min(...ps);return{x:r.x+(up?HEADW-.06:.06),y:yOf(ext)+(up?-3.5:3.5),r}});
     const a=ends[0],b=ends[ends.length-1];let slope=b.x>a.x?(b.y-a.y)/(b.x-a.x):0;slope=Math.max(-.25,Math.min(.25,slope));
     let off=0;for(const e2 of ends){const yl=a.y+slope*(e2.x-a.x),need=e2.y;if(up?yl>need:yl<need)off=Math.max(off,Math.abs(yl-need))}
     const beamY=x=>a.y+slope*(x-a.x)+(up?-off:off);
@@ -275,7 +302,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
       addHit(out,x-.4,top,2,4,s,bar.b,r.i);
       return;
     }
-    const si=stemInfo(e,clef),stem=stems[r.i]||{up:si.up},up=stem.up;
+    const clef=r.clef,si=stemInfo(e,clef),stem=stems[r.i]||{up:si.up},up=stem.up;
     // heads: seconds go to the other side of the stem
     const ps=si.ps.slice().sort((a,b)=>a-b),shift={};
     if(up){for(let k=1;k<ps.length;k++)if(ps[k]-ps[k-1]===1&&!shift[ps[k-1]])shift[ps[k]]=HEADW-.06}
@@ -312,8 +339,11 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     }
     addHit(out,x-.5,Math.min(yOf(si.hi),top)-.5,HEADW+1,Math.max(yOf(si.lo),top+4)-Math.min(yOf(si.hi),top)+1,s,bar.b,r.i);
   });
+  // tuplet numbers over runs of tuplet notes (e.g. 3 over a triplet)
+  for(let k=0;k<info.length;){const tp=info[k].e.tup;if(!tp){k++;continue}let j=k;while(j+1<info.length&&info[j+1].e.tup&&String(info[j+1].e.tup)===String(tp)&&j-k+1<tp[0])j++;
+    text((info[k].x+info[j].x+HEADW)/2,top-1.3,tp[0],1.4,` text-anchor="middle" font-family="Newsreader,Georgia,serif" font-style="italic" fill="${colourOf(info[k].i)}"`);k=j+1}
 }
-function dynY(top,fig,s){const st=fig.staves[s];let lo=0;st.bars.forEach(b=>b.forEach(e=>{if(e.notes)for(const n of e.notes)lo=Math.min(lo,posOf(n,st.clef))}));return top+4+3.0+Math.max(0,(-lo-2)/2)}
+function dynY(top,fig,s){const st=fig.staves[s];let lo=0,c=st.clef;st.bars.forEach(b=>b.forEach(e=>{if(e.clef)c=e.clef;if(e.notes)for(const n of e.notes)lo=Math.min(lo,posOf(n,c))}));return top+4+3.0+Math.max(0,(-lo-2)/2)}
 function drawHairpins(fig,L,o,out,f){
   fig.staves.forEach((st,s)=>{
     const flat=[];for(let b=0;b<fig.bars;b++)(st.bars[b]||[]).forEach((e,i)=>flat.push({e,b,i}));
@@ -336,8 +366,8 @@ function drawTies(fig,L,o,out,f){
       if(!a.e.notes)return;const nx=flat[k+1];
       for(const n of a.e.notes){if(!n.tie)continue;
         const ea=L.events.find(z=>z.s===s&&z.b===a.b&&z.i===a.i);if(!ea)continue;
-        const sy=L.systems[ea.sys],top=sy.staves[s].top,y=top+4-posOf(n,st.clef)/2;
-        const si=stemInfo(a.e,st.clef),below=si.up;
+        const ck=(L.CM.ev[s][a.b]||[])[a.i]||st.clef,sy=L.systems[ea.sys],top=sy.staves[s].top,y=top+4-posOf(n,ck)/2;
+        const si=stemInfo(a.e,ck),below=si.up;
         let x1=ea.x+HEADW+.1,x2;
         const eb=nx&&nx.e.notes&&nx.e.notes.some(m=>m.step===n.step&&m.oct===n.oct)?L.events.find(z=>z.s===s&&z.b===nx.b&&z.i===nx.i):null;
         if(eb&&eb.sys===ea.sys)x2=eb.x-.1;else x2=Math.min(x1+3,sy.x1-.2);

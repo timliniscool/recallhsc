@@ -38,11 +38,15 @@ at exactly that point.
 ```
 
 * `key`: fifths (−7…7). `time`: `[beats, beat-unit]`. `group`: `auto` (brace for piano-like pairs, bracket for
-  ensembles), `brace`, `bracket`, `none`. Up to 6 staves; clefs `treble`, `alto`, `tenor`, `bass`, `treble8vb`.
+  ensembles), `brace`, `bracket`, `none`. Up to 8 staves; clefs `treble`, `alto`, `tenor`, `bass`, `treble8vb`.
 * `dur`: `w h q 8 16 32` (semibreve … demisemiquaver), `dots` 0–2. `alter` is the sounding pitch (F sharp in G major
   is `alter:1`); the engraver decides which accidentals to print (key signature and earlier accidentals in the bar).
 * Optional expression on an event: `dyn` (p, mf, …), `art` (accent, staccato, tenuto, marcato), `hp` (`<`/`>` hairpin
   starts) and `hpEnd`.
+* Imported figures add `src:{fmt:'mei',data}` (the excerpt, at most 900 KB), `extras:[{k,s,text,ids}]` (self-marked
+  items; `s` = stave, or -1 for the whole figure), `times` (time signature per bar when it changes), `loose`, `from`
+  (source and bars); events may carry `tup`, `clef` (a clef change), `id` (element ids in the engraving) and notes
+  `mt` (microtonal). Blank copies keep clef changes as `cc:[{b,t,clef}]` per stave.
 * Everything read from storage, backups or imports goes through `normalise()` (types, ranges, lengths checked).
 * Backups (**Manage essays → Back up**) include the figures.
 
@@ -55,21 +59,98 @@ dynamic, articulation or hairpin, or delete it. Undo/redo keep 200 steps. Once a
 fingers and palms are ignored. Keyboard: A–G notes, 1–6 durations, `.` dot, R rest, arrows, `+ - =` accidentals, T tie,
 Backspace, Ctrl+Z / Ctrl+Y.
 
-**Import MusicXML** (`js/music/musicxml.js`): uncompressed `.musicxml`/`.xml` (score-partwise). Choose parts and a bar
-range; a preview shows the result. Handles divisions, backup/forward, chords, multi-stave parts (each staff becomes a
-stave), clefs including alto/tenor/treble-8vb, key and time, ties, dots, whole-bar rests, dynamics, wedges and common
-articulations. Per stave only the lowest-numbered voice is kept. Not handled: compressed `.mxl`, timewise files, grace
-and cue notes (skipped), tuplets (rounded to the nearest plain value), transposing instruments (kept as written),
-clef/key changes inside the chosen bars. No score data is stored in the repository.
+**Import a score** (`js/music/score.js`, `js/music/vrv.js`; the button **Import MusicXML / MEI** in the figure window).
+For anything beyond simple notes the authoring path is: **notate it in MuseScore → File → Export → MusicXML (`.musicxml`
+or compressed `.mxl`) → import here and choose the bars and staves.** The figure window says this in one line.
 
-## Engraving (`js/music/render.js`)
+1. The file is read as bytes: `.mxl` is unzipped (`META-INF/container.xml` names the score; tiny-inflate decodes it),
+   `.musicxml`/`.xml` (score-partwise) and `.mei` are read as text (UTF-8/UTF-16). Timewise MusicXML is refused.
+2. Verovio reads the whole score once and returns MEI (every element gets an `xml:id`).
+3. **Excerpt picker**: staves are listed by part (a piano's upper and lower staves separately), bars by their printed
+   numbers when those are unique whole numbers (otherwise 1, 2, 3…). Up to 16 bars and 8 staves. The preview is the
+   real Verovio engraving of the excerpt, with a summary of what will be checked automatically and the list of
+   self-marked items (each can be unticked, e.g. editorial notes the student doesn't need to write).
+4. `excerpt()` cuts the MEI: the chosen measures and staves (renumbered), with the clefs, keys and time signatures in
+   force at the first bar (from earlier score/staff definitions and clef changes inside earlier bars), page headers
+   removed, spanners that run past the last bar ended on its last note (ties to nothing dropped). Scores exported
+   without beams get beams by the beat. The excerpt's MEI is stored in the figure (`src`, typically 4–20 KB), so it
+   is engraved identically later and on other devices (backups include it).
+5. `extract()` builds the checkable figure model from the excerpt and the list of extras (see "Complex figures").
 
-A small SVG engraver with no fonts or libraries (a few KB). Glyphs (clefs, rests, flags) are drawn as calligraphic
-outlines: a spline swept by a broad pen, which gives printed-looking thick and thin strokes. It draws staves with
-brace/bracket, names, clefs, key and time signatures, filled and open noteheads, stems, flags, beams within a beat
-(dotted-crotchet beats in compound time), dots, accidentals, rests, ties, ledger lines, barlines, dynamics, hairpins and
-articulations, and wraps bars onto more lines when narrow. `render(fig, opts)` also returns the layout used for
-hit-testing and for the writing pad.
+On iPad the file input has no `accept` list (iPadOS greys out `.mxl`/`.mei` otherwise); elsewhere it lists the
+MusicXML/MEI extensions and types. If the engraver can't load (offline before its first download) a MusicXML file
+falls back to the old simple import (`js/music/musicxml.js`: one voice per stave, tuplets rounded, no extras).
+
+**Imported figures in the figure window** show the engraving, what is checked automatically, and the self-marked
+list (untick to leave items out). Their notes are not edited in the app: change the score in MuseScore and import
+again. **Edit as a simple figure…** converts one into a tap-editor figure (keeps only the checkable notes).
+
+**In-browser editors considered** (Dec 2026): abcjs (MIT; ABC text, no practical glissandi/harmonics/microtones,
+typing on iPad), mei-friend (AGPL-3.0; MEI text editing, desktop-oriented), Verovio's own editor actions
+(experimental, very limited), VexFlow / OpenSheetMusicDisplay (renderers, not editors), Flat / Noteflight
+(proprietary). None is solid for this repertoire on an iPad with a compatible licence, so none is embedded; MuseScore
+stays the authoring tool and the tap editor stays for quick simple figures.
+
+## Engraving
+
+**Verovio** (`js/music/vrv.js`, `js/music/vrv.worker.js`; Verovio 6.4.1, LGPL-3.0, vendored unmodified in
+`js/vendor/verovio/` with its licence) engraves every figure wherever it is shown: the figure window (imported figures,
+and an "As printed" preview under the tap editor), the excerpt picker, the recall result (correct figure with mistakes
+coloured, and the tapped answer), and the figure viewer (tap a figure chip in the essay text, a peek or a marking).
+Tapped figures are turned into MEI (`toMEI()`: beams by the beat, tuplets, accidentals as the built-in engraver would
+print them, ties, dynamics, hairpins, articulations, clef and time changes; each event gets the id `e{stave}_{bar}_{i}`).
+
+* **Loading**: nothing loads with the page. The first figure shown starts a worker that loads the toolkit
+  (`verovio-toolkit-wasm.js`, 7.4 MB, about 2.4 MB gzipped; WebAssembly embedded). Measured locally (desktop Edge,
+  local server): first engraving including the load ≈1 s; later excerpts of 4 bars × 4–5 staves ≈20–160 ms; reading a
+  whole 0.7–1.3 MB MusicXML score for the picker ≈1–6 s. Old iPads are several times slower; the work runs in a worker
+  so the page stays responsive. Not yet measured on a real iPad.
+* **Caching**: the service worker serves `js/vendor/verovio/` cache-first from its own cache
+  (`recallhsc-verovio-6.4.1`, kept across app updates; bump with `VER` in `vrv.js`). Each engraving is cached by its
+  MEI and width (rounded to 40 px) in memory and in Cache Storage (`recallhsc-musicsvg-1`, newest 80 kept), so a figure
+  is engraved once per device and later appears at once, without loading the engraver at all.
+* **Look**: sized for the container, one ink colour (`#0b1324`, via `currentColor`) on the site's white score cards;
+  marks recolour elements by id (`[id="…"]{color:…}`). Verovio's text music font (Leipzig) is embedded in the SVG as a
+  `data:` font, so the page's CSP allows `font-src data:`.
+* **Fallback**: until Verovio is ready, or if it can't load (offline before the first download, very old browser), the
+  built-in engraver (`js/music/render.js`) draws the checkable notes, with a note saying so.
+
+The **built-in engraver** (`js/music/render.js`) is still used for the tap editor (hit-testing) and the writing pad
+(the recogniser needs its layout). It now also draws time-signature changes after a barline, clef changes (smaller
+clefs, at a bar start or before their note; on the blank pad in proportion to the beat), tuplet numbers, and bars that
+hold more than the time allows (tuplets entered as plain values).
+
+## Complex figures: what is checked and what is self-marked
+
+`extract()` turns the excerpt into the existing figure model, so the matcher, the handwriting reader, the pad and the
+tap editor work unchanged on it:
+
+* **Checked automatically** (handwriting or tapping), per stave in the first voice (the layer with the most notes in
+  each bar): notes, chords, rests and whole-bar rests; written pitch (letter, octave, and the sounding alteration from
+  written/gestural accidentals, the key and earlier accidentals); note values and dots; ties (not marked, as before);
+  and as the soft check, dynamics from the reader's list, hairpins and accent/staccato/tenuto/marcato. Tuplets are kept
+  (`tup:[num,numbase]`) so bars add up, but the student writes/taps the plain note values (`loose` figures let bars
+  overflow in the tap editor). Microtonal notes (`mt`) are checked by letter name and octave only. Clef changes
+  (`e.clef`) and time changes (`times`) are in the model, drawn on the pad and used for reading pitches.
+* **Self-marked extras** (`fig.extras`, grouped per stave and kind, with bar numbers as printed): grace notes,
+  tuplet brackets/numbers, other voices, glissandi, slurs/phrase marks, octave lines, harmonics and other
+  articulations (bowings, snap/left-hand pizz.…), unusual noteheads (diamond, x, slash…), microtonal and unusual
+  accidentals, tremolos, text instructions and tempo marks, dynamics outside the reader's list, unmatched hairpins,
+  fermatas, trills/ornaments, arpeggios, breath marks, pedal, fingering, l.v. ties, rehearsal marks, repeat signs,
+  clef/key/time changes, unusual clefs and any element the extractor doesn't know (listed by name, never dropped).
+* **After Check** the result lists the extras beside the engraving; hovering/focusing one highlights it in blue. The
+  student ticks what they wrote, then presses **Done marking**. They count honestly in the score:
+  `(ok + ½·(pitch-only + rhythm-only) + ticked) / (events + ½·extra written + extras)`; an unticked item counts as not
+  written. 80% passes. The summary shows the auto-marked and self-marked parts separately.
+* **Self-check mode** (third answer mode, and the only one for a figure with nothing checkable): write on paper,
+  **Reveal**, tick each bar that is completely right and each extra; score = ticked / items.
+* The writing pad and the tap editor get the figure's staves (names, clefs), bars, key, time changes and clef changes.
+
+What the student's own transcriptions showed (tried locally only; nothing from them is in the repository): Verovio
+engraves the quartet and piano excerpts well, including tuplets (also nested and hidden "sim." tuplets), cross-staff
+and multi-voice piano writing, tremolos, harmonics with diamond heads, 8va lines, courtesy accidentals, rehearsal marks
+and text. Not shown: glissandi whose end note isn't in the file (a MusicXML glissando start with no stop), repeat
+signs and wavy "keep repeating" lines that exist only as editorial text. Long editorial text can overlap.
 
 ## Recalling a figure
 
@@ -182,7 +263,8 @@ tests check that it loads only on the first Check and that a blocked model gives
 * Rests other than crotchet, quaver/semiquaver and the semibreve/minim blocks are rarely read correctly. Double sharps
   and flats aren't read. Clefs, key and time signatures, instrument names and the figure label are not checked in
   handwriting (with hint level a they are given). Dynamics are only checked for presence, not which letters.
-* Only one voice per stave. Chords must share a stem (or be stacked at the same place).
+* Only one voice per stave is read (other voices of imported figures are self-marked). Chords must share a stem (or be
+  stacked at the same place). Tuplet brackets, grace notes and other extras are not read: they are self-marked.
 * Accuracy has been tested on synthetic ink (tests/unit/music-recog.test.cjs) and by hand on screen, not on a large
   set of real students' writing.
 * The symbol classifier was trained without any iPad or student writing (tablet-stylus strokes, scanned manuscripts
@@ -206,6 +288,19 @@ tests check that it loads only on the first Check and that a blocked model gives
   `tools/serve.cjs` serves `/models/` from `RECALL_MODELS` (or a sibling beta checkout); the browser tests use a
   stand-in reader.
 * Installable as its own home-screen app: manifest name "RecallHSC Music (beta)", relative `id`/`scope`/`start_url`.
+
+## Credits and licences (engraver)
+
+Verovio 6.4.1 (Laurent Pugin, RISM Digital Center and contributors; www.verovio.org) is used unmodified under the
+LGPL-3.0 (`js/vendor/verovio/COPYING.LESSER`, with the GPL-3.0 text in `COPYING`); its source is at
+github.com/rism-digital/verovio and the vendored file can be replaced with any build of the same version. Its music
+fonts are SIL OFL. tiny-inflate 1.0.3 (MIT, `js/vendor/tiny-inflate/LICENSE`) opens `.mxl` files. Both are credited on
+the privacy page.
+
+Tests: `tests/unit/music-score.test.cjs` (reading files incl. `.mxl`, excerpts, extraction, MEI from tapped figures,
+microtone marking, clef changes; runs the vendored Verovio in Node) and `tests/e2e/music-import.spec.cjs` (import →
+excerpt → engraving → recall by tapping and in self-check mode → extras ticked and counted; `.mxl`; the pad's staves),
+both on `tests/fixtures/modern-synthetic.musicxml`, a synthetic score written for the tests.
 
 ## Credits and licences (symbol classifier)
 

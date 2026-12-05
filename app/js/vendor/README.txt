@@ -6,3 +6,13 @@ node_modules/onnxruntime-web/dist/ (the same build transformers.js 4.3.2 bundles
 symbol model (js/music/symnet.js) with the wasm files already in transformers/ (ort-wasm-simd-threaded.asyncify.*), so
 the handwriting reader and the symbol reader share one runtime download. Keep its version equal to the ort inside
 transformers.min.js (npm ls onnxruntime-web) and re-copy when transformers is updated.
+
+verovio 6.4.1 (LGPL-3.0-only; COPYING.LESSER and COPYING in verovio/) — verovio/verovio-toolkit-wasm.js copied unmodified
+from the npm package verovio@6.4.1 (dist/verovio-toolkit-wasm.js, published 2026-11-03; WebAssembly embedded, fonts
+Leipzig etc. under the SIL OFL). sha256 682b0917fa3b1a4977ed69cc19615816c21a95a71334be261e64d0aa5fa8a584. Source:
+https://github.com/rism-digital/verovio (tag version-6.4.1). Loaded on demand in js/music/vrv.worker.js and cached by
+sw.js under its own cache name (VEROVIO): when updating, bump VER in js/music/vrv.js and VEROVIO in sw.js together.
+Anyone may swap in their own build of the same file (LGPL relinking): the page only uses the toolkit's public API.
+
+tiny-inflate 1.0.3 (MIT, Devon Govett; LICENSE in tiny-inflate/) — index.js from npm tiny-inflate@1.0.3 with a small
+wrapper added (global tinyInflate). Opens compressed MusicXML (.mxl) in js/music/score.js.

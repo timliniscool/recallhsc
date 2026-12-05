@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0ea5e9">
 <meta property="og:title" content="RecallHSC">
@@ -1302,7 +1302,7 @@ body.gamify .iconbtn:hover{background:#151c25;color:#d9f99d}
 .drop:focus-within{border-color:var(--sky2)}
 .figchip,.figref{display:inline-flex;align-items:center;gap:4px;vertical-align:baseline;padding:0 8px;margin:0 1px;border-radius:999px;background:linear-gradient(135deg,#ede9fe,#e0f2fe);border:1px solid #c4b5fd;color:#5b21b6;font-family:var(--sans);font-size:.8em;font-weight:600;line-height:1.7;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
 .figchip i{font-style:normal;font-weight:500;color:#b45309}
-.figref{cursor:default}
+
 .figbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
 .figbar .btn{min-height:40px;display:inline-flex;align-items:center;gap:6px}
 .figtip{font-size:12px;color:var(--muted);flex:1 1 220px}
@@ -1350,6 +1350,7 @@ body.figtask .prompt{min-height:0}
 .frec-n{font-size:20px;color:#5b21b6;font-family:var(--serif)}
 .frec-cue{font-family:var(--serif);font-size:15px;color:var(--muted);font-style:italic;flex:1 1 200px}
 .frec-mode,.frec-hint{min-width:220px}
+.frec-mode{grid-template-columns:repeat(3,1fr);min-width:300px}
 .frec-hint{grid-template-columns:repeat(3,1fr)}
 .frec .seg button{min-height:40px;font-size:13px}
 .frec-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1386,6 +1387,35 @@ body.gamify .med-score,body.gamify .frec-cmp figure,body.gamify .mpad{background
 .mxerr{color:#b91c1c;font-size:13px;min-height:16px;margin:4px 0}
 .mxprev{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-height:60px}
 .mxsheet input[type=number]{width:80px;min-height:40px;font:inherit;font-size:15px;border:1px solid var(--line2);border-radius:9px;padding:4px 8px}
+fieldset.mxparts{border:1px solid var(--line2);border-radius:12px;padding:4px 12px 8px}
+.mxparts legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
+.mxgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-left:3px solid var(--line2);padding-left:8px}
+.mxgl{font-size:14px;font-weight:600;color:var(--ink2)}
+.mxsum{font-size:13.5px;color:var(--ink2)}
+.mxsum p{margin:8px 0 4px}
+/* Verovio engravings (js/music/vrv.js): one colour from the site's ink; mistakes recoloured by id */
+.vrv{color:#0b1324;min-height:40px}
+.vrv svg{display:block;width:100%;height:auto;fill:currentColor;color:inherit}
+.vrv svg svg{color:inherit}
+.vrv.vrv-loading{opacity:.75}
+.vrv-note{font-size:12px;color:var(--muted);margin:4px 2px 0}
+.fighelp{font-size:12.5px;color:var(--muted);margin:4px 0 8px;line-height:1.45}
+.figprev{margin-top:10px;border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.figprev-h{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 2px 2px}
+.fimp{display:flex;flex-direction:column;gap:8px}
+.fimp-score,.figview-s{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.fimp-sum{font-size:13.5px;color:var(--ink2)}
+.fimp-sum p{margin:6px 0}
+.fx-list,.frec-x ul{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.fx-list label,.frec-x label{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.35}
+.fx-list label:hover,.frec-x label:hover{background:var(--surface2)}
+.fx-list input,.frec-x input{width:22px;height:22px;flex:0 0 auto;margin:0}
+.frec-x{color:#0f172a;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:6px 10px}
+.frec-xh{margin:2px 0 4px;font-size:13px;font-weight:600;color:#1e3a8a}
+.figviewmodal{z-index:65}
+.sheet.figviewsheet{max-width:min(1100px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.figref{cursor:pointer}
+body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#f8fafc}
 </style>
 </head>
 <body>
@@ -1683,6 +1713,9 @@ body.gamify .med-score,body.gamify .frec-cmp figure,body.gamify .mpad{background
 <script src="js/music/match.js"></script>
 <script src="js/music/editor.js"></script>
 <script src="js/music/musicxml.js"></script>
+<script src="js/vendor/tiny-inflate/tiny-inflate.js"></script>
+<script src="js/music/score.js"></script>
+<script src="js/music/vrv.js"></script>
 <script src="js/music/recog.js"></script>
 <script src="js/music/symnet.js"></script>
 <script src="js/music/pad.js"></script>

@@ -250,16 +250,18 @@ function read(strokes,L,exp,opts){
     let assign;
     if(hint==='a')assign=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]};
     else if(inner.filter(x=>evs.length&&x<evs[evs.length-1].x).length===sysBars.length-1){const cuts=inner.filter(x=>x<evs[evs.length-1].x);assign=e=>sysBars[cuts.filter(x=>x<e.x).length]}
-    else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=BT-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
+    else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=M.barTicksAt(exp,sysBars[b])-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
     for(const e of evs){const b=assign(e);e.b=b;e.s=s;e.si=si;detected.push(e)}
   }
   /* guided settle against the expected figure, then pitches */
   const overlay=[];
-  for(let s=0;s<N;s++){const clef=exp.staves[s].clef;for(let b=0;b<exp.bars;b++){
+  for(let s=0;s<N;s++){for(let b=0;b<exp.bars;b++){
     const D=detected.filter(e=>e.s===s&&e.b===b).sort((x,y)=>x.x-y.x),E=exp.staves[s].bars[b]||[];
-    const pair=guidedAlign(E,D,clef);const out=[];
+    // the clef in force at each expected event (clef changes inside the figure); unpaired writing: the bar's first clef
+    const clefs=E.map((_,i)=>M.clefAt(exp,s,b,i)),clef0=E.length?clefs[0]:M.clefAt(exp,s,b,-1);
+    const pair=guidedAlign(E,D,clefs.length?clefs:clef0);const out=[];
     D.forEach((e,i)=>{const x=pair.get(i);let ev=e.ev;
-      if(!ev.rest){const exE=x!=null?E[x]:null,state={};
+      if(!ev.rest){const exE=x!=null?E[x]:null,state={},clef=x!=null?clefs[x]:clef0;
         ev={dur:ev.dur,dots:ev.dots,notes:ev.notes.map(n=>settle(n,exE,clef,exp.key,state))};
         const seen=new Set();ev.notes=ev.notes.filter(n=>{const k=n.step+n.oct;if(seen.has(k))return false;seen.add(k);return true}).sort((a,c)=>M.dn(a)-M.dn(c));
         for(const n of e.ev.notes)overlay.push({x:n.h.x,y:n.h.y,s,b,i:out.length})}
@@ -281,12 +283,13 @@ function read(strokes,L,exp,opts){
 function pairY(e,side){const p=e.g.pts,l=p.reduce((a,q)=>q[0]<a[0]?q:a),r=p.reduce((a,q)=>q[0]>a[0]?q:a);return side==='l'?l[1]:r[1]}
 function yAt(g,x){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p[0],b=p[p.length-1];if(Math.abs(b[0]-a[0])<.2)return g.bb.cy;const t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(-.2,Math.min(1.2,t))}
 // align detected events with expected ones by order and closeness of pitch: returns Map(detectedIndex -> expectedIndex)
-function guidedAlign(E,D,clef){
+function guidedAlign(E,D,clefs){
+  const clefOf=i=>Array.isArray(clefs)?clefs[i]:clefs;
   const n=E.length,m=D.length,C=[];for(let i=0;i<=n;i++)C.push(new Array(m+1).fill(0));const B=[];for(let i=0;i<=n;i++)B.push(new Array(m+1).fill(''));
   for(let i=1;i<=n;i++){C[i][0]=i;B[i][0]='d'}for(let j=1;j<=m;j++){C[0][j]=j;B[0][j]='i'}
-  const cost=(e,d)=>{if(!!e.rest!==!!d.ev.rest)return .9;if(e.rest)return e.dur===d.ev.dur?0:.4;
-    const ep=e.notes.map(x=>posOf(x,clef)),dp=d.ev.notes.map(x=>x.pf);let c=0;for(const p of dp)c+=Math.min(...ep.map(q=>Math.min(1,Math.abs(q-p)/4)));return Math.min(.95,c/dp.length+(e.notes.length!==dp.length?.15:0))};
-  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const a=C[i-1][j-1]+cost(E[i-1],D[j-1]),b=C[i-1][j]+1,c=C[i][j-1]+1;if(a<=b&&a<=c){C[i][j]=a;B[i][j]='s'}else if(b<=c){C[i][j]=b;B[i][j]='d'}else{C[i][j]=c;B[i][j]='i'}}
+  const cost=(e,d,i)=>{if(!!e.rest!==!!d.ev.rest)return .9;if(e.rest)return e.dur===d.ev.dur?0:.4;
+    const ep=e.notes.map(x=>posOf(x,clefOf(i))),dp=d.ev.notes.map(x=>x.pf);let c=0;for(const p of dp)c+=Math.min(...ep.map(q=>Math.min(1,Math.abs(q-p)/4)));return Math.min(.95,c/dp.length+(e.notes.length!==dp.length?.15:0))};
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const a=C[i-1][j-1]+cost(E[i-1],D[j-1],i-1),b=C[i-1][j]+1,c=C[i][j-1]+1;if(a<=b&&a<=c){C[i][j]=a;B[i][j]='s'}else if(b<=c){C[i][j]=b;B[i][j]='d'}else{C[i][j]=c;B[i][j]='i'}}
   const map=new Map();let i=n,j=m;while(i>0||j>0){const o=B[i][j];if(o==='s'){map.set(j-1,i-1);i--;j--}else if(o==='d')i--;else j--}
   return map;
 }

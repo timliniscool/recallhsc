@@ -51,6 +51,8 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   host.appendChild(root);
   const score=root.querySelector('.med-score'),status=root.querySelector('.med-status');
   const say=t=>{status.textContent=t||''};
+  // bar length in ticks; a "loose" figure (tuplets: the student enters the plain note values) never fills up
+  const BTof=b=>fig.loose?1e9:M.barTicksAt(fig,b);
 
   /* ---------- history ---------- */
   const snap=()=>{st.hist.push(JSON.stringify(fig));if(st.hist.length>200)st.hist.shift();st.fut=[]};
@@ -64,7 +66,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   function paint(){
     const w=Math.max(280,(score.clientWidth||host.clientWidth||800)-8);
     const sel=st.sel?st.sel.s+':'+st.sel.b+':'+st.sel.i:null;
-    const r=render(fig,{sp:SP(w),maxW:w,fixed:true,openSlots:true,minBarW:mode==='answer'?18:16,sel,ghost:st.ghost,label:'Figure being edited'});
+    const r=render(fig,{sp:SP(w),maxW:w,fixed:true,openSlots:true,loose:!!fig.loose,minBarW:mode==='answer'?18:16,sel,ghost:st.ghost,label:'Figure being edited'});
     score.innerHTML=r.svg;st.L=r.L;
     root.querySelectorAll('.dur').forEach(b=>b.classList.toggle('on',b.dataset.dur===currentDur().dur));
     root.querySelector('[data-act=dot]').classList.toggle('on',!!currentDur().dots);
@@ -93,13 +95,13 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   function ghostFor(h){
     if(!h)return null;const bar=fig.staves[h.s].bars[h.b],cd=currentDur();
     if(h.near){const e=bar[h.near.i];return{s:h.s,b:h.b,t:h.near.t,x:h.near.x,pos:h.pos,dur:e.rest?cd.dur:e.dur,acc:st.acc}}
-    if(h.used>=barTicks(fig.time)||h.slotX==null)return null;
+    if(h.used>=BTof(h.b)||h.slotX==null)return null;
     return{s:h.s,b:h.b,t:h.used,x:h.slotX,pos:h.pos,dur:st.dur,acc:st.acc};
   }
 
   /* ---------- edits ---------- */
   function noteAt(s,b,pos,i){
-    const clef=fig.staves[s].clef,bar=fig.staves[s].bars[b];
+    const bar=fig.staves[s].bars[b],clef=M.clefAt(fig,s,b,i==null?bar.length-1:i);
     const p=pitchAt(pos,clef,fig.key,barStateBefore(bar,i==null?bar.length:i));
     if(st.acc!=null){p.alter=st.acc;st.acc=null}
     return{step:p.step,alter:p.alter,oct:p.oct,tie:false};
@@ -116,7 +118,8 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     add(h.s,h.b,{notes:[noteAt(h.s,h.b,h.pos)]});
   }
   function add(s,b,body){
-    const bar=fig.staves[s].bars[b],BT=barTicks(fig.time),e=Object.assign({dur:st.dur,dots:st.dots},body),need=ticks(e),free=BT-usedTicks(bar);
+    const bar=fig.staves[s].bars[b],BT=BTof(b),e=Object.assign({dur:st.dur,dots:st.dots},body),need=ticks(e),free=BT-usedTicks(bar);
+    if(bar.length>=64){say(`Bar ${b+1} is full.`);flash();return}
     if(need>free){
       if(free<=0){
         // bar full: carry on in the next bar of this stave
@@ -133,7 +136,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   function setDur(d,dots){
     const e=selEvent();
     if(e){const bar=fig.staves[st.sel.s].bars[st.sel.b],old={dur:e.dur,dots:e.dots};const nd={dur:d,dots:dots==null?e.dots|0:dots};
-      if(usedTicks(bar)-ticks(e)+ticks(nd)>barTicks(fig.time)){say('That doesn’t fit in the bar.');flash();return}
+      if(usedTicks(bar)-ticks(e)+ticks(nd)>BTof(st.sel.b)){say('That doesn’t fit in the bar.');flash();return}
       snap();Object.assign(e,nd);changed();say('Now '+eventLabel(e));st.dur=d;st.dots=nd.dots;void old;return}
     st.dur=d;if(dots!=null)st.dots=dots;paint();say(DUR_NAME[d]+(st.dots?' (dotted)':''));
   }

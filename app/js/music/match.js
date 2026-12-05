@@ -13,11 +13,14 @@
      {marks:{'s:b:i':status}, extra:[{s,b,i}], n, ok, pct, pass, counts} */
 (function(M){
 'use strict';
-const pkey=(n,o)=>n.step+(o&&o.ignoreOctave?'':n.oct)+':'+(n.alter|0);
+const pkey=(n,o,mt)=>n.step+(o&&o.ignoreOctave?'':n.oct)+(mt&&mt.has(n.step+n.oct)?'':':'+(n.alter|0));
+// a: the expected event. Its microtonal notes (mt) are checked by letter name and octave only: the quarter-tone
+// accidental is self-marked (an extra), and nothing a student can tap or write in plain notation could equal it.
 function samePitch(a,b,o){
   if(a.rest||b.rest)return!!a.rest===!!b.rest;
   if(a.notes.length!==b.notes.length)return false;
-  const A=a.notes.map(n=>pkey(n,o)).sort().join(','),B=b.notes.map(n=>pkey(n,o)).sort().join(',');
+  const mt=a.notes.some(n=>n.mt)?new Set(a.notes.filter(n=>n.mt).map(n=>n.step+n.oct)):null;
+  const A=a.notes.map(n=>pkey(n,o,mt)).sort().join(','),B=b.notes.map(n=>pkey(n,o,mt)).sort().join(',');
   return A===B;
 }
 const sameRhythm=(a,b)=>a.dur===b.dur&&(a.dots|0)===(b.dots|0);
