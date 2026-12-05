@@ -306,7 +306,7 @@ function render(){
     return;
   }
   st.lastStep=st.step;
-  try{return step(body)}catch(e){$('calBuild').textContent='v10 · error: '+(e&&e.message||e);throw e}
+  try{return step(body)}catch(e){$('calBuild').textContent='v11 · error: '+(e&&e.message||e);throw e}
 }
 function step(body){
   st.rows=st.rows||{};st.figures=st.figures||[];st.dense=st.dense||{};st.boxW=st.boxW||{};
@@ -341,7 +341,7 @@ function nav(body,onNext){
 }
 // a one-line status in the header, for screenshots: is the bottom bar shown, and where is it
 function diag(){try{const b=$('calNav'),r=b.getBoundingClientRect(),cs=getComputedStyle(b);
-  $('calBuild').textContent=`v10 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v10 · '+e.message}}
+  $('calBuild').textContent=`v11 · bar ${b.hidden?'hidden':cs.position+' '+Math.round(r.top)+'/'+innerHeight}`}catch(e){$('calBuild').textContent='v11 · '+e.message}}
 
 /* one symbol: a stave with REPS boxes, one sample per box */
 function renderSymbol(body,p){
@@ -378,13 +378,14 @@ function boxPad(host,n,init,bw0){
   const at=e=>{const r=cv.getBoundingClientRect(),u=W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u-TOPM]};
   cv.addEventListener('pointerdown',e=>{
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;ta();try{localStorage.setItem(penKey,'1')}catch(_){}}}
-    else if(e.pointerType==='touch'&&penSeen)return;
+    else if(e.pointerType==='touch'&&(penSeen||Math.max(e.width||0,e.height||0)>30))return;
     if(pid!=null)return;e.preventDefault();pid=e.pointerId;try{cv.setPointerCapture(pid)}catch(_){}
     if(erasing||e.button===5||(e.buttons&32)){er=true;cur=null;eraseAt(at(e));return}
     er=false;cur=[at(e)];draw()});
   cv.addEventListener('pointermove',e=>{if(e.pointerId===pid&&er){eraseAt(at(e));return}if(e.pointerId!==pid||!cur)return;
+    if(e.pointerType!=='mouse'&&!(e.buttons&1)&&!(e.pressure>0)){end(e);return} // pencil hover: never draw
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.03)cur.push(p)}draw()});
-  const end=e=>{if(e.pointerId!==pid)return;pid=null;if(cur&&cur.length)strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;draw()};
+  function end(e){if(e.pointerId!==pid)return;pid=null;if(cur&&cur.length)strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;draw()}
   cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   cv.addEventListener('touchstart',e=>{if(!penSeen||[...e.touches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
   const onR=()=>size();addEventListener('resize',onR);

@@ -66,8 +66,10 @@ function create(host,fig,o){
   const eraseAt=p=>{const n=strokes.length;strokes=strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));if(strokes.length!==n){redraw();o.onInk&&o.onInk(strokes.length)}};
   wrap.addEventListener('pointerdown',e=>{
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;wrap.style.touchAction='';try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
-    else if(e.pointerType==='touch'&&penSeen)return; // palm rejection
+    else if(e.pointerType==='touch'&&(penSeen||Math.max(e.width||0,e.height||0)>30))return; // palm rejection (and big contacts)
+    if(e.pointerType==='pen'&&pid!=null&&wrap._ptype==='touch'){try{wrap.releasePointerCapture(pid)}catch(_){}pid=null;cur=null} // the pencil wins over a finger stroke
     if(pid!=null||scrolling)return;
+    wrap._ptype=e.pointerType;if(e.pointerType==='pen')wrap.style.touchAction='none';
     e.preventDefault();pid=e.pointerId;try{wrap.setPointerCapture(pid)}catch(_){}
     if(erasing||e.button===5||(e.buttons&32)){cur=null;wrap._er=1;eraseAt(at(e));return}
     wrap._er=0;cur=[at(e)];redraw();
@@ -75,10 +77,14 @@ function create(host,fig,o){
   wrap.addEventListener('pointermove',e=>{
     if(e.pointerId===pid&&wrap._er){eraseAt(at(e));return}
     if(e.pointerId!==pid||!cur)return;
-    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.03)cur.push(p)}
+    // Apple Pencil hover (newer iPads) sends moves with nothing pressed: never draw then; the stroke ends
+    if(e.pointerType!=='mouse'&&!(e.buttons&1)&&!(e.pressure>0)){end(e);return}
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1],d=Math.hypot(p[0]-l[0],p[1]-l[1]);
+      if(d>3){if(cur.length>1)strokes.push(cur.map(v=>[+v[0].toFixed(3),+v[1].toFixed(3)]));cur=[p];continue} // a jump: a new stroke, not a stray line
+      if(d>.03)cur.push(p)}
     redraw();
   });
-  const end=e=>{if(e.pointerId!==pid)return;pid=null;if(cur&&cur.length){strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;grow();o.onInk&&o.onInk(strokes.length)}cur=null;redraw()};
+  function end(e){if(e.pointerId!==pid)return;pid=null;if(penSeen)wrap.style.touchAction='';if(cur&&cur.length){strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;grow();o.onInk&&o.onInk(strokes.length)}cur=null;redraw()}
   wrap.addEventListener('pointerup',end);wrap.addEventListener('pointercancel',end);
   // two fingers scroll (finger-drawing mode, where one finger writes): the stroke the first finger began is dropped
   const mid=t=>({y:(t[0].clientY+t[1].clientY)/2,x:(t[0].clientX+t[1].clientX)/2});
