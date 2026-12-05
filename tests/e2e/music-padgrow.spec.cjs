@@ -27,7 +27,7 @@ test.use({viewport:{width:w,height:h},userAgent:IPAD_UA,hasTouch:true});
 
 test('figure recall: writing in the last system adds another; ink run on into it is read as the next bar',async({page})=>{
   const errors=await openApp(page,{seed,raw:{figMode:'"write"',figHints:JSON.stringify({g2:'b'})}});
-  await expect(page.locator('.mpad svg').first()).toBeVisible();
+  await expect(page.locator('.mpad > svg').first()).toBeVisible();
   const getL=()=>MusicApp._R().pad.layout;
   const L0=await page.evaluate(getL);
   expect(L0.systems.filter(s=>s.extra).length).toBe(1);                       // always one empty system to spare
@@ -49,7 +49,7 @@ test('figure recall: writing in the last system adds another; ink run on into it
 test('dense bars: the pad grows and the strokes in the new system are saved with its layout',async({page})=>{
   const errors=await openApp(page,{seed});
   await page.evaluate(()=>MusicCalib.open());await page.locator('#calDense').click();
-  await expect(page.locator('#calModal .calpad .mpad svg').first()).toBeVisible();
+  await expect(page.locator('#calModal .calpad .mpad > svg').first()).toBeVisible();
   const getL=()=>MusicCalib.pad().layout,sel='#calModal .calpad .mpad';
   const L0=await page.evaluate(getL);expect(L0.systems.filter(s=>s.extra).length).toBe(1);
   for(let k=1;k<=3;k++){await writeInLast(page,sel,getL);await expect.poll(()=>page.evaluate(()=>MusicCalib.pad().layout.systems.length)).toBe(L0.systems.length+k)}

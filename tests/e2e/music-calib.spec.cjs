@@ -41,7 +41,7 @@ test('collect samples from the menu and save them as one JSON file',async({page}
   const nPrompts=await page.evaluate(()=>MusicCalib.state().prompts.length);
   await page.evaluate(n=>MusicCalib.go(n),nPrompts);
   await expect(page.locator('#calBody')).toContainText('Fig. 1');
-  await expect(page.locator('#calModal .mpad svg')).toBeVisible();
+  await expect(page.locator('#calModal .mpad > svg')).toBeVisible();
   const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.42,pad.y+pad.height*.2,{steps:5});await page.mouse.up();
   await page.locator('#calModal [data-a="next"]').click();
@@ -89,7 +89,7 @@ test('dense bars: each original passage is engraved above a blank stave and writ
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
   await expect(page.locator('#calBody')).toContainText('neatly');
   await expect(page.locator('#calModal .caldense svg').first()).toBeVisible({timeout:120000});   // engraved by Verovio
-  await expect(page.locator('#calModal .calpad .mpad svg')).toBeVisible();
+  await expect(page.locator('#calModal .calpad .mpad > svg')).toBeVisible();
   const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   for(const fx of [.3,.5]){await page.mouse.move(pad.x+pad.width*fx,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*(fx+.02),pad.y+pad.height*.25,{steps:5});await page.mouse.up()}
   await page.locator('#calModal [data-a="next"]').click();
@@ -142,7 +142,7 @@ test('dense bars alone can be saved (no symbols or figures written)',async({page
   const errors=await openApp(page,{seed:seed()});
   await page.evaluate(()=>MusicCalib.open());
   await page.locator('#calDense').click();
-  await expect(page.locator('#calModal .calpad .mpad svg')).toBeVisible();
+  await expect(page.locator('#calModal .calpad .mpad > svg')).toBeVisible();
   const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.4);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.2,{steps:4});await page.mouse.up();
   const r=await page.evaluate(async()=>{let got=null;navigator.canShare=o=>!!(o&&o.files);navigator.share=async o=>{got=JSON.parse(await o.files[0].text())};const r=await MusicCalib.save();return{r,dense:got&&got.dense.length}});
