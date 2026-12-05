@@ -9,7 +9,7 @@ body.gamify{
   --sky-fill:#a3e635;--ok:#86efac;--ok-soft:#0f2618;--ok-line:#1f6b3c;--bad:#fca5a5;--bad-soft:#2e1717;--bad-line:#7a2b2b;
   --warn:#fcd34d;--warn-soft:#2b2210;--warn-line:#6b5216;--violet:#c4b5fd;--violet-soft:#1f1b38;--data2:#c4b5fd;
   --scrim:rgba(0,0,0,.6);--pop:0 12px 32px rgba(0,0,0,.5);color-scheme:dark}
-html:has(body.gamify){background:#0b0e12}
+html.gamify{background:#0b0e12}
 body.hc.gamify{--muted:#cbd5e1;--faint:#cbd5e1;--line-2:#94a3b8}
 body.gamify .brand .wm{font:400 11px/1 var(--px);letter-spacing:0}
 body.gamify .brand .wm b{color:var(--accent)}

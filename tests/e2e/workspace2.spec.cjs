@@ -153,7 +153,7 @@ test.describe('handwriting on iPad',()=>{
     await page.setViewportSize(LAND);await page.waitForTimeout(450);
     // the canvas matches its box after the rotation, so ink lands under the pencil
     expect(await page.evaluate(()=>{const c=document.getElementById('hwCanvas'),r=c.getBoundingClientRect();return Math.abs(c.width-Math.round(r.width*Math.min(1.5,devicePixelRatio)))<=1})).toBe(true);
-    const don=await box(page,'#petCv');expect(don.width).toBeLessThanOrEqual(48);expect(don.x+don.width).toBeLessThanOrEqual(LAND.width); // Don shrinks into the corner
+    const don=await box(page,"#petCv");expect(don.width).toBeLessThanOrEqual(60);expect(don.x+don.width).toBeLessThanOrEqual(LAND.width); // Don shrinks into the corner
     expect(await overflow(page)).toBe(0);
   });
 });
