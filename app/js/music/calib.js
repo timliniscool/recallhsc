@@ -259,9 +259,11 @@ function ensureModal(){
   // header (Save and Close always there), a body that scrolls, and the action bar (#calNav) that never scrolls away
   modal.innerHTML=`<div class="sheet calsheet" role="dialog" aria-labelledby="calH">
 <div class="sheet-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 id="calH" style="margin:0;flex:1 1 auto">Train the reader on my writing</h2>
-<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v7 · bar on top</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
-<div id="calBody" class="calbody"></div><div id="calNav" class="calnav" hidden></div></div>`;
+<span id="calProg" class="snote" aria-live="polite"></span><span class="snote" id="calBuild" title="Version">v8 · bar pinned</span><button class="btn primary" id="calSave">Submit</button><button class="btn" id="calClose">Close</button></div>
+<div id="calBody" class="calbody"></div></div>`;
   document.body.appendChild(modal);
+  // the action bar lives directly in <body> (not inside the sheet or the dimmed backdrop), pinned to the bottom of the screen
+  const nav=document.createElement('div');nav.id='calNav';nav.className='calnav calnav-fixed';nav.hidden=true;document.body.appendChild(nav);
   $('calClose').onclick=close;
   $('calSave').onclick=()=>save();
   modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
@@ -280,14 +282,14 @@ function open(){
 }
 function fresh(step){return{v:1,step,rows:{},figures:[],dense:{},prompts:plan(figList().map(x=>x.fig))}}
 const commit=()=>{if(stage&&stage.commit)stage.commit(true)};
-function close(){commit();if(stage&&stage.destroy)stage.destroy();stage=null;if(st)saveDraft();if(modal)modal.hidden=true;document.body.classList.remove('calopen');
+function close(){commit();if(stage&&stage.destroy)stage.destroy();stage=null;if(st)saveDraft();if(modal)modal.hidden=true;document.body.classList.remove('calopen','calnav-on');const nb=document.getElementById('calNav');if(nb)nb.hidden=true;
   if(self.visualViewport)visualViewport.removeEventListener('resize',setVh);removeEventListener('resize',setVh)}
 function total(){return st.prompts.length+figList().length+DENSE.length*TAKES.length}
 
 function render(){
   if(stage&&stage.destroy)stage.destroy();stage=null;
   const body=$('calBody'),nf=figList().length;
-  $('calNav').hidden=true;$('calNav').innerHTML='';$('calNav').onclick=null;body.scrollTop=0;
+  $('calNav').hidden=true;$('calNav').innerHTML='';$('calNav').onclick=null;document.body.classList.remove('calnav-on');body.scrollTop=0;
   $('calProg').textContent=st.step<0?'':`${Math.min(st.step+1,total())} of ${total()}`;
   if(st.step<0){
     st.dense=st.dense||{};
@@ -310,7 +312,7 @@ function render(){
   st.step=total();
   body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Submit</b>, then send the file to the training computer the same way as last time (for example Mail or Messages to yourself).</p>
 <p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p>`;
-  const bar=$('calNav');bar.hidden=false;
+  const bar=$('calNav');bar.hidden=false;document.body.classList.add('calnav-on');
   bar.innerHTML=`<button class="btn" data-a="back">Back</button><span class="calhint">Your samples stay in this browser until you save them.</span><button class="btn primary" id="calSave2">Submit</button>`;
   $('calSave2').onclick=()=>save();bar.querySelector('[data-a="back"]').onclick=()=>{st.step=total()-1;saveDraft();render()};
 }
@@ -318,7 +320,7 @@ function render(){
 // action — "Next", or on the last step "Finish and submit" (keeps the step, shows the end and opens the save at once)
 function nav(body,onNext){
   stage.commit=onNext;   // keeps what is on screen (Next, Back, Save, Close, go)
-  const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;
+  const bar=$('calNav'),last=st.step>=total()-1;bar.hidden=false;document.body.classList.add('calnav-on');
   bar.innerHTML=`<button class="btn" data-a="back">Back</button><button class="btn" data-a="undo">Undo</button><button class="btn" data-a="erase" aria-pressed="false">Eraser</button><button class="btn" data-a="clear">Clear</button><span style="flex:1"></span><button class="btn" data-a="skip">Skip</button><button class="btn primary" data-a="next">${last?'Finish and submit':'Next'}</button>`;
   bar.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
     if(k==='erase'){const on=a.getAttribute('aria-pressed')!=='true';a.setAttribute('aria-pressed',String(on));a.classList.toggle('primary',on);a.textContent=on?'Eraser on':'Eraser';stage.setEraser&&stage.setEraser(on);return}
