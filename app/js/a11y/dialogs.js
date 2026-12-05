@@ -8,6 +8,8 @@
 'use strict';
 const FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const stack=[];
+// was the last input a key (show the focus ring) or a pointer (don't)?
+let lastKey=false;addEventListener('keydown',()=>{lastKey=true},true);addEventListener('pointerdown',()=>{lastKey=false},true);
 const visible=el=>!!(el.offsetWidth||el.offsetHeight||el.getClientRects().length);
 function label(modal,i){
   const sheet=modal.querySelector('.sheet')||modal;
@@ -35,7 +37,7 @@ function open(modal){
     if(modal.hidden||modal.contains(document.activeElement))return;
     const sheet=modal.querySelector('.sheet')||modal;
     const target=sheet.querySelector('[autofocus]')||[...sheet.querySelectorAll(FOCUSABLE)].find(visible)||sheet;
-    target.focus({preventScroll:true});
+    target.focus({preventScroll:true,focusVisible:lastKey});
   };
   into();requestAnimationFrame(into);
 }

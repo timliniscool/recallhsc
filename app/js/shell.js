@@ -45,6 +45,7 @@ document.addEventListener('pointerdown',e=>{if(!modeMenu.hidden&&!e.target.close
 const SIDE_KEY='essayRecall2.sideOff';
 let sideOff=root.classList.contains('side-off');
 const dockMQ=matchMedia('(min-width:1280px) and (hover:hover) and (pointer:fine)');
+let kbLast=false;addEventListener('keydown',()=>{kbLast=true},true);addEventListener('pointerdown',()=>{kbLast=false},true);
 const narrow=()=>!dockMQ.matches||body.classList.contains('hw'); // handwriting: a sheet too, every millimetre is paper
 function paintSide(){
   if(!narrow())body.classList.remove('side-open');
@@ -58,7 +59,7 @@ function paintSide(){
 function toggleSide(force,refocus){
   body.classList.add('side-anim');clearTimeout(toggleSide.t);toggleSide.t=setTimeout(()=>body.classList.remove('side-anim'),400); // only a tap animates the sheet (never a resize or the first frame)
   if(narrow()){const o=force==null?!body.classList.contains('side-open'):!!force;if(o)closeRail();body.classList.toggle('side-open',o);paintSide();
-    if(o)setTimeout(()=>{const a=$('side').querySelector('.nav.on')||$('btnCmdk');if(a)a.focus({preventScroll:true})},60);else if(refocus)$('btnSide').focus({preventScroll:true})}
+    if(o)setTimeout(()=>{const a=$('side').querySelector('.nav.on')||$('btnCmdk');if(a)a.focus({preventScroll:true,focusVisible:!!refocus&&kbLast})},60);else if(refocus)$('btnSide').focus({preventScroll:true})}
   else{sideOff=force==null?!sideOff:!force;try{localStorage.setItem(SIDE_KEY,sideOff?'1':'0')}catch(_){}paintSide();if(refocus)$(sideOff?'btnSide':'sideClose').focus({preventScroll:true})}
   requestAnimationFrame(()=>{try{placeCaret()}catch(_){}});
 }
@@ -135,7 +136,7 @@ $('statTabs').addEventListener('keydown',e=>{
   const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();
   statTab(tabs[(j+tabs.length)%tabs.length].dataset.st,true);
 });
-function statsShown(tab){let t=tab;if(!t)try{t=localStorage.getItem(ST_KEY)}catch(_){}statTab(t||'progress');try{renderSide()}catch(_){}scrollTo(0,0)}
+function statsShown(tab){{const r=$('ringPct');if(r)r._v=0} /* the big number counts up each time Stats opens */let t=tab;if(!t)try{t=localStorage.getItem(ST_KEY)}catch(_){}statTab(t||'progress');try{renderSide()}catch(_){}scrollTo(0,0)}
 
 /* ---------- command palette ----------
    Empty: a short list (recent picks, suggestions for right now, your essays). Typing: every match, best first, with the

@@ -425,11 +425,11 @@ body.kb .dock{position:fixed;left:var(--sx);right:0;top:0;bottom:auto;margin:0;z
 body.kb .center{padding-bottom:var(--dockh,72px)}
 body.kb :is(.updbar,.hwoffer,.betainvite,.pet){display:none!important}
 /* toast, tooltip, shortcuts */
-.toast{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);top:calc(var(--top-h) + 12px + env(safe-area-inset-top));bottom:auto;z-index:60;box-shadow:var(--pop);max-width:min(520px,calc(100vw - 32px));padding:10px 16px;border-radius:var(--r2);background:var(--ink);color:var(--bg);font:500 var(--t3)/1.4 var(--sans);opacity:0;transform:translate(-50%,6px);transition:opacity var(--fast),transform var(--fast) var(--ease);pointer-events:none;zoom:1}
+.toast{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);top:calc(var(--top-h) + 12px + env(safe-area-inset-top));bottom:auto;z-index:45;box-shadow:var(--pop);max-width:min(520px,calc(100vw - 32px));padding:10px 16px;border-radius:var(--r2);background:var(--ink);color:var(--bg);font:500 var(--t3)/1.4 var(--sans);opacity:0;transform:translate(-50%,6px);transition:opacity var(--fast),transform var(--fast) var(--ease);pointer-events:none;zoom:1}
 .toast{transform:translate(-50%,-6px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 body.kb .toast{top:calc(var(--vvt,0px) + var(--top-h) + 12px)}
-body:has(.modal:not([hidden])) .toast{z-index:45} /* under a dialog's dimming, never on top of the dialog itself */
+
 .tip{position:fixed;left:0;top:0;z-index:120;pointer-events:none;white-space:nowrap;padding:6px 9px;border-radius:7px;background:var(--ink);color:var(--bg);font:500 var(--t2)/1.2 var(--sans);opacity:0;transform:translateY(3px);transition:opacity var(--fast),transform var(--fast)}
 .tip.show{opacity:1;transform:none}
 .tip kbd{margin-left:6px;background:transparent;border-color:currentColor;color:inherit;opacity:.75}
@@ -605,29 +605,49 @@ body.reduce :is(.hwoffer,.betainvite,.updbar){animation:none}
 .hwo-t small,.bi-t small{font-size:var(--t3);color:var(--muted)}
 .bi-tag{display:inline-block;margin-left:6px;font:500 var(--t2)/1 var(--sans);color:var(--muted)}
 
-/* ---------- intro (first load only) ---------- */
-.intro{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:var(--bg);color:var(--ink);overflow:hidden;cursor:pointer;will-change:transform}
-.intro-c{padding:0 24px;text-align:center}
-.intro-word{display:flex;justify-content:center;margin:0;padding:0 0 .1em;overflow:hidden;font:400 clamp(56px,11vw,132px)/1 var(--serif);letter-spacing:-.04em}
-.intro-word span{display:inline-block;transform:translateY(110%)}
-.intro-word .hsc{font-style:italic;color:var(--accent-ink);letter-spacing:-.02em}
-.intro-tag{margin:22px 0 0;font:400 var(--t5)/1.4 var(--sans);color:var(--muted);opacity:0;transform:translateY(8px)}
-.intro-line{position:absolute;left:0;right:0;bottom:0;height:2px}
-.intro-line i{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%}
-.intro.go .intro-word span{animation:introUp .7s var(--d) cubic-bezier(.2,.8,.2,1) forwards}
-.intro.go .intro-tag{animation:introFade .5s .45s ease-out forwards}
-.intro.go .intro-line i{animation:lineRun 1.1s cubic-bezier(.65,0,.35,1) forwards}
-.intro.out{animation:wipe .56s cubic-bezier(.76,0,.24,1) forwards}
-.intro.skip{animation:wipe .24s cubic-bezier(.76,0,.24,1) forwards}
+/* ---------- the opening (every launch; js/intro.js) ----------
+   A dark curtain in both themes. 0–0.8 s the letters rise through a mask (with a slight tilt that settles), 0.5–1.4 s
+   a sky light sweeps across the word, the kicker and the line of copy slide up, a counter runs 00–100 along a hairline,
+   then at 1.45 s the curtain lifts (0.6 s) while the page underneath settles up into place. */
+.intro{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:#06111e;color:#f4f9ff;overflow:hidden;cursor:pointer;will-change:transform}
+.intro::before{content:"";position:absolute;inset:-20%;background:radial-gradient(40% 34% at 22% 26%,rgba(56,189,248,.2),transparent 70%),radial-gradient(36% 32% at 80% 76%,rgba(129,140,248,.16),transparent 72%);opacity:0;transform:scale(1.08)}
+.intro-c{position:relative;padding:0 24px;text-align:center}
+.intro-kicker,.intro-tag{margin:0;overflow:hidden}
+.intro-kicker span,.intro-tag span{display:inline-block;transform:translateY(110%);opacity:0}
+.intro-kicker{margin-bottom:18px;font:600 var(--t2)/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7dd3fc}
+.intro-word{position:relative;display:flex;justify-content:center;margin:0;padding:0 .04em .12em;overflow:hidden;font:400 clamp(60px,12vw,148px)/1 var(--serif);letter-spacing:-.045em}
+.intro-word span{display:inline-block;transform:translateY(115%) rotate(7deg);transform-origin:0 100%}
+.intro-word .hsc{font-style:italic;color:#7dd3fc;letter-spacing:-.02em}
+.intro-sweep{position:absolute;top:-10%;bottom:-10%;left:0;width:55%;background:linear-gradient(100deg,transparent 0%,rgba(186,230,253,.08) 30%,rgba(224,242,254,.42) 50%,rgba(186,230,253,.08) 70%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 70%,transparent);transform:translateX(-190%) skewX(-14deg);pointer-events:none}
+.intro-tag{margin-top:22px;font:400 var(--t5)/1.4 var(--sans);color:rgba(244,249,255,.7)}
+.intro-count{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:22px;font:500 var(--t3)/1 var(--sans);font-variant-numeric:tabular-nums;color:rgba(244,249,255,.72);opacity:0}
+.intro-line{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(244,249,255,.08)}
+.intro-line i{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#a5b4fc);transform:scaleX(0);transform-origin:0 50%}
+.intro.go::before{animation:introGlow 1.6s cubic-bezier(.22,1,.36,1) forwards}
+.intro.go .intro-word span{animation:introUp .8s var(--d) cubic-bezier(.22,1,.36,1) forwards}
+.intro.go .intro-sweep{animation:introSweep .9s .55s cubic-bezier(.65,0,.35,1) forwards}
+.intro.go .intro-kicker span{animation:introFade .6s .2s cubic-bezier(.22,1,.36,1) forwards}
+.intro.go .intro-tag span{animation:introFade .6s .62s cubic-bezier(.22,1,.36,1) forwards}
+.intro.go .intro-count{animation:introCount .3s .1s ease-out forwards}
+.intro.go .intro-line i{animation:lineRun 1.35s cubic-bezier(.65,0,.35,1) forwards}
+.intro.out{animation:wipe .6s cubic-bezier(.76,0,.24,1) forwards}
+.intro.out .intro-c{animation:introLift .6s cubic-bezier(.76,0,.24,1) forwards}
+.intro.skip{animation:wipe .26s cubic-bezier(.76,0,.24,1) forwards}
+/* the app underneath settles up as the curtain lifts */
+html.introout .shell{animation:appIn .7s .05s cubic-bezier(.22,1,.36,1) both}
 @keyframes introUp{to{transform:none}}
 @keyframes introFade{to{opacity:1;transform:none}}
+@keyframes introGlow{to{opacity:1;transform:none}}
+@keyframes introSweep{to{transform:translateX(260%) skewX(-14deg)}}
+@keyframes introCount{to{opacity:1}}
+@keyframes introLift{to{transform:translateY(-40px);opacity:0}}
 @keyframes lineRun{to{transform:scaleX(1)}}
 @keyframes wipe{to{transform:translateY(-100%)}}
+@keyframes appIn{from{transform:translateY(24px);opacity:.4}}
 
 /* ---------- reduced motion, lighter visuals, high contrast ---------- */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 body.reduce *,body.reduce *::before,body.reduce *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-body.lite *,body.lite *::before,body.lite *::after{animation:none!important}
 body.lite #caret{animation:blink 1.05s steps(1) infinite!important}
 body.lite #bg{display:none}
 body.hc :focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px}
@@ -653,10 +673,6 @@ body.hw .prompt{padding-bottom:20px}
 .hwsheet.lined .hwpage{background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rule) - 1px),rgba(40,70,160,.18) calc(var(--rule) - 1px) var(--rule));background-position:0 var(--rule0)}
 .hwpage::before{content:"";position:absolute;top:0;bottom:0;left:var(--margin);width:1.5px;background:rgba(200,50,40,.28);pointer-events:none}
 #hwCanvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
-.hwload{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:200;padding-bottom:env(safe-area-inset-bottom);box-sizing:content-box;display:flex;align-items:center;justify-content:center;height:32px;overflow:hidden;background:var(--surface-2);color:var(--ink-2);border-top:1px solid var(--line);font:500 var(--t3)/1 var(--sans)}
-.hwload[hidden]{display:none}
-.hwload i{position:absolute;left:0;top:0;bottom:0;width:4%;background:var(--accent);opacity:.16}
-.hwload span{position:relative;padding:0 12px;text-align:center}
 .hwscan{position:absolute;inset:0;pointer-events:none}
 .hwl{position:absolute;border-radius:var(--r2);transition:background-color var(--med),box-shadow var(--med)}
 .hwl i{position:absolute;inset:0;border-radius:var(--r2);overflow:hidden}
@@ -833,4 +849,98 @@ body.hw .pet{bottom:12px;left:calc(var(--sx) + 8px)}body.hw .pet canvas{width:48
 .lockin b{position:absolute;left:calc(var(--sx) + (100vw - var(--sx)) / 2);top:calc(var(--top-h) + 18px);padding:8px 14px;border-radius:var(--r2);background:var(--surface);border:1px solid var(--accent-line);box-shadow:var(--pop);font:600 var(--t3)/1 var(--sans);color:var(--accent-ink);opacity:0;transform:translate(-50%,6px);animation:lockTag 1.4s var(--ease) forwards}
 @keyframes lockRipple{0%{opacity:0;transform:scale(.1)}15%{opacity:.9}100%{opacity:0;transform:scale(var(--s,20))}}
 @keyframes lockTag{0%{opacity:0;transform:translate(-50%,6px)}20%,70%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-4px)}}
-body.reduce .lockin,body.lite .lockin{display:none}
+body.reduce .lockin{display:none}
+
+/* ---------- motion system ----------
+   Durations: --dur-1 (presses, hovers) .12s · --dur-2 (small things appearing) .2s · --dur-3 (content changing, menus)
+   .34s · --dur-4 (sheets, celebrations) .52s. Easing: --ease-out for things arriving, --ease-in-out for things moving
+   across, --spring (a small overshoot) for sheets, dialogs, the palette and confirmations.
+   Only transform and opacity animate. Reduced motion: nothing moves. Lighter visuals: the same cheap motion, without
+   the glow, blur or the background canvas. */
+:root{--dur-1:.12s;--dur-2:.2s;--dur-3:.34s;--dur-4:.52s;--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);--spring:cubic-bezier(.34,1.45,.64,1)}
+
+/* presses: everything you tap gives a little */
+.btn,.tb,.ibtn,.tbtn,.xbtn,.nav,.mitem,.mopt,.co,.q,.ch,.eitem,.dot,.sbig,.stab,.ptab{transition:transform var(--dur-1) var(--ease-out),background-color var(--fast),border-color var(--fast),color var(--fast)}
+:is(.btn,.tb,.ibtn,.tbtn,.xbtn,.mitem,.ch,.sbig):active:not(:disabled){transform:scale(.96)}
+:is(.nav,.mopt,.co,.eitem,.dot):active{transform:scale(.985)}
+
+/* a new step: the old text drifts up and fades (a copy), the new one rises in just after */
+.prompt.ghost{position:absolute;z-index:1;margin:0;pointer-events:none;animation:leave var(--dur-3) var(--ease-in-out) forwards}
+@keyframes leave{to{opacity:0;transform:translateY(-14px)}}
+.prompt.enter{animation:enter var(--dur-4) .08s var(--ease-out) both}
+@keyframes enter{from{opacity:0;transform:translateY(14px)}}
+.queue .q.cur::after{animation:qline var(--dur-3) var(--ease-out)}
+@keyframes qline{from{transform:scaleX(0)}}
+
+/* Check, right: the answer box confirms with a sweep along its bottom edge, the tick pops, the result slides in */
+.typebox.ok{animation:okLift var(--dur-4) var(--spring)}
+@keyframes okLift{40%{transform:translateY(-3px)}}
+.typebox.ok::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ok);transform-origin:0 50%;animation:sweep var(--dur-4) var(--ease-out) both;pointer-events:none}
+@keyframes sweep{from{transform:scaleX(0)}}
+.resmsg{animation:resIn var(--dur-3) var(--ease-out) both}
+.resmsg.ok .ic{animation:tick var(--dur-4) .08s var(--spring) both}
+@keyframes resIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes tick{from{transform:scale(0) rotate(-30deg)}}
+.foot>.btn{animation:resIn var(--dur-3) .06s var(--ease-out) both}
+/* Check, wrong: a gentle shake, then the words that slipped light up one after another */
+.typebox.bad{animation:shake .42s var(--ease-out)}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.diff :is(.sub,.del){animation:slip .6s var(--ease-out) both;animation-delay:calc(var(--i,0) * 60ms + .1s)}
+@keyframes slip{from{opacity:.35;transform:translateY(3px)}}
+
+/* the strip: a sentence just learnt pops into the accent */
+.sp i.pop{animation:tickPop var(--dur-4) var(--spring)}
+@keyframes tickPop{0%{transform:scaleY(1);background:var(--track,var(--line))}40%{transform:scaleY(2.2)}100%{transform:none}}
+/* "Sentence 4 of paragraph 2 learnt": a quiet chip that rises under the position and goes */
+.where{position:relative}
+.learnt{position:absolute;right:0;top:calc(100% + 2px);z-index:3;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r2);background:var(--accent-soft);color:var(--accent-ink);font:600 var(--t2)/1.2 var(--sans);opacity:0;transform:translateY(6px) scale(.96);pointer-events:none}
+.learnt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.learnt.show{animation:chip 2.2s var(--ease-out) forwards}
+@keyframes chip{0%{opacity:0;transform:translateY(6px) scale(.96)}12%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+
+/* pages and modes: a short crossfade-and-rise when the view changes */
+body.view-mem #viewMem .center,body.view-stats #viewStats .page,body.view-guide #viewGuide .gwrap{animation:viewIn var(--dur-3) var(--ease-out)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}}
+.stpanel:not([hidden]),.spanel:not([hidden]){animation:viewIn var(--dur-3) var(--ease-out)}
+
+/* sheets, dialogs and the palette arrive with a spring; menus drop in */
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}}
+.sheet{animation:rise var(--dur-4) var(--spring)}
+.modal{animation:fadeIn var(--dur-2) var(--ease-out)}
+.menu-pop{animation:menuIn var(--dur-2) var(--ease-out)}
+@keyframes menuIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+body.rail-open .rail{animation:railIn var(--dur-4) var(--ease-out)}
+/* toasts slide down from the header */
+.toast{transition:opacity var(--dur-2) var(--ease-out),transform var(--dur-3) var(--spring);transform:translate(-50%,-14px)}
+
+/* lighter visuals: keep the motion, drop what's costly (no infinite shimmer, no glow, no background canvas) */
+body.lite .hwl.now i::after{animation:none;width:100%;opacity:.4}
+body.lite .intro::before{display:none}
+
+/* ---------- the handwriting reader's progress card ---------- */
+.hwload{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);bottom:max(16px,env(safe-area-inset-bottom));z-index:210;width:min(460px,calc(100vw - 32px));padding:14px 16px 12px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);box-shadow:var(--sheet-pop,var(--pop));transform:translateX(-50%);animation:cardUp var(--dur-4) var(--spring)}
+body.view-mem:not(.hw) .hwload{bottom:calc(var(--dockh,72px) + 16px)}
+.hwload[hidden]{display:none}
+@keyframes cardUp{from{opacity:0;transform:translate(-50%,16px) scale(.97)}}
+.hwl-top{display:flex;align-items:baseline;gap:12px}
+.hwl-stage{flex:1;min-width:0;font:600 var(--t4)/1.3 var(--sans);color:var(--ink)}
+.hwl-pct{font:600 var(--t6)/1 var(--sans);color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.hwl-bar{position:relative;height:6px;margin:10px 0 8px;border-radius:3px;background:var(--track,var(--line));overflow:hidden}
+.hwl-bar i{position:absolute;inset:0;background:var(--accent);border-radius:3px;transform:scaleX(.02);transform-origin:0 50%;transition:transform .3s var(--ease-out)}
+.hwload.prepare .hwl-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:hwShine 1.2s var(--ease-in-out) infinite}
+@keyframes hwShine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+body.lite .hwload.prepare .hwl-bar i::after{animation:none;display:none}
+.hwl-sub{font:400 var(--t2)/1.4 var(--sans);color:var(--muted)}
+
+/* ---------- review fixes ---------- */
+@media (pointer:coarse){.kbonly-li{display:none}}                          /* help: keyboard shortcuts only where there's a keyboard */
+#st-live.empty :is(.bigstat,.sh,#spark){display:none}                        /* "This session" with nothing yet: just the sentence */
+body.hwmarked #hwDone{display:none}                                          /* after marking, Next is in the result line */
+body.drill .sp i.cur{height:6px;margin-top:0;background:var(--ink-2);opacity:.7;border-radius:3px} /* the paragraph you're recalling, without heavy black blocks */
+/* handwriting toolbar on narrower screens (portrait iPad): icons only, so Check never falls off the edge */
+@media (max-width:1000px){
+  body.hw .hwbar{gap:2px}
+  body.hw .hwbar .btn:not(.primary){font-size:0;gap:0;padding:0 11px}
+  body.hw .hwbar .btn:not(.primary) .ic{width:19px;height:19px}
+  body.hw .hwbar #hwDone{min-width:104px}
+}

@@ -232,7 +232,7 @@ gbHud();
 const mb=$('modeBadge');if(mb)mb.textContent=attemptMode!=='standard'?MODES[attemptMode].label:'';
 const x=SENTS[Math.min(S.g,SENTS.length-1)],chip=$('chip');
 chip.className='chip'+(task.type==='para'||task.type==='unit'||task.type==='sent'||task.type==='motif'||task.type==='mix'?' para':task.type==='essay'?' essay':'');
-chip.textContent=task.drill?(task.drill==='para'?`Paragraph mode · ${task.p+1} of ${PARAS.length}`:'Full essay mode'):task.type==='build'?(task.half?`Half ${task.half} of 2 · chunk ${task.k} of ${task.n}`:`Build · chunk ${task.k} of ${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
+chip.textContent=task.drill?(task.drill==='para'?`Paragraph mode · ${task.p+1} of ${PARAS.length}`:'Full essay mode'):task.type==='build'?(task.half?`${task.half===1?'First':'Second'} half · chunk ${task.k} of ${task.n}`:`Chunk ${task.k} of ${task.n}`):task.type==='motif'?'Motif':task.type==='mix'?(MIX[task.kind]||['Recall'])[0]:task.type==='sent'?'Whole sentence':task.type==='unit'?unitLabel(task,true):task.type==='para'?(task.rep===1?'Full paragraph':'Paragraph so far'):(essayKind(ACTIVE)==='creative'?'Whole piece so far':'Whole essay so far');
 // the header's position read-out: paragraph, sentence, chunk (small tabular figures)
 const pp=task.drill==='para'?task.p:x.p;
 $('ctx').innerHTML=task.drill==='essay'?`<span class="pn">Whole essay</span><span class="ps">${PARAS.length} paragraphs, ${SENTS.length} sentences</span>`:task.drill==='para'?`<span class="pn">Paragraph ${pp+1}</span><span class="ps">${PARAS[pp].length} sentences</span>`:
@@ -261,8 +261,39 @@ const A=SENTS[t.a],B=SENTS[t.b];
 if(A.p===B.p)return `¶${A.p+1}, sentence${A.s===B.s?'':'s'} ${A.s+1}${A.s===B.s?'':'–'+(B.s+1)}`;
 return `¶${A.p+1}.${A.s+1} → ¶${B.p+1}.${B.s+1}`;
 }
+/* ---------- motion: small helpers (css does the rest; see the motion tokens in app.css) ----------
+   Reduced motion: nothing moves (values just change). Lighter visuals: the same cheap transform/opacity motion. */
+const still=()=>!!self.RECALL_REDUCE;
+// a number counts up (or down) to its new value instead of jumping
+function countTo(el,to,suffix){
+  if(!el)return;const from=el._v;el._v=to;cancelAnimationFrame(el._raf); // a newer value replaces a count still running
+  if(from==null||from===to||still()||document.hidden){el.textContent=to+suffix;return}
+  const t0=performance.now(),D=Math.min(900,260+Math.abs(to-from)*40);cancelAnimationFrame(el._raf);
+  const f=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=Math.round(from+(to-from)*e)+suffix;if(k<1)el._raf=requestAnimationFrame(f)};
+  el._raf=requestAnimationFrame(f);
+}
+self.countTo=countTo;
+// a sentence or paragraph just learnt: its ticks pop, a quiet chip says so, Don reacts
+let POP=new Set();
+function celebrateLearnt(gs){
+  POP=new Set(gs);
+  const paras=[...new Set(gs.map(g=>SENTS[g].p))].filter(p=>PARAS[p].every((_,s)=>S.learned[PSTART[p]+s]));
+  const el=$('learnt');if(!el)return;
+  const g=gs[gs.length-1],x=SENTS[g];
+  el.textContent=paras.length?`Paragraph ${paras[paras.length-1]+1} learnt`:gs.length>1?`${gs.length} sentences learnt`:`Sentence ${x.s+1} of paragraph ${x.p+1} learnt`;
+  el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200);
+  if(paras.length){Pet.event('para');if(!still()&&!(task.rep===1&&tries===1&&!retain))confetti(false)} // a full paragraph right first go has its own
+}
+let promptTask=null;
 function renderPrompt(){
 prompt.classList.remove('veil');
+// a new step: the old text drifts up and fades while the new one rises in (a copy, so the state changes at once)
+if(promptTask&&promptTask!==task&&prompt.textContent.trim()&&!still()&&prompt.offsetParent){
+  const gh=prompt.cloneNode(true);gh.removeAttribute('id');gh.classList.remove('enter','veil');gh.classList.add('ghost');gh.setAttribute('aria-hidden','true');
+  gh.style.top=prompt.offsetTop+'px';gh.style.left=prompt.offsetLeft+'px';gh.style.width=prompt.offsetWidth+'px';
+  prompt.parentNode.appendChild(gh);setTimeout(()=>gh.remove(),360);
+}
+promptTask=task;
 prompt.classList.remove('enter');void prompt.offsetWidth;prompt.classList.add('enter');
 if(task.type==='build'){
 prompt.innerHTML=task.shown.map((p,i)=>i===task.shown.length-1?`<mark>${esc(p)}</mark>`:`<span class="old">${esc(p)}</span>`).join(' ')+
@@ -278,12 +309,12 @@ prompt.innerHTML=`<div class="recall"><div class="ico">${ic(task.drill==='essay'
 function renderTyped(){
 typedEl.textContent=typed;
 typebox.classList.toggle('empty',!typed);
-$('phd').textContent=task&&task.type==='build'?'Start typing…':'Type from memory…';
+$('phd').textContent=(task&&task.type==='build'?'Start typing…':'Type from memory…')+(TOUCH_ONLY()&&!document.activeElement.isSameNode(ta)?' (tap here for the keyboard)':'');
 requestAnimationFrame(placeCaret);
 const U=tokens(typed).length,N=task?task.T.length:1;
 $('meterFill').style.transform=`scaleX(${Math.min(1,U/N)})`;
 $('btnCheck').disabled=!(phase==='type'&&typed.trim());
-const wc=document.querySelector('.foot .wc');if(wc)wc.textContent=`${U} / ${N} words`;
+const wc=document.querySelector('.foot .wc');if(wc)wc.textContent=`${U} of ${N} words`;
 }
 function placeCaret(){
 // centre the caret on the marker's own text box, so it lines up whatever the font or line height
@@ -309,7 +340,7 @@ $('btnCheck').hidden=phase!=='type'; // one strong action in the dock: Check whi
 function renderQueue(){
 if(task&&task.drill){$('queue').innerHTML=task.drill==='para'?'<span class="lbl">Paragraphs</span>'+PARAS.map((_,p)=>`<button class="q ${p<task.p?'done':''} ${p===task.p?'cur':''}" data-p="${p}" title="Paragraph ${p+1}">¶${p+1}</button>`).join(''):'';return}
 $('queue').innerHTML='<span class="lbl">This sentence</span>'+queue.map((t,i)=>{
-const l=t.type==='build'?(t.gk||t.k):t.type==='motif'?'Motif':t.type==='mix'?(MIX[t.kind]||['Recall'])[0]:t.type==='sent'?'Sentence':t.type==='unit'?unitLabel(t,true):t.type==='para'?(t.rep===1?'Full ¶':'¶ so far'):'Essay';
+const l=t.type==='build'?(t.gk||t.k):t.type==='motif'?'Motif':t.type==='mix'?(MIX[t.kind]||['Recall'])[0]:t.type==='sent'?'Sentence':t.type==='unit'?unitLabel(t,true):t.type==='para'?(t.rep===1?'Whole paragraph':'Paragraph so far'):'Essay';
 const tt=t.type==='build'?`${t.half?'Half '+t.half+' · ':''}Chunk ${t.k}/${t.n}: ${t.shown[t.shown.length-1]}`:t.type==='motif'?`Motif: “${t.phrase}”`:t.type==='mix'?'Recall '+(MIX[t.kind]||['',''])[1]:t.type==='sent'?'Whole sentence recall':t.type==='unit'?unitLabel(t):t.type==='para'?'Paragraph recall':'Whole essay recall';
 return `<button class="q ${i<S.ti?'done':''} ${i===S.ti?'cur':''}" data-i="${i}" title="${esc(tt)}">${l}</button>`;
 }).join('');
@@ -474,7 +505,7 @@ self.LiveLine=LiveLine;
 const IS_PHONE_UA=/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent);
 function renderLiveLine(){
 const el=$('liveLine');if(!el)return;
-const on=LiveLine.on()&&!!task;el.hidden=!on;document.body.classList.toggle('live-on',on);if(!on)return;
+const on=LiveLine.on()&&!!task&&(SESS.att>0||!!t0||SESS.secs>0);el.hidden=!on;document.body.classList.toggle('live-on',on);if(!on)return;
 const typingNow=phase==='type'&&t0;
 let wpm=SESS.lastWpm,acc=SESS.lastAcc,typing=false;
 if(typingNow){const el2=(performance.now()-t0)/1000;wpm=el2>2?typed.length/5/(el2/60):null;acc=L.acc;typing=lastKey&&performance.now()-lastKey<1500}
@@ -490,7 +521,7 @@ $('liveDot').classList.toggle('on',!!typing);
 // Stats > This session: a summary of this visit that still makes sense when read afterwards
 const avg=SESS.wpmN?Math.round(SESS.wpmSum/SESS.wpmN):null;
 $('lWpm').textContent=avg==null?'—':avg;
-$('lPeak').textContent=SESS.best?`best run ${SESS.best} in a row`:'';
+$('st-live').classList.toggle('empty',!SESS.att);$('lPeak').textContent=SESS.best?`best run ${SESS.best} in a row`:'';
 $('sessNote').textContent=SESS.att?`${SESS.att} check${SESS.att>1?'s':''} this visit, ${SESS.pass} passed, over ${fmtS(SESS.secs)} of practice.`:'Nothing checked yet this visit. Answer a step and your speed, match and run of passes show up here. To see them while you practise, switch on Live stats in View.';
 const cells=SESS.att?[
 ['Checks',SESS.att],
@@ -586,7 +617,9 @@ st.pass++;st.tasks++;if(task.type==='essay')st.cps++;if(self.track){track('study
 if(U.length>=4){st.wpmSum+=wpm;st.wpmN++;st.bestWpm=Math.max(st.bestWpm,wpm)}
 // a sentence counts as learned once it has been built right to the end (for a long sentence: the last chunk of half 2);
 // the whole-sentence and paragraph recalls after that are consolidation, so skipping one never undoes the progress
+const wasLearnt=[];for(let g=task.a;g<=task.b;g++)wasLearnt.push(!!S.learned[g]);
 if(task.type!=='build'||(task.k===task.n&&(!task.half||task.half===2)))for(let g=task.a;g<=task.b;g++)S.learned[g]=true;
+{const fresh=[];for(let g=task.a;g<=task.b;g++)if(S.learned[g]&&!wasLearnt[g-task.a])fresh.push(g);if(fresh.length)celebrateLearnt(fresh)}
 // partial credit for the sentence being built. Only ever moves forward: a chunk passed after going Back into a sentence
 // that's already learnt (or an earlier one) must not replace the credit for the sentence in progress, or % memorised
 // would drop and come back again
@@ -598,7 +631,7 @@ if(task.rep===1&&tries===1&&!retain)confetti(false); // a full paragraph, first 
 Game.pass(task,r.ok);gbHud();
 if(motionOn()&&window.bgBurst){const r2=card.getBoundingClientRect();bgBurst(r2.left+r2.width/2,r2.top+r2.height/2)}
 showDiff(r,U,true,res);
-const stats=`<span class="resmsg ok">${ic('check')}${pct===100?'Perfect':pct+'% match'}</span><span>${wpm} wpm</span><span>${(secs/Math.max(1,task.T.length)).toFixed(2)} s/word</span>${tries>1?`<span>Try ${tries}</span>`:''}<span class="spacer"></span>`;
+const stats=`<span class="resmsg ok">${ic('check')}${pct===100?'Perfect':pct+'% match'}</span><span>${wpm} wpm</span><span>${(secs/Math.max(1,task.T.length)).toFixed(2)} s/word</span>${tries>1?`<span>${['','','2nd','3rd'][tries]||tries+'th'} go</span>`:''}<span class="spacer"></span>`;
 save();renderSide();
 announce(`Passed, ${pct}% match.${task.type==='build'?'':' Press Enter to continue.'}`);
 if(task.type==='build'){
@@ -618,7 +651,7 @@ SESS.streak=0;
 phase='fail';typebox.classList.add('bad');card.classList.add('flash-bad');Pet.event('fail');Game.fail();
 showDiff(r,U,false,res);
 const qFail=res.quote&&res.quote.bad.length&&r.acc*100>=SET.strict;
-renderFoot(`<span class="resmsg bad">${ic('x')}${pct}% · ${qFail?`${res.quote.bad.length} quote word${res.quote.bad.length>1?'s':''} wrong`:'need '+SET.strict+'%'}</span><span>${firstErr>=0?'First slip at word '+(firstErr+1):''}</span><span class="spacer"></span>
+renderFoot(`<span class="resmsg bad">${ic('x')}${pct}% match · ${qFail?`${res.quote.bad.length} quote word${res.quote.bad.length>1?'s':''} wrong`:SET.strict+'% to pass'}</span><span>${firstErr>=0?'First slip: word '+(firstErr+1):''}</span><span class="spacer"></span>
 <button class="btn small" id="bSkip">Skip <kbd>Tab</kbd></button><button class="btn primary" id="bRetry">${ic('retry')}Retry <kbd>Enter</kbd></button>`);
 $('bRetry').onclick=settled(()=>retry());$('bSkip').onclick=settled(()=>skip());
 announce(`Not yet: ${pct}% match${qFail?', with a quote slip':''}, need ${SET.strict}%. ${r.ops.filter(o=>o.op==='sub').length} wrong, ${r.ops.filter(o=>o.op==='del').length} missed. Press Enter to retry.`);
@@ -642,9 +675,10 @@ ptr=ii+1;
 flush(its.length);
 prompt.classList.remove('veil');
 const has=k=>r.ops.some((o,i)=>o.op===k&&(k!=='ins'||i<r.ops.length-r.trail));
-const keys=[has('sub')&&'<span><i class="lg-sub"></i>wrong word (yours crossed out)</span>',has('del')&&'<span><i class="lg-del"></i>missed</span>',has('ins')&&'<span><i class="lg-ins"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
-const note=passed?(keys?'Passed. Have a quick look at what slipped.':'Nailed it.'):'Have a read, then go again.';
+const keys=[has('sub')&&'<span><i class="lg-sub"></i>wrong word (yours is crossed out)</span>',has('del')&&'<span><i class="lg-del"></i>missed</span>',has('ins')&&'<span><i class="lg-ins"></i>extra</span>',r.trail&&`<span><i class="lg-ahead"></i>${WRITING()?'written':'typed'} ahead (doesn’t count)</span>`,qbad.size&&'<span><i class="lg-q"></i>quote slip</span>'].filter(Boolean).join('');
+const note=passed?(keys?'Passed. Have a quick look at what slipped.':''):'Have a read, then go again.';
 prompt.innerHTML=`<div class="diff">${html}</div><div class="legend">${keys}<span>${note}</span></div>`;
+prompt.querySelectorAll('.diff .sub,.diff .del').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,12))); // the slips light up one after another
 }
 function advance(){clearTimeout(passT);passT=0;$('card').classList.remove('flash-ok');if(phase==='ok'||phase==='review')next()}
 /* Back one step (Ctrl+Z on an empty box, or the ← button). In the box itself Ctrl+Z keeps its normal
@@ -714,6 +748,7 @@ $('btnCheck').onclick=()=>{checkTapAt=performance.now();if(phase==='type'&&typed
 
 /* ---------- tap-to-pick mode (phones): choose each next word from three ---------- */
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+const TOUCH_ONLY=()=>matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
 const choiceOn=()=>SET.choice==null?IS_PHONE:!!SET.choice;
 let cIdx=0,cWords=[],VOCAB=null,VOCAB_FOR=null;
 function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice();applyChoice();if(phase==='type'){cIdx=0;typed='';taSet('');renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
@@ -858,14 +893,14 @@ const lw=learnedWords(),pct=Math.min(1,lw/TOTALW),P=Math.round(pct*100),left=Mat
 const sDone=SENTS.filter((_,g)=>S.learned[g]).length;
 const paraDone=PARAS.filter((ss,p)=>ss.every((_,s)=>S.learned[PSTART[p]+s])).length;
 // Stats › Progress: one big number, three facts, a sentence that says what it means
-$('ringPct').textContent=P+'%';
+countTo($('ringPct'),P,'%');
 $('wordsLeft').textContent=left.toLocaleString();
 $('sentDone').textContent=`${sDone} of ${SENTS.length}`;
 $('paraDone').textContent=`${paraDone} of ${PARAS.length}`;
 $('leftPct').textContent=!SENTS.length?'':P>=100?'Every sentence is learnt. Keep it fresh with a full-essay recall now and then.':P===0?`Nothing memorised yet. ${SENTS.length} sentences and ${TOTALW.toLocaleString()} words to go, a few words at a time.`:`${100-P}% to go: about ${left.toLocaleString()} words across ${SENTS.length-sDone} sentences.`;
-$('topPct').textContent=P+'% memorised';
+countTo($('topPct'),P,'% memorised');$('topPct').dataset.pct=P;
 // the compact read-outs (Focus off)
-$('mpPct').textContent=P+'%';$('mpBar').style.transform=`scaleX(${pct})`;
+countTo($('mpPct'),P,'%');$('mpBar').style.transform=`scaleX(${pct})`;
 $('mpMeta').innerHTML=`<span><b>${left.toLocaleString()}</b> words to go</span><span><b>${sDone}</b> of ${SENTS.length} sentences</span><span><b>${paraDone}</b> of ${PARAS.length} paragraphs</span>`;
 $('mapMeta').textContent=SENTS.length?`${sDone} of ${SENTS.length} learnt`:'';
 // by paragraph
@@ -927,7 +962,7 @@ $('mdHist').innerHTML=st.hist.map(([a,p])=>`<i class="${p?'':'f'}" style="height
 $('mdAvg').textContent=st.att?`average ${Math.round(st.accSum/st.att*100)}%`:'';
 const drillP=task&&task.drill==='para'?task.p:-1,ahead=g=>SET.study==='chunks'?g===S.g&&phase!=='done':drillP>=0&&SENTS[g].p===drillP;
 // the strip: every sentence as a tick, grouped by paragraph (learnt in the accent, the current one in ink)
-$('strip').innerHTML=PARAS.map((ss,p)=>`<span class="sp" style="--n:${ss.length}">${ss.map((_,s)=>{const g=PSTART[p]+s;return `<i class="${S.learned[g]?'l':''}${ahead(g)?' cur':''}"></i>`}).join('')}</span>`).join('');
+$('strip').innerHTML=PARAS.map((ss,p)=>`<span class="sp" style="--n:${ss.length}">${ss.map((_,s)=>{const g=PSTART[p]+s;return `<i class="${S.learned[g]?(POP.has(g)?'l pop':'l'):''}${ahead(g)?' cur':''}"></i>`}).join('')}</span>`).join('');;POP=new Set()
 $('stripOpen').setAttribute('aria-label',`Open the outline: ${sDone} of ${SENTS.length} sentences learnt`);
 // the outline (on demand): each paragraph and its sentences in full, tap one to go there
 $('map').innerHTML=PARAS.map((ss,p)=>{const n=ss.filter((_,s)=>S.learned[PSTART[p]+s]).length;
@@ -1003,7 +1038,7 @@ applyPanels();
 /* Focus on: two thin sky rings spread out from the switch and a quiet 'Locked in' settles near the top, then go (about
    1.2 s). Transform and opacity only, no blur, so it's cheap on old iPads; skipped with reduced motion or lighter visuals. */
 function lockIn(x,y){
-if(document.body.classList.contains('reduce')||document.body.classList.contains('lite')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+if(document.body.classList.contains('reduce')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 document.querySelectorAll('.lockin').forEach(n=>n.remove());
 const far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
 const o=document.createElement('div');o.className='lockin';o.setAttribute('aria-hidden','true');
@@ -1384,7 +1419,7 @@ function measureKey(t0){
   requestAnimationFrame(()=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{
     keyLag.push(performance.now()-t0);if(keyLag.length>20)keyLag.shift();
     if(keyLag.filter(x=>x>50).length>=6){try{localStorage.setItem(LITE_KEY,'1')}catch(_){}applyA11y();
-      if(self.toast)toast('Switched to lighter visuals so typing stays quick (Settings › Display)');if(self.track)track('auto-lite')}
+      if(self.toast)toast('Typing felt slow here, so lighter visuals are on now. Change it in Settings › Display.');if(self.track)track('auto-lite')}
   };ch.port2.postMessage(0)});
 }
 const motionOn=()=>SET.motion&&!self.RECALL_REDUCE&&!self.RECALL_LITE; // background motion: user switch AND not reduced motion AND not lighter visuals
@@ -1424,7 +1459,7 @@ const fill=el=>el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100
 const R=(id,key,fmt,rebuild)=>{const el=$(id),o=$('o'+id.slice(1));el.value=SET[key];o.textContent=fmt(SET[key]);fill(el);
 el.oninput=()=>{SET[key]=+el.value;o.textContent=fmt(SET[key]);fill(el);saveSettings()};
 if(rebuild)el.onchange=()=>{S.ti=0;if(phase!=='done')loadTask()}};
-R('sDelay','delay',v=>v+'s');R('sStrict','strict',v=>v+'%');R('sPhrase','phrase',v=>v+'w',true);
+R('sDelay','delay',v=>v+'s');R('sStrict','strict',v=>v+'%');R('sPhrase','phrase',v=>v+(v==1?' word':' words'),true);
 const C=(id,key)=>{const el=$(id);el.checked=SET[key];el.onchange=()=>{SET[key]=el.checked;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()}};
 C('sMotion','motion');
 const CS=(id,key)=>seg2(id,()=>SET[key],v=>{SET[key]=v;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()});

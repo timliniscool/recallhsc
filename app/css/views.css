@@ -31,7 +31,8 @@
 .pbar b{color:var(--ink);font-weight:500}
 .pbar .t{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
 .pbar .t i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left}
-.pbar.full .t i{background:var(--ink)}
+.pbar.full .t i{background:var(--accent-strong)}
+.pbar.full b::after{content:"  ·  learnt";font-weight:400;color:var(--muted);white-space:pre}
 .pbar .n{text-align:right}
 /* figures: a value and what it means, in a loose grid. No boxes. */
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 32px}

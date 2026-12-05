@@ -73,12 +73,12 @@ pad.innerHTML=`<div class="hwsheet lined" id="hwSheet"><div class="hwpage" id="h
 <div class="hwbar"><span class="hwnote" id="hwNote" role="status"></span>
 <button class="btn small" id="hwPaper" type="button" aria-label="Paper style"></button>
 <button class="btn small" id="hwUndo" type="button" title="Undo the last stroke"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
-<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off."><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Eraser</button><button class="btn small" id="hwClear" type="button">Clear</button>
+<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off."><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Eraser</button><button class="btn small" id="hwClear" type="button" title="Clear the whole sheet"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
 <button class="btn small" id="hwRetry" type="button" title="Clear the sheet and try this again"><svg class="ic" aria-hidden="true"><use href="#i-retry"/></svg>Retry</button>
-<button class="btn small" id="hwType" type="button" title="Back to typing"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
+<button class="btn small" id="hwType" type="button" title="Back to typing"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type instead</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
 const bar=pad.querySelector('.hwbar'),head=document.querySelector('#card .card-head');
 if(head)head.appendChild(bar);else pad.insertBefore(bar,pad.firstChild); // the tools and Check join the card's top row: one compact line
-pad.insertBefore(bar.querySelector('#hwNote'),pad.firstChild); // status: a small label in the sheet's corner, no extra row
+pad.querySelector('#hwSheet').appendChild(bar.querySelector('#hwNote')); // status: a small label in the paper's corner, no extra row
 // after Check, the marked answer and the result line (Next / Retry) show at the top, above the paper
 const footEl=$('foot'),footHome={parent:footEl&&footEl.parentNode,next:footEl&&footEl.nextSibling};
 function resultsOnTop(onTop){
@@ -87,11 +87,32 @@ function resultsOnTop(onTop){
   else{if(tb.parentNode===pad)pad.parentNode.insertBefore(tb,pad.nextSibling);if(footEl&&footEl.parentNode===pad)footHome.parent.insertBefore(footEl,footHome.next&&footHome.next.parentNode===footHome.parent?footHome.next:null)}
 }
 tb.parentNode.insertBefore(pad,tb); // the marked answer (the typing box) then shows below the paper after Check
-// first-time download of the reader: a progress bar along the bottom edge (clear of the header and the toolbar)
-const loadBar=document.createElement('div');loadBar.className='hwload';loadBar.id='hwLoad';loadBar.hidden=true;loadBar.setAttribute('role','progressbar');loadBar.setAttribute('aria-label','Getting the handwriting reader ready');
-loadBar.innerHTML='<i id="hwLoadFill"></i><span id="hwLoadText">Getting the handwriting reader ready…</span>';
+/* The reader's progress card, floating above everything at the bottom of the screen (never behind the sheet): what's
+   happening, an always-visible percentage, a bar, and one line of detail.
+     download  "Downloading the handwriting reader" · 42% · "45 of 107 MB · one-off, then it works offline"
+     prepare   "Getting it ready…" (the files are here; the reader is starting)
+     read      "Reading your writing… line 2 of 5" (during Check) */
+const loadBar=document.createElement('div');loadBar.className='hwload';loadBar.id='hwLoad';loadBar.hidden=true;
+loadBar.setAttribute('role','progressbar');loadBar.setAttribute('aria-valuemin','0');loadBar.setAttribute('aria-valuemax','100');loadBar.setAttribute('aria-label','Handwriting reader');
+loadBar.innerHTML='<div class="hwl-top"><span class="hwl-stage" id="hwLoadText">Getting the handwriting reader ready…</span><b class="hwl-pct" id="hwLoadPct">0%</b></div><div class="hwl-bar"><i id="hwLoadFill"></i></div><div class="hwl-sub" id="hwLoadSub"></div>';
 document.body.appendChild(loadBar);
-function loading(pct){if(pct==null){loadBar.hidden=true;return}loadBar.hidden=false;$('hwLoadFill').style.width=Math.max(4,pct)+'%';loadBar.setAttribute('aria-valuenow',String(Math.round(pct)));$('hwLoadText').textContent=`Getting the handwriting reader ready (once, then it works offline): ${Math.round(pct)}%`}
+let loadPct=0,loadStage=null;
+const MB=b=>(b/1048576).toFixed(b>=10485760?0:1);
+function card(stage,pct,text,sub){
+  if(stage==null){loadBar.hidden=true;loadStage=null;loadBar.className='hwload';return}
+  if(stage!==loadStage){loadPct=0;loadStage=stage}
+  pct=Math.max(stage==='download'?loadPct:0,Math.min(100,pct)); // a download never goes backwards
+  if(stage==='download')loadPct=pct;
+  loadBar.hidden=false;loadBar.className='hwload '+stage;
+  $('hwLoadText').textContent=text;$('hwLoadPct').textContent=Math.round(pct)+'%';$('hwLoadSub').textContent=sub||'';
+  $('hwLoadFill').style.transform=`scaleX(${Math.max(.02,pct/100)})`;loadBar.setAttribute('aria-valuenow',String(Math.round(pct)));loadBar.setAttribute('aria-valuetext',`${text} ${Math.round(pct)}%`);
+}
+function loading(pct,loaded,total){
+  if(pct==null){if(loadStage!=='read')card(null);return}
+  if(loadStage==='read')return;
+  if(pct>=99.5)card('prepare',100,'Getting it ready…','Downloaded. Starting the reader on your device (only the first time takes this long).');
+  else card('download',pct,'Downloading the handwriting reader',total?`${MB(loaded)} of ${MB(total)} MB · one-off, then it works offline`:'One-off download, then it works offline');
+}
 const cv=$('hwCanvas'),cx=cv.getContext('2d'),note=$('hwNote'),sheet=$('hwSheet'),page=$('hwPage'),scan=$('hwScan');
 /* Line spacing is about 10 mm on the glass on every iPad, in either orientation (writing size shouldn't change when
    the iPad is turned): 54 CSS px on standard iPads (132 px per inch). iPad mini 6/7 (744 px short side) packs CSS px
@@ -290,9 +311,12 @@ function markLine(i,state,text){
 }
 
 /* ---------- the on-device reader (Web Worker) ---------- */
-const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
-const CACHED='essayRecall2.hwModelCached.'+MODEL_VERSION;
-let slowT=0;
+const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js)
+/* The card no longer depends on a "downloaded before" flag: that flag was shared by the main site and the beta (one
+   origin) while each site keeps its own copy of the model, so after the main site's download the beta downloaded
+   107 MB with no percentage at all. Now the card follows what really happens: download progress when bytes arrive,
+   "Getting it ready…" when the files are already here and the reader takes a moment to start. */
+let slowT=0,startT=0;
 let W=null,ready=false,seq=0;const waiting=new Map();
 /* The reader (and its ~107 MB model, plus the runtime) is only started once handwriting is really used: the student
    switches it on, starts writing on the sheet, or presses Check. Never on page load, so a tablet where handwriting is
@@ -301,11 +325,13 @@ function reader(){
   if(W)return W;
   try{W=new Worker(new URL('hw.worker.js',SRC),{type:'module'})}catch(_){W=null;return null}
   powerCheck();
-  if(!ready){if(get(CACHED)!=='1')loading(2);else{clearTimeout(slowT);slowT=setTimeout(()=>{if(!ready&&!busy)say('Getting the reader ready…')},2500)}}
+  // already downloaded: the reader usually starts in a second or two; if it takes longer, say so (with a rough %)
+  startT=performance.now();clearTimeout(slowT);
+  const starting=()=>{if(ready||loadStage==='download'||loadStage==='read')return;const k=Math.min(.92,(performance.now()-startT-1200)/4000);card('prepare',Math.max(5,k*100),'Getting the handwriting reader ready…','It’s on your device already. This takes a moment the first time each visit.');slowT=setTimeout(starting,250)};
+  slowT=setTimeout(starting,1200);
   W.onmessage=e=>{const m=e.data||{};
-    // the download bar only the first time: after that the reader loads from the device's storage
-    if(m.type==='progress'&&!ready&&m.total&&get(CACHED)!=='1')loading(m.loaded/m.total*100);
-    else if(m.type==='ready'){ready=true;put(CACHED,'1');loading(null);clearTimeout(slowT);if(!busy)say('')}
+    if(m.type==='progress'&&!ready&&m.total)loading(m.loaded/m.total*100,m.loaded,m.total);
+    else if(m.type==='ready'){ready=true;loading(null);clearTimeout(slowT);if(!busy)say('')}
     else if(m.type==='line'){const w=waiting.get(m.id);if(w&&w.onLine)w.onLine(m)}
     else if(m.type==='result'||m.type==='error'){const w=waiting.get(m.id);if(w){waiting.delete(m.id);m.type==='result'?w.ok(m):w.no(new Error(m.message))}else if(m.type==='error'&&!busy)say('The handwriting reader couldn’t start. Check your connection, then try again.')}
   };
@@ -364,7 +390,10 @@ async function read(){
     const blobs=await Promise.all(lines.map(lineImage));
     const rawRead=[];last=null;
     markLine(0,'now');
-    const r=await checkLines(lines.map((L,i)=>({key:L.key,blob:blobs[i],width:L.x1-L.x0})),task.text,m=>{if(m.ok===null){rawRead[m.i]=m.text||'';markLine(m.i,'read',m.text||'·');markLine(m.i+1,'now');say(m.i+1<lines.length?`Reading your writing… line ${m.i+2} of ${lines.length}`:'Checking against your essay…')}else markLine(m.i,m.ok?'done':'fix',m.text||'·')});
+    const reading=(i)=>{if(!ready)return;card('read',i/lines.length*100,i<lines.length?`Reading your writing… line ${i+1} of ${lines.length}`:'Checking against your essay…','On your device. Nothing is uploaded.')};
+    reading(0);
+    const r=await checkLines(lines.map((L,i)=>({key:L.key,blob:blobs[i],width:L.x1-L.x0})),task.text,m=>{if(m.ok===null){rawRead[m.i]=m.text||'';markLine(m.i,'read',m.text||'·');markLine(m.i+1,'now');reading(m.i+1);say(m.i+1<lines.length?`Reading your writing… line ${m.i+2} of ${lines.length}`:'Checking against your essay…')}else markLine(m.i,m.ok?'done':'fix',m.text||'·')});
+    card(null);
     r.texts.forEach((t,i)=>markLine(i,r.oks[i]?'done':'fix',t||'·'));
     const text=r.texts.join(' ').replace(/\s+/g,' ').trim();
     if(!text){say('Couldn’t make out any words. Try writing a little larger, on the lines.');return}
@@ -377,7 +406,7 @@ async function read(){
     typed=text;if(typeof taSet==="function")taSet(text);else ta.value=text;renderTyped();
     if(self.track)track('handwriting');
     document.body.classList.add('hwmarked');resultsOnTop(true);sheet.classList.add('redpen');toCard();
-    say('✎ Red pen: annotate your answer (it isn’t marked)');note.classList.add('red'); // the ink stays; the marked answer shows at the top
+    say('Red pen on: notes you add now aren’t marked');note.classList.add('red'); // the ink stays; the marked answer shows at the top
     check();
     for(let i=0;i<80&&phase==='marking';i++)await sleep(50);
     S.stats=typingStats;S.stats.time=typingTime;
@@ -388,12 +417,12 @@ async function read(){
     last={images:await Promise.all(blobs.map(toDataURL)),read:rawRead.join(' / '),final:text,ok:phase==='ok'||phase==='review'};
     sendSample(last);
     const f=$('foot');
-    if(f){const s=document.createElement('span');s.className='hwstats';s.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>';s.append(`${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`);f.insertBefore(s,f.querySelector('.spacer')||null);
+    if(f){const s=document.createElement('span');s.className='hwstats';s.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>';s.append(`${wpm} words a minute · ${Math.round(secs)}s · ${hs.pass} of ${hs.att} passed by hand`);f.querySelectorAll('.resmsg~span:not(.spacer):not(.hwstats)').forEach(x=>x.remove());f.insertBefore(s,f.querySelector('.spacer')||null);
       askSamples(f,hs.pass)}
     if(self.announce)announce(`Handwriting: ${wpm} words per minute, ${sps} strokes per second.`);
   }catch(err){
     say('Couldn’t read the writing just now. Your ink is still here: try Check again.');clearReading();
-  }finally{busy=false;$('hwDone').disabled=false;pad.classList.remove('busy')}
+  }finally{busy=false;$('hwDone').disabled=false;pad.classList.remove('busy');if(loadStage==='read')card(null)}
 }
 
 /* ---------- writing samples: help improve the reader ----------
@@ -434,7 +463,7 @@ async function sendSample(s){
   }catch(_){} // samples are best-effort: never interrupt studying
 }
 /* ---------- on/off, paper, per-task reset ---------- */
-function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').innerHTML=paper==='lined'?'<svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Blank paper':'<svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Lined paper'; /* shows the paper you'd switch to */clearReading()}
+function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').innerHTML=paper==='lined'?'<svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Lined':'<svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Blank';$('hwPaper').title=paper==='lined'?'Lined paper. Tap for blank paper':'Blank paper. Tap for lined paper';$('hwPaper').setAttribute('aria-label',paper==='lined'?'Paper: lined (switch to blank)':'Paper: blank (switch to lined)');clearReading()}
 let shown=false; // the on/off state the page was last laid out for (the page starts as plain typing)
 function apply(){
   const changed=on!==shown;shown=on;
@@ -451,8 +480,7 @@ function apply(){
   mItem.textContent=on?'Switch to typing':'Write by hand';mItem.hidden=!on&&deviceClass()==='phone';
   if(mSw){mSw.checked=on;mRow.hidden=mItem.hidden} // the mode switcher's switch: not offered on phones (unless it's on)
   const s=$('sHw');if(s)s.checked=on;
-  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});
-    if(W&&!ready&&get(CACHED)!=='1')loading(2)}
+  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()})}
   else{loading(null);mk.remove()}
 }
 // the student's own choice: remembered ('1' or '0') and always wins over the device default
