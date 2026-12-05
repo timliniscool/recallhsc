@@ -1,5 +1,5 @@
 /* Automated accessibility checks (axe-core, WCAG 2.0/2.1/2.2 A + AA rules) on representative screens.
-   Fails on serious or critical violations. Passing does not mean full WCAG conformance: see docs/ACCESSIBILITY.md. */
+   Fails on serious or critical violations. Passing does not mean full WCAG conformance. */
 'use strict';
 const {test,expect}=require('@playwright/test');
 const path=require('path');
