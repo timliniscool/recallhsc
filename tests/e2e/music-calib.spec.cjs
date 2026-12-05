@@ -45,6 +45,8 @@ test('collect samples from the menu and save them as one JSON file',async({page}
   const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
   await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.42,pad.y+pad.height*.2,{steps:5});await page.mouse.up();
   await page.locator('#calModal [data-a="next"]').click();
+  await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');   // the dense bars come after the figures
+  await page.evaluate(()=>{const s=MusicCalib.state();MusicCalib.go(s.prompts.length+1+MusicCalib.DENSE.length*2)});
   await expect(page.locator('#calBody')).toContainText('All done');
   // no file sharing in this browser: a download named recallhsc-music-samples-<date>-<time>.json
   await page.evaluate(()=>{navigator.canShare=undefined});
@@ -76,5 +78,27 @@ test('on a phone the entry is in the ⋯ menu',async({page})=>{
   await expect(page.locator('#calModal')).toBeVisible();
   await expect(page.locator('#moreMenu')).toBeHidden();
   await expect(page.locator('#calBody')).toContainText('4 times');
+  expect(errors).toEqual([]);
+});
+
+test('dense bars: each original passage is engraved above a blank stave and written twice, neat then fast',async({page})=>{
+  test.setTimeout(150000);
+  const errors=await openApp(page,{seed:seed()});
+  await page.locator('#essBtn').click();await page.locator('#essCalib').click();
+  await page.locator('#calDense').click();
+  await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
+  await expect(page.locator('#calBody')).toContainText('neatly');
+  await expect(page.locator('#calModal .caldense svg').first()).toBeVisible({timeout:120000});   // engraved by Verovio
+  await expect(page.locator('#calModal .calpad .mpad svg')).toBeVisible();
+  const pad=await page.locator('#calModal .calpad .mpad').boundingBox();
+  for(const fx of [.3,.5]){await page.mouse.move(pad.x+pad.width*fx,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*(fx+.02),pad.y+pad.height*.25,{steps:5});await page.mouse.up()}
+  await page.locator('#calModal [data-a="next"]').click();
+  await expect(page.locator('#calBody')).toContainText('messiest');
+  await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
+  await page.mouse.move(pad.x+pad.width*.4,pad.y+pad.height*.5);await page.mouse.down();await page.mouse.move(pad.x+pad.width*.45,pad.y+pad.height*.3,{steps:4});await page.mouse.up();
+  const x=await page.evaluate(()=>{MusicCalib.go(MusicCalib.state().step);return MusicCalib._build()});
+  expect(x.dense.map(d=>d.passage+':'+d.take)).toEqual(['d1:neat','d1:fast']);
+  expect(x.dense[0].strokes.length).toBe(2);expect(x.dense[0].elements.some(e=>e.cls==='tremolo_3')).toBe(true);
+  expect(x.dense[0].layout.systems[0].bars.length).toBe(2);
   expect(errors).toEqual([]);
 });

@@ -42,3 +42,36 @@ test('the export has samples labelled by their prompt, figures with their layout
   assert.equal(C.fileName(d),'recallhsc-music-samples-20261205-1604.json');
   JSON.parse(JSON.stringify(x));
 });
+
+test('dense bars: original passages whose bars add up, as well-formed MusicXML, with labelled elements',()=>{
+  assert.ok(C.DENSE.length>=3&&C.DENSE.length<=4);
+  const DIV=12,DUR={h:24,q:12,'8':6,'16':3};
+  const seen=new Set();
+  for(const P of C.DENSE){
+    let time=P.time;
+    P.bars.forEach((bar,bi)=>{
+      if(bar[0].time)time=bar[0].time;
+      const tot=bar.reduce((a,e)=>a+(e.grace?0:Math.round(DUR[e.d]*(e.dot?1.5:1)*(e.tup?2/3:1))),0);
+      assert.equal(tot,time[0]*DIV*4/time[1],P.id+' bar '+(bi+1));
+    });
+    const q=C.densePassage(P);
+    // tags balance (a small well-formedness check)
+    const stack=[];for(const m of q.xml.matchAll(/<(\/?)([a-z-]+)[^>]*?(\/?)>/g)){if(m[3])continue;if(m[1]){assert.equal(stack.pop(),m[2],P.id)}else stack.push(m[2])}
+    assert.equal(stack.length,0);
+    assert.match(q.xml,/<score-partwise/);
+    for(const e of q.elements){assert.ok(typeof e.cls==='string'&&e.cls,P.id);assert.ok(e.bar===0||e.bar===1);seen.add(e.cls)}
+    assert.deepEqual(q.elements.map(e=>e.order),q.elements.map((_,i)=>i));
+    const f=C.denseFig(P);assert.equal(f.bars,2);
+  }
+  // together the passages cover what the student's quotations use
+  for(const c of ['half_note','quarter_note','eighth_note','beam','beam_2','tuplet_bracket','sharp','flat','natural','double_flat','double_sharp',
+    'tie_slur','dyn_pp','dyn_mf','dyn_ff','dyn_sfz','dyn_fp','cresc_hairpin','dim_hairpin','dot','accent','tenuto','marcato','tremolo_3','grace_slash',
+    'notehead_diamond','alto_clef','bass_clef','treble_clef','text','fermata','trill','rest_eighth','ledger_line'])assert.ok(seen.has(c),c);
+});
+
+test('the export carries each dense-bars take with its MusicXML, elements and layout',()=>{
+  const st={prompts:[],rows:{},figures:[],dense:{'d1:neat':{passage:'d1',take:'neat',strokes:[[[1,1],[2,2]]],layout:{W:30,H:9,systems:[]}},'d2:fast':{passage:'d2',take:'fast',strokes:[]}}};
+  const x=C.buildExport(st,new Date(2026,11,5,18,0));
+  assert.equal(x.dense.length,1);
+  assert.equal(x.dense[0].take,'neat');assert.match(x.dense[0].musicxml,/<score-partwise/);assert.ok(x.dense[0].elements.length>20);
+});

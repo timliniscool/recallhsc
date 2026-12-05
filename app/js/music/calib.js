@@ -106,12 +106,135 @@ function samplesOf(state){
 function buildExport(state,d){
   d=d||new Date();
   return{format:'recallhsc-music-samples',version:1,created:d.toISOString(),reps:REPS,
-    units:'staff spaces. samples: x = 0 at the left edge of the box, y = 0 on the top stave line, y = 4 on the bottom line. figures: the writing pad layout units (layout.systems[].staves[].top is each stave\'s top line).',
+    units:'staff spaces. samples: x = 0 at the left edge of the box, y = 0 on the top stave line, y = 4 on the bottom line. figures and dense bars: the writing pad layout units (layout.systems[].staves[].top is each stave\'s top line; layout.systems[].bars[] the bars\' x ranges); dense-bar elements give y from the top line and onset in crotchet beats from the bar line.',
     samples:samplesOf(state),
-    figures:(state.figures||[]).filter(f=>f.strokes&&f.strokes.length).map(f=>({id:f.id,label:f.label||'',figure:f.figure,layout:f.layout,strokes:f.strokes}))};
+    figures:(state.figures||[]).filter(f=>f.strokes&&f.strokes.length).map(f=>({id:f.id,label:f.label||'',figure:f.figure,layout:f.layout,strokes:f.strokes})),
+    // dense bars: the passage's MusicXML and element list (labels with bar, onset and stave height) with the writing
+    dense:Object.values(state.dense||{}).filter(d=>d.strokes&&d.strokes.length).map(d=>{const P=DENSE.find(x=>x.id===d.passage),q=densePassage(P);
+      return{passage:d.passage,title:P.title,take:d.take,musicxml:q.xml,elements:q.elements,layout:d.layout,strokes:d.strokes}})};
 }
 
-const api={plan,assignToBoxes,samplesOf,buildExport,fileName,REPS,BOXW,X0,CORE,EXTRA};
+/* ---------- dense bars: original two-bar passages, written twice (neat, then fast) ----------
+   Each passage is a small event list (composed for this app; no published music). From it come the MusicXML that is
+   engraved above the pad (through Verovio) and the element list that labels what the student writes: every symbol's
+   class, bar, onset (crotchet beats from the bar line), duration, stave height (staff spaces from the top line) and order. */
+// event: p pitch(es) 'C5' | ['G4','D5'] | 'r'; d 'h','q','8','16' (+ dot); acc {C5:'sharp'}; tie 'start'|'stop';
+// b beam '[' '-' ']'; tup '[' '-' ']' (triplet 3:2 of the event's type); art [...]; trem 3; grace 'slash'; head 'diamond';
+// dyn 'mf'; wedge 'cresc'|'dim'|'stop'; words 'pizz.'; fermata; trill; slur '(' ')'; clef 'C4' (from here); time [2,4]
+const TAKES=['neat','fast'];   // each passage twice: neat exam handwriting, then fast and messy
+const DENSE=[
+  {id:'d1',title:'Violin (treble, 4/4)',clef:'G2',time:[4,4],key:0,bars:[
+    [{p:'C5',d:'q',art:['tenuto'],dyn:'pp',wedge:'cresc'},{p:'D5',d:'8',b:'[',art:['staccato']},{p:'E5',d:'8',b:']',art:['staccato']},
+     {p:'F5',d:'8',tup:'[',b:'[',acc:{F5:'sharp'}},{p:'G5',d:'8',tup:'-',b:'-'},{p:'A5',d:'8',tup:']',b:']'},{p:'B5',d:'q',art:['accent'],trill:1,wedge:'stop'}],
+    [{p:['G4','D5'],d:'h',trem:3,dyn:'mf'},{p:'E5',d:'8',grace:'slash'},{p:'D5',d:'q'},{p:'r',d:'8'},{p:'C5',d:'8',art:['staccato'],words:'pizz.'}]]},
+  {id:'d2',title:'Cello (bass clef, 3/4, three flats)',clef:'F4',time:[3,4],key:-3,bars:[
+    [{p:'E3',d:'q',dot:1,tie:'start',dyn:'fp',art:['strong-accent']},{p:'E3',d:'8',tie:'stop'},
+     {p:'D3',d:'16',b:'[',slur:'('},{p:'C3',d:'16',b:'-'},{p:'B2',d:'16',b:'-',acc:{B2:'natural'}},{p:'A2',d:'16',b:']',slur:')',acc:{A2:'flat'}}],
+    [{clef:'C4',p:'A4',d:'h',head:'diamond',words:'sul pont.',wedge:'dim'},{p:'B3',d:'q',acc:{B3:'flat-flat'},art:['accent'],dyn:'p',wedge:'stop'}]]},
+  {id:'d3',title:'Recorder (treble, 6/8 then 2/4)',clef:'G2',time:[6,8],key:1,bars:[
+    [{p:'G4',d:'8',b:'[',dyn:'mf'},{p:'A4',d:'8',b:'-'},{p:'B4',d:'8',b:']'},{p:'C5',d:'q',dot:1,tie:'start',wedge:'cresc'}],
+    [{time:[2,4],p:'C5',d:'8',tie:'stop',wedge:'stop'},{p:'D5',d:'16',b:'[',dyn:'sfz',slur:'('},{p:'E5',d:'16',b:'-'},{p:'F5',d:'16',b:'-',acc:{F5:'double-sharp'}},
+     {p:'G5',d:'16',b:']',slur:')',art:['staccato']},{p:'r',d:'8',fermata:1}]]},
+  {id:'d4',title:'Violin (treble, 2/4, chords)',clef:'G2',time:[2,4],key:0,bars:[
+    [{p:['E5','C6'],d:'q',art:['accent'],dyn:'ff',words:'arco'},{p:'A5',d:'16',b:'[',slur:'(',wedge:'dim'},{p:'G5',d:'16',b:'-',acc:{G5:'sharp'}},{p:'F5',d:'16',b:'-'},{p:'E5',d:'16',b:']',slur:')'}],
+    [{p:'D5',d:'h',acc:{D5:'flat'},fermata:1,dyn:'p',wedge:'stop',words:'col legno'}]]},
+];
+const STEPS='CDEFGAB',DIV=12,DUR={h:24,q:12,'8':6,'16':3},TYPE={h:'half',q:'quarter','8':'eighth','16':'16th'};
+const CLEF_BOTTOM={G2:30,F4:18,C3:24,C4:22},CLEF_CLS={G2:'treble_clef',F4:'bass_clef',C3:'alto_clef',C4:'alto_clef'};
+const ALTER={sharp:1,flat:-1,natural:0,'flat-flat':-2,'double-sharp':2};
+const ACC_CLS={sharp:'sharp',flat:'flat',natural:'natural','flat-flat':'double_flat','double-sharp':'double_sharp'};
+const DYN_CLS={pp:'dyn_pp',p:'dyn_p',mp:'dyn_mp',mf:'dyn_mf',f:'dyn_f',ff:'dyn_ff',fp:'dyn_fp',sfz:'dyn_sfz'};
+const KEY_ORDER={'-1':'B','-2':'E','-3':'A','1':'F','2':'C','3':'G'};
+const pitchOf=s=>({step:s[0],oct:+s.slice(1)});
+const dnOf=s=>{const p=pitchOf(s);return p.oct*7+STEPS.indexOf(p.step)};
+const yOf=(s,clef)=>4-(dnOf(s)-CLEF_BOTTOM[clef])*.5;          // staff spaces from the top line
+function keyAlter(step,key){const sh='FCGDAEB',fl='BEADGCF';if(key>0&&sh.slice(0,key).includes(step))return 1;if(key<0&&fl.slice(0,-key).includes(step))return-1;return 0}
+const dur=e=>Math.round(DUR[e.d]*(e.dot?1.5:1)*(e.tup?2/3:1))||0;
+
+// passage -> {xml (MusicXML 3.1 partwise), elements:[{cls,bar,onset,dur,y,order,…}]}
+function densePassage(P){
+  const els=[],add=o=>els.push(Object.assign({order:els.length},o));
+  let clef=P.clef,x='';
+  const head=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>${P.title.split(' (')[0]}</part-name></score-part></part-list><part id="P1">`;
+  let inTup=false,inSlur=false;
+  P.bars.forEach((bar,bi)=>{
+    let t=0,attrs='';
+    if(bi===0){
+      attrs=`<divisions>${DIV}</divisions><key><fifths>${P.key}</fifths></key><time><beats>${P.time[0]}</beats><beat-type>${P.time[1]}</beat-type></time><clef><sign>${clef[0]}</sign><line>${clef[1]}</line></clef>`;
+      add({cls:CLEF_CLS[clef],bar:0,onset:0,y:2});
+      for(let k=0;k<Math.abs(P.key);k++){const st=P.key<0?'BEADGCF'[k]:'FCGDAEB'[k];add({cls:P.key<0?'flat':'sharp',bar:0,onset:0,y:null,key:true,step:st})}
+      add({cls:'digit_'+P.time[0],bar:0,onset:0,y:1,time:true});add({cls:'digit_'+P.time[1],bar:0,onset:0,y:3,time:true});
+    }
+    const first=bar[0];
+    if(bi>0&&(first.clef||first.time)){
+      if(first.time){attrs+=`<time><beats>${first.time[0]}</beats><beat-type>${first.time[1]}</beat-type></time>`;add({cls:'digit_'+first.time[0],bar:bi,onset:0,y:1,time:true});add({cls:'digit_'+first.time[1],bar:bi,onset:0,y:3,time:true})}
+      if(first.clef){clef=first.clef;attrs+=`<clef><sign>${clef[0]}</sign><line>${clef[1]}</line></clef>`;add({cls:CLEF_CLS[clef],bar:bi,onset:0,y:clef==='C4'?1:2})}
+    }
+    x+=`<measure number="${bi+1}">`+(attrs?`<attributes>${attrs}</attributes>`:'');
+    let beam=null;
+    for(const e of bar){
+      const dirs=[];
+      if(e.dyn)dirs.push(`<direction placement="below"><direction-type><dynamics><${e.dyn}/></dynamics></direction-type></direction>`);
+      if(e.wedge)dirs.push(`<direction placement="below"><direction-type><wedge type="${e.wedge==='cresc'?'crescendo':e.wedge==='dim'?'diminuendo':'stop'}"/></direction-type></direction>`);
+      if(e.words)dirs.push(`<direction placement="above"><direction-type><words>${e.words}</words></direction-type></direction>`);
+      x+=dirs.join('');
+      if(e.dyn)add({cls:DYN_CLS[e.dyn],bar:bi,onset:t/DIV,y:6.5});
+      if(e.wedge==='cresc'||e.wedge==='dim')add({cls:e.wedge==='cresc'?'cresc_hairpin':'dim_hairpin',bar:bi,onset:t/DIV,y:6.7,wedge:true});
+      if(e.words)add({cls:'text',bar:bi,onset:t/DIV,y:-2.5,words:e.words});
+      const ps=e.p==='r'?[]:(Array.isArray(e.p)?e.p:[e.p]),d=e.grace?0:dur(e);
+      const ys=ps.map(p=>yOf(p,clef)),up=ys.length?(ys.reduce((a,b)=>a+b,0)/ys.length>=2):true;
+      if(!ps.length){
+        x+=`<note><rest/><duration>${d}</duration><type>${TYPE[e.d]}</type>${e.fermata?'<notations><fermata/></notations>':''}</note>`;
+        add({cls:e.d==='q'?'rest_quarter':e.d==='8'?'rest_eighth':e.d==='16'?'rest_sixteenth':'rest_whole_half',bar:bi,onset:t/DIV,dur:d/DIV,y:2});
+      }
+      ps.forEach((p,k)=>{
+        const pp=pitchOf(p),acc=e.acc&&e.acc[p],alter=acc!=null?ALTER[acc]:keyAlter(pp.step,P.key);
+        const nots=[];
+        if(k===0){
+          if(e.tie)nots.push(`<tied type="${e.tie}"/>`);
+          if(e.slur==='(')nots.push('<slur type="start" number="1"/>');if(e.slur===')')nots.push('<slur type="stop" number="1"/>');
+          if(e.tup==='[')nots.push('<tuplet type="start" bracket="yes"/>');if(e.tup===']')nots.push('<tuplet type="stop"/>');
+          const arts=(e.art||[]).map(a=>`<${a}/>`).join('');if(arts)nots.push(`<articulations>${arts}</articulations>`);
+          const orn=(e.trill?'<trill-mark/>':'')+(e.trem?`<tremolo type="single">${e.trem}</tremolo>`:'');if(orn)nots.push(`<ornaments>${orn}</ornaments>`);
+          if(e.fermata)nots.push('<fermata/>');
+        }
+        x+=`<note>${e.grace?`<grace${e.grace==='slash'?' slash="yes"':''}/>`:''}${k?'<chord/>':''}<pitch><step>${pp.step}</step>${alter?`<alter>${alter}</alter>`:''}<octave>${pp.oct}</octave></pitch>`+
+          (e.grace?'':`<duration>${d}</duration>`)+(e.tie?`<tie type="${e.tie}"/>`:'')+`<type>${e.grace?'eighth':TYPE[e.d]}</type>`+(e.dot?'<dot/>':'')+
+          (acc?`<accidental>${acc}</accidental>`:'')+(e.tup?'<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>':'')+
+          `<stem>${up?'up':'down'}</stem>`+(e.head?`<notehead filled="no">${e.head}</notehead>`:'')+
+          (e.b&&k===0?beamXml(e):'')+(nots.length?`<notations>${nots.join('')}</notations>`:'')+'</note>';
+        if(acc)add({cls:ACC_CLS[acc],bar:bi,onset:t/DIV,y:yOf(p,clef)});
+        if(e.dot&&k===0)add({cls:'dot',bar:bi,onset:t/DIV,y:yOf(p,clef),aug:true});
+        const yy=yOf(p,clef);if(yy<=-1||yy>=5)add({cls:'ledger_line',bar:bi,onset:t/DIV,y:yy<0?-1:5});
+      });
+      if(ps.length){
+        const nCls=e.grace?(e.grace==='slash'?'grace_slash':'grace_note'):e.head==='diamond'?'notehead_diamond':
+          e.d==='h'?'half_note':e.b?'quarter_note':e.d==='8'?'eighth_note':e.d==='16'?'sixteenth_note':'quarter_note';
+        add({cls:nCls,bar:bi,onset:t/DIV,dur:d/DIV,y:ys,pitches:ps,stemUp:up,head:e.head||null});
+        for(const a of e.art||[])add({cls:a==='staccato'?'dot':a==='strong-accent'?'marcato':a,bar:bi,onset:t/DIV,y:up?Math.max(...ys)+1:Math.min(...ys)-1,art:a});
+        if(e.trem)add({cls:'tremolo_'+Math.min(3,e.trem),bar:bi,onset:t/DIV,y:up?Math.min(...ys)-1.7:Math.max(...ys)+1.7});
+        if(e.trill)add({cls:'trill',bar:bi,onset:t/DIV,y:-2});
+        if(e.tie==='start')add({cls:'tie_slur',bar:bi,onset:t/DIV,y:ys[0]+(up?.8:-.8),tie:true});
+        if(e.slur==='(')add({cls:'tie_slur',bar:bi,onset:t/DIV,y:null,slur:true});
+        if(e.tup==='[')add({cls:'tuplet_bracket',bar:bi,onset:t/DIV,y:up?-2.5:6.5});
+        if(e.b==='[')add({cls:'beam'+(bar.some(f=>f.b&&f.d==='16')&&e.d==='16'?'_2':''),bar:bi,onset:t/DIV,y:null,beam:true});
+      }
+      if(e.fermata)add({cls:'fermata',bar:bi,onset:t/DIV,y:-2});
+      t+=d;
+    }
+    x+=`<barline location="right"><bar-style>${bi===P.bars.length-1?'light-heavy':'regular'}</bar-style></barline></measure>`;
+    add({cls:bi===P.bars.length-1?'final_barline':'barline',bar:bi,onset:t/DIV,y:2});
+  });
+  return{xml:head+x+'</part></score-partwise>',elements:els};
+}
+function beamXml(e){
+  const lv=e.d==='16'?2:1,v=e.b==='['?'begin':e.b===']'?'end':'continue';
+  let s='';for(let i=1;i<=lv;i++)s+=`<beam number="${i}">${v}</beam>`;return s;
+}
+// the blank pad for a passage: its time, clef and two bars, stave lines only (hint 'b')
+const denseFig=P=>({key:P.key,time:P.time,bars:P.bars.length,staves:[{name:'',clef:{G2:'treble',F4:'bass',C3:'alto',C4:'tenor'}[P.clef]||'treble',bars:[]}]});
+
+const api={plan,assignToBoxes,samplesOf,buildExport,fileName,REPS,BOXW,X0,CORE,EXTRA,DENSE,densePassage,denseFig,TAKES};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return}
 
 /* ------------------------------------------------------------------ the page */
@@ -148,20 +271,23 @@ function open(){
   st=d||fresh(-1);
   modal.hidden=false;render();
 }
-function fresh(step){return{v:1,step,rows:{},figures:[],prompts:plan(figList().map(x=>x.fig))}}
+function fresh(step){return{v:1,step,rows:{},figures:[],dense:{},prompts:plan(figList().map(x=>x.fig))}}
 const commit=()=>{if(stage&&stage.commit)stage.commit(true)};
 function close(){commit();if(stage&&stage.destroy)stage.destroy();stage=null;if(st)saveDraft();if(modal)modal.hidden=true}
-function total(){return st.prompts.length+figList().length}
+function total(){return st.prompts.length+figList().length+DENSE.length*TAKES.length}
 
 function render(){
   if(stage&&stage.destroy)stage.destroy();stage=null;
   const body=$('calBody'),nf=figList().length;
   $('calProg').textContent=st.step<0?'':`${Math.min(st.step+1,total())} of ${total()}`;
   if(st.step<0){
-    const resumed=Object.keys(st.rows).length||st.figures.length;
+    st.dense=st.dense||{};
+    const resumed=Object.keys(st.rows).length||st.figures.length||Object.keys(st.dense).length;
     body.innerHTML=`<p>The handwriting reader learns your writing best from your own samples. You'll write each symbol your figures use <b>${REPS} times</b>, one in each box, then write your ${nf?nf+' ':''}figures once. It takes about 10–15 minutes. Write the way you normally do in the exam.</p>
 <p class="snote">Nothing is uploaded. When you're done (or whenever you stop), press <b>Save my samples</b>: on iPad choose <b>Save to Files</b> and put the file in the <b>RecallHSC music samples</b> folder in OneDrive.</p>
-<p><button class="btn primary" id="calGo">${resumed?'Carry on where I stopped':'Start'}</button>${resumed?' <button class="btn" id="calRestart">Start again</button>':''}</p>`;
+<p class="snote"><b>Dense bars</b> (at the end): ${DENSE.length} short passages full of notation, each copied twice — once neatly, once fast and messy. You can go straight there.</p>
+<p><button class="btn primary" id="calGo">${resumed?'Carry on where I stopped':'Start'}</button>${resumed?' <button class="btn" id="calRestart">Start again</button>':''} <button class="btn" id="calDense">Go to the dense bars</button></p>`;
+    $('calDense').onclick=()=>{st.step=st.prompts.length+figList().length;saveDraft();render()};
     $('calGo').onclick=()=>{st.step=resumed?Math.max(0,st.lastStep||0):0;saveDraft();render()};
     if($('calRestart'))$('calRestart').onclick=()=>{st=fresh(0);saveDraft();render()};
     return;
@@ -170,8 +296,10 @@ function render(){
   if(st.step<st.prompts.length)return renderSymbol(body,st.prompts[st.step]);
   const fi=st.step-st.prompts.length,figs=figList();
   if(fi<figs.length)return renderFigure(body,figs[fi],fi,figs.length);
+  const di=fi-figs.length;
+  if(di<DENSE.length*TAKES.length)return renderDense(body,DENSE[di>>1],TAKES[di&1],di>>1);
   body.innerHTML=`<p><b>All done — thank you.</b> Press <b>Save my samples</b> and save the file into the <b>RecallHSC music samples</b> folder in OneDrive.</p>
-<p class="snote">${Object.keys(st.rows).length} symbol rows and ${st.figures.length} figures written.</p><p><button class="btn primary" id="calSave2">Save my samples</button> <button class="btn" id="calBack">Back</button></p>`;
+<p class="snote">${Object.keys(st.rows).length} symbol rows, ${st.figures.length} figures and ${Object.keys(st.dense||{}).length} dense bars written.</p><p><button class="btn primary" id="calSave2">Save my samples</button> <button class="btn" id="calBack">Back</button></p>`;
   $('calSave2').onclick=()=>save();$('calBack').onclick=()=>{st.step--;render()};
 }
 function nav(body,onNext){
@@ -247,6 +375,32 @@ function renderFigure(body,item,i,nfig){
     const L=pad.layout;
     st.figures.push({id:item.id,label:item.label,figure:item.fig,strokes:pad.strokes.map(s=>s.slice()),
       layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}});
+  });
+}
+
+/* dense bars: the passage engraved (Verovio) above a blank pad with its stave, clef and time */
+function engrave(el,xml,P){
+  const fb=()=>{el.innerHTML=`<p class="snote">${h(P.title)}: the engraving needs the music engraver, which loads once online. ${h(describe(P))}</p>`};
+  if(!self.MusicVrv){fb();return}
+  el.innerHTML='<p class="snote">Engraving…</p>';
+  const width=Math.max(320,Math.min(760,el.clientWidth||700));
+  MusicVrv.toMEI(xml).then(mei=>MusicVrv.svg(mei,{width})).then(s=>{el.innerHTML=s},fb);
+}
+const describe=P=>P.bars.map((b,i)=>'Bar '+(i+1)+': '+b.map(e=>(e.p==='r'?'rest':[].concat(e.p).join('+'))+' '+e.d+(e.dot?'.':'')).join(', ')).join('. ');
+function renderDense(body,P,take,i){
+  const q=densePassage(P),key=P.id+':'+take;
+  body.innerHTML=`<p style="font-size:1.15em">Dense bars ${i+1} of ${DENSE.length} (${take==='neat'?'1st':'2nd'} time): copy this passage <b>${take==='neat'?'neatly, in your exam handwriting':'fast, in your messiest handwriting'}</b> — everything: clef, key and time, notes, rhythm, accidentals, articulations, dynamics and words.</p>
+<div class="caldense" style="max-width:760px;background:#fff;border-radius:10px"></div><div class="calpad" style="margin-top:8px"></div>`;
+  engrave(body.querySelector('.caldense'),q.xml,P);
+  const pad=self.MusicPad.create(body.querySelector('.calpad'),self.RecallMusic.normalise(denseFig(P)),{hint:'b',reserve:420});
+  const prev=st.dense[key];if(prev)pad.setStrokes(prev.strokes);
+  stage={undo:()=>pad.undo(),clear:()=>pad.clear(),destroy:()=>pad.destroy()};
+  nav(body,()=>{
+    delete st.dense[key];
+    if(!pad.hasInk())return;
+    const L=pad.layout;
+    st.dense[key]={passage:P.id,take,strokes:pad.strokes.map(s=>s.slice()),
+      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
   });
 }
 
