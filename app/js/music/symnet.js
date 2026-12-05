@@ -25,7 +25,7 @@
 (function(M){
 'use strict';
 const R=M._recog;
-const MODEL_REV='s4';       // bump with MUSICSYM in sw.js when the model changes
+const MODEL_REV='s5';       // bump with MUSICSYM in sw.js when the model changes
 const MIN_PROB=.3,SURE=.8,ALT_PROB=.1,WAIT_MS=8000;
 
 /* ---------- port of the reference client (musicsym.js); strokes are [[x,y],…] in staff spaces, so ss = 1 ---------- */
