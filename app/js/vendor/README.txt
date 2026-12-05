@@ -16,3 +16,9 @@ Anyone may swap in their own build of the same file (LGPL relinking): the page o
 
 tiny-inflate 1.0.3 (MIT, Devon Govett; LICENSE in tiny-inflate/) — index.js from npm tiny-inflate@1.0.3 with a small
 wrapper added (global tinyInflate). Opens compressed MusicXML (.mxl) in js/music/score.js.
+
+smplr 1.2.0 (MIT, danigb; LICENSE in smplr/) — smplr/smplr-1.2.0.mjs copied unmodified from the npm package smplr@1.2.0
+(dist/index.mjs, published 2026-11-06). sha256 58d9e8f312e57af146ac8e0f342cf9567d087f656cc2f14aef54997b613572ad.
+Only its Sampler is used (js/aural/sound.js), with this site's own piano samples (audio/piano/, Salamander Grand Piano,
+CC BY 3.0, see audio/piano/CREDITS.txt). Loaded with import() the first time the Aural page plays a note, then cached by
+sw.js under its own cache name (AURAL): when updating, bump AURAL in sw.js.

@@ -1,0 +1,9 @@
+Piano samples: Salamander Grand Piano (Yamaha C5) by Alexander Holm.
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Original: https://archive.org/details/SalamanderGrandPianoV3 (also https://github.com/Tonejs/audio, folder salamander/,
+which holds the MP3 renderings these files were made from; one velocity layer, sampled every minor third).
+
+Changes made for RecallHSC (Dec 2026): 17 notes, C2 to C6 (C, D#, F#, A in each octave, plus C6), each cut to the first
+4 seconds with a fade-out from 2.6 s, mixed down to mono and re-encoded as 56 kbit/s MP3 (ffmpeg, libmp3lame).
+About 486 KB in all. The page pitch-shifts each sample by up to 1.5 semitones for the notes in between.
+These files are licensed under CC BY 3.0 as above; the attribution is also shown in the app (Aural page).

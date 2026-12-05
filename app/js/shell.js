@@ -160,6 +160,7 @@ function sources(){
   if(self.MusicCalib)add('Modes','pen','Train the reader on my writing',()=>MusicCalib.open(),'','music calibrate handwriting symbols','calib');
   add('Pages','list','Outline',()=>{if(SET.view!=='mem')setView('mem');openRail()},'','sentence map outline jump','outline',true);
   add('Pages','stats','Stats',()=>setView('stats'),SET.view==='stats'?'Current':'','progress','stats',SET.view!=='stats');
+  add('Pages','music','Aural: sight-singing & dictation',()=>setView('aural'),SET.view==='aural'?'Current':'','aural ear sight singing melodic dictation listening','aural');
   add('Pages','book',self.GUIDE_LABEL||'Rubric guide',()=>setView('guide'),SET.view==='guide'?'Current':'','rubric nesa module music concepts sculthorpe','guide');
   for(const[id,a,b]of GNAV)add(self.GUIDE_LABEL||'Rubric guide','book',a,()=>{SET.gsec=id;saveSettings();setView('guide')},b,'guide','guide:'+id);
   [['progress','Progress'],['live','This session'],['memory','Memory profile'],['deep','Deep stats']].forEach(([t,n])=>add('Stats','stats',n,()=>{setView('stats');statsShown(t)},'','stats','stats:'+t));

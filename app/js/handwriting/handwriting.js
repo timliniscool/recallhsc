@@ -319,7 +319,15 @@ const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in s
    107 MB with no percentage at all. Now the card follows what really happens: download progress when bytes arrive,
    "Getting it ready…" when the files are already here and the reader takes a moment to start. */
 let slowT=0,startT=0;
-let W=null,ready=false,seq=0;const waiting=new Map();
+let W=null,ready=false,seq=0,lastBeat=0,dog=0,restarts=0;const waiting=new Map();
+const WASM_KEY='essayRecall2.hwCpu',appleTouch=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const cpuOnly=()=>appleTouch||(()=>{try{return localStorage.getItem(WASM_KEY)==='1'}catch(_){return false}})();
+function stuck(){ // no bytes and no 'ready' for 40 s: start again on the CPU path (files already here are kept)
+  if(ready||!W)return;try{W.terminate()}catch(_){}W=null;try{localStorage.setItem(WASM_KEY,'1')}catch(_){}
+  if(restarts++<1){reader();return}
+  card('prepare',100,'The handwriting reader didn’t start','Check your connection, then tap Retry.');
+  const sub=document.getElementById('hwLoadSub');if(sub&&!document.getElementById('hwRetry')){const b=document.createElement('button');b.className='btn small';b.id='hwRetry';b.type='button';b.textContent='Retry';b.onclick=()=>{b.remove();restarts=0;reader()};sub.appendChild(b)}
+}
 /* The reader (and its ~107 MB model, plus the runtime) is only started once handwriting is really used: the student
    switches it on, starts writing on the sheet, or presses Check. Never on page load, so a tablet where handwriting is
    on by default but the student just types downloads nothing. */
@@ -331,14 +339,15 @@ function reader(){
   startT=performance.now();clearTimeout(slowT);
   const starting=()=>{if(ready||loadStage==='download'||loadStage==='read')return;const k=Math.min(.92,(performance.now()-startT-1200)/4000);card('prepare',Math.max(5,k*100),'Getting the handwriting reader ready…','It’s on your device already. This takes a moment the first time each visit.');slowT=setTimeout(starting,250)};
   slowT=setTimeout(starting,1200);
-  W.onmessage=e=>{const m=e.data||{};
+  lastBeat=performance.now();clearInterval(dog);dog=setInterval(()=>{if(ready){clearInterval(dog);return}if(performance.now()-lastBeat>40000){clearInterval(dog);stuck()}},2000);
+  W.onmessage=e=>{const m=e.data||{};if(m.type==='progress'||m.type==='ready')lastBeat=performance.now();
     if(m.type==='progress'&&!ready&&m.total)loading(m.loaded/m.total*100,m.loaded,m.total);
     else if(m.type==='ready'){ready=true;loading(null);clearTimeout(slowT);if(!busy)say('')}
     else if(m.type==='line'){const w=waiting.get(m.id);if(w&&w.onLine)w.onLine(m)}
     else if(m.type==='result'||m.type==='error'){const w=waiting.get(m.id);if(w){waiting.delete(m.id);m.type==='result'?w.ok(m):w.no(new Error(m.message))}else if(m.type==='error'&&!busy)say('The handwriting reader couldn’t start. Check your connection, then try again.')}
   };
-  W.onerror=()=>{for(const w of waiting.values())w.no(new Error('worker'));waiting.clear();W=null;ready=false};
-  W.postMessage({type:'load'});
+  W.onerror=()=>{for(const w of waiting.values())w.no(new Error('worker'));waiting.clear();W=null;ready=false;clearInterval(dog);if(restarts<2)stuck()};
+  W.postMessage({type:'load',wasm:cpuOnly()});
   return W;
 }
 function checkLines(lines,expected,onLine){

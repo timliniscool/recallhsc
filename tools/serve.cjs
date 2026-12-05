@@ -6,7 +6,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..','app'),port=+process.argv[2]||+process.env.PORT||5179;
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.wasm':'application/wasm','.cjs':'text/javascript; charset=utf-8','.json':'application/json',
-  '.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml','.css':'text/css'};
+  '.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml','.css':'text/css','.mp3':'audio/mpeg'};
 // the music beta uses the beta site's model (../models/ from its root, /models/ here). Point RECALL_MODELS at a beta
 // checkout's app/models to try handwriting locally; the browser tests use a stand-in reader and don't need it.
 const MODELS=process.env.RECALL_MODELS||(()=>{const p=path.join(__dirname,'..','..','site','app','models');return fs.existsSync(p)?p:null})();

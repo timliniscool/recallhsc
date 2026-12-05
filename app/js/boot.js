@@ -2,7 +2,7 @@
 /* ---------- views: Memorise (the essay), Stats, Rubric guide ----------
    Each view is a history entry (#stats, #guide), so the browser's Back button and the iPad's back swipe go back to
    the essay instead of leaving the app. Opening a view that's already showing adds nothing. */
-const VIEWS=['mem','guide','stats'];
+const VIEWS=['mem','guide','stats','aural']; // aural: sight-singing and dictation (js/aural/aural.js)
 const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return VIEWS.includes(v)&&v!=='mem'?v:null};
 function setView(v,opt){
 if(!VIEWS.includes(v))v='mem';
@@ -11,12 +11,14 @@ SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
 for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
 if(self.Shell)Shell.sync();
+if(self.Aural)Aural.view(v);
 if(!(opt&&opt.history===false)){
   const want=v==='mem'?'':'#'+v;
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
 }
 if(v==='guide')renderGuide();
 else if(v==='stats'){if(self.Shell)Shell.statsShown();}
+else if(v==='aural'){}
 else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
 if(was!==v)scrollTo(0,0);
 }

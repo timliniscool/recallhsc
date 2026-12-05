@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/views.css">
 <link rel="preload" href="css/fonts/recall-notation.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/music.css">
+<link rel="stylesheet" href="css/aural.css">
 <link rel="stylesheet" href="css/arcade.css">
 </head>
 <body class="view-mem">
@@ -115,6 +116,7 @@
 <div class="side-sec side-pages">
 <button class="nav tab on" type="button" data-view="mem"><span class="nl">Memorise</span></button>
 <button class="nav tab" type="button" data-view="stats"><span class="nl">Stats</span></button>
+<button class="nav tab" type="button" data-view="aural"><span class="nl">Aural</span></button>
 <button class="nav tab" type="button" data-view="guide"><span class="nl">Music HSC guide</span></button>
 <button class="nav" type="button" id="btnSettings"><span class="nl">Settings</span></button>
 <button class="nav" type="button" id="btnHelp"><span class="nl">How it works</span></button>
@@ -268,6 +270,11 @@
 <div class="kv kv4" id="deepKv"></div>
 </section>
 </div>
+</main>
+
+<!-- ================= AURAL: sight-singing and melodic dictation (js/aural/) ================= -->
+<main id="viewAural" class="layer view">
+<div class="page au" id="auralRoot"></div>
 </main>
 
 <!-- ================= GUIDE ================= -->
@@ -484,6 +491,10 @@
 <script src="js/music/music-app.js"></script>
 <script src="js/music/guide.js"></script>
 <script src="js/music/calib.js"></script>
+<script src="js/aural/melody.js"></script>
+<script src="js/aural/notation.js"></script>
+<script src="js/aural/sound.js"></script>
+<script src="js/aural/aural.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/game.js"></script>
 <script src="js/shell.js"></script>
