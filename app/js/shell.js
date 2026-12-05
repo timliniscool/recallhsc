@@ -164,7 +164,7 @@ function sources(){
   add('Pages','book',self.GUIDE_LABEL||'Rubric guide',()=>setView('guide'),SET.view==='guide'?'Current':'','rubric nesa module music concepts sculthorpe','guide');
   for(const[id,a,b]of GNAV)add(self.GUIDE_LABEL||'Rubric guide','book',a,()=>{SET.gsec=id;saveSettings();setView('guide')},b,'guide','guide:'+id);
   [['progress','Progress'],['live','This session'],['memory','Memory profile'],['deep','Deep stats']].forEach(([t,n])=>add('Stats','stats',n,()=>{setView('stats');statsShown(t)},'','stats','stats:'+t));
-  add('View','moon',focusOn()?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels()},'','focus panels','focus',true);
+  add('View','moon',focusOn()?'Turn Focus off':'Turn Focus on',()=>{SET.focus=!focusOn();hwPanels=!SET.focus;applyPanels();if(SET.focus&&typeof lockIn==='function')lockIn(innerWidth/2,60)},'','focus panels','focus',true);
   if(self.LiveLine)add('View','spark',LiveLine.on()?'Hide live stats':'Show live stats',()=>LiveLine.set(!LiveLine.on()),'','live speed wpm match streak session','live');
   add('View','sidebar',narrow()?'Open the menu':sideOff?'Show the sidebar':'Hide the sidebar',()=>toggleSide(narrow()?true:null),'','sidebar navigation menu','side');
   add('View','game',SET.gamify?'Leave arcade mode':'Arcade mode',()=>{if(SET.view!=='mem')setView('mem');setGame(!SET.gamify)},'','game gamify retro','game');
