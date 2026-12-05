@@ -239,7 +239,7 @@ against geometry and the expected figure.
 * **Grouping model**: `js/music/model/grouping.json` (~200 KB), a learned stroke-pair "same symbol?" scorer (see
   *Learned grouping* below). It is fetched with the classifier; if it can't be fetched (or is broken) the hand-written
   grouping rules are used, exactly as before.
-* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s4`, not
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s5`, not
   `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
   `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
 
@@ -299,6 +299,14 @@ showed that the drop-3 grouping, trained on synthetic and scanned-style strokes,
 real pen strokes. The pair model was retrained with set 1 added (weighted ×150), threshold 0.7. On set 2 (held out):
 exactly grouped 75% (rules 67%, drop 3 59%), read right end to end 56.6% (rules 55.2%, drop 3 43.9%). On the
 synthetic quotation test it is about a point behind drop 3 (75.4% vs 76.5%). The classifier is unchanged.
+
+**Drop 5.** Grouping retrained with both sets of the student's dense bars (each take augmented 40 times with small
+affine changes and jitter), threshold 0.5. Held out by passage (a model that never saw that passage in either set):
+exactly grouped 75.8% (rules 69.0%). Trained on set 1 only and tested on set 2: exactly grouped 77.4%, read right end to
+end 61.1% (rules 55.2%, drop 4 56.6%). On the synthetic quotation test the grouping is weaker (about 70–73% against 75–76%):
+the student's real writing is what it is tuned for. Classifier: drop 3's, adapted again on her symbol samples (reps 1–3)
+and averaged with drop 3's weights (0.3 / 0.7) so held-out writers do not drop (88.9%, drop 3 88.8%); her held-out
+rep 4: 92.9% (drop 3 90.5%).
 
 * **Effect** (300 synthetic handwritten renditions of the ten planned quotations, held-out writers, 9,813 elements,
   the same round-1 classifier): elements grouped exactly 63% → 87%; read right end to end 50% → 76% (top 3: 55% →
