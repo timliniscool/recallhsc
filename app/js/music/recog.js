@@ -84,7 +84,7 @@ function headBlobs(strokes){
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i].bb,b=items[j].bb;
     if(!inter(a,b,.2))continue;const u=bbox(items[i].pts.concat(items[j].pts));if(u.w>3||u.h>2.2)continue;par[find(i)]=find(j)}
   const g=new Map();items.forEach((it,i)=>{const r=find(i);if(!g.has(r))g.set(r,[]);g.get(r).push(it)});
-  return[...g.values()].map(ps=>{const pts=ps.flatMap(p=>p.pts);return{pieces:ps.map(p=>({pts:p.pts,bb:p.bb,len:plen(p.pts)})),pts,bb:bbox(pts),len:ps.reduce((a,p)=>a+plen(p.pts),0)}});
+  return[...g.values()].map(ps=>{const pts=ps.flatMap(p=>p.pts),pieces=ps.flatMap(p=>segment(p.pts).map(q=>({pts:q,bb:bbox(q),len:plen(q)})));return{pieces,pts,bb:bbox(pts),len:pieces.reduce((a,p)=>a+p.len,0)}});
 }
 function innerInk(g){
   const b=g.bb,cell=.12,W=Math.max(1,Math.ceil(b.w/cell)),H=Math.max(1,Math.ceil(b.h/cell)),grid=new Uint8Array(W*H);
@@ -159,6 +159,10 @@ function read(strokes,L,exp,opts){
   if(opts.headsOnly){
     const blobs=headBlobs(strokes);groups.length=0;
     for(const g of blobs){const mx=Math.max(g.bb.w,g.bb.h);if(mx<=.3)continue;
+      // tall and narrow: an accidental (a flat, sharp or natural), read the usual way; anything else is a head
+      if(g.bb.h>=1.2&&g.bb.h>=1.25*g.bb.w){const c=(CLASSIFIER?CLASSIFIER.classify(g,ctx):null)||defaultClassify(g);
+        const lab=c.label==='acc'&&c.model?'acc':'curve';
+        groups.push(Object.assign(g,{label:lab,prob:c.prob,heads:null,slope:c.slope,model:c.model||null,used:false}));continue}
       const ii=innerInk(g),hollow=ii.inner<.2&&ii.fill<.55&&mx>=.6;
       groups.push(Object.assign(g,{label:hollow?'head-hollow':'head-filled',prob:1,heads:null,used:false}))}
   }
