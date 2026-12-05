@@ -15,11 +15,14 @@
    - Verovio, the music engraver (js/vendor/verovio/, ~7.4 MB, ~2.4 MB compressed): not precached; fetched the first
      time a figure is engraved, then served cache-first from its own cache (VEROVIO below), kept across app updates and
      replaced only when the vendored version changes. Engraved figures are cached by the page (recallhsc-musicsvg-…).
+   - Aural (js/aural/): the page's scripts are in the shell. Its piano (audio/piano/, ~490 KB of Salamander Grand Piano
+     samples) and the sampler library (js/vendor/smplr/, ~170 KB) are not precached: fetched the first time something
+     plays, then served cache-first from their own cache (AURAL below), kept across app updates.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='9258997d36af';
+const ASSET_HASH='adbeca86e911';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -38,6 +41,9 @@ const MUSICSYM_PATH=new URL('js/music/model/',self.registration.scope).pathname;
 // Verovio (js/vendor/verovio/): its own cache, named after the vendored version. Bump with VER in js/music/vrv.js.
 const VEROVIO='recallhsc-verovio-6.4.1';
 const VEROVIO_PATH=new URL('js/vendor/verovio/',self.registration.scope).pathname;
+// the Aural page's piano samples and sampler (js/vendor/smplr/, audio/): bump when either changes
+const AURAL='recallhsc-aural-1';
+const AURAL_PATHS=['js/vendor/smplr/','audio/'].map(p=>new URL(p,self.registration.scope).pathname);
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
@@ -46,6 +52,7 @@ const PRECACHE=[
   'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js','js/music/calib.js',
   'js/music/score.js','js/music/vrv.js','js/music/vrv.worker.js','js/vendor/tiny-inflate/tiny-inflate.js',
+  'css/aural.css','js/aural/melody.js','js/aural/sound.js','js/aural/aural.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -69,7 +76,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||/^recallhsc-model-r\d/.test(k)||(k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM)||(k.startsWith('recallhsc-verovio-')&&k!==VEROVIO))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||/^recallhsc-model-r\d/.test(k)||(k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM)||(k.startsWith('recallhsc-verovio-')&&k!==VEROVIO)||(k.startsWith('recallhsc-aural-')&&k!==AURAL))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -90,6 +97,7 @@ self.addEventListener('fetch',e=>{
   if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return; // outside our scope: browser handles it
   if(url.pathname.startsWith(MUSICSYM_PATH)){e.respondWith(cacheFirst(req,MUSICSYM));return} // music symbol model
   if(url.pathname.startsWith(VEROVIO_PATH)){e.respondWith(cacheFirst(req,VEROVIO));return} // music engraver
+  if(AURAL_PATHS.some(p=>url.pathname.startsWith(p))){e.respondWith(cacheFirst(req,AURAL));return} // aural piano + sampler
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;

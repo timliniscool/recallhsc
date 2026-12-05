@@ -85,7 +85,7 @@ if(typeof o.lite!=='boolean')o.lite=null; // lighter visuals: null = auto (on wh
 for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
 if(!['a','b','c'].includes(o.figHint))o.figHint='a';
-if(!['mem','guide','stats'].includes(o.view))o.view='mem';
+if(!['mem','guide','stats','aural'].includes(o.view))o.view='mem';
 if(!['chunks','para','essay'].includes(o.study))o.study='chunks'; // study mode: chunk by chunk, paragraph recall, full essay recall
 if(o.theme!=='light'&&o.theme!=='dark')o.theme=null;          // appearance: null = match the device
 if(typeof o.gsec!=='string'||!/^[A-Za-z]{1,20}$/.test(o.gsec))o.gsec='common';
