@@ -25,12 +25,12 @@ async function writeInBox(page,k){
 
 test('collect samples from the menu and save them as one JSON file',async({page})=>{
   const errors=await openApp(page,{seed:seed()});
-  // wide screen / iPad: in the essay menu's actions
-  await page.locator('#essBtn').click();
-  await expect(page.locator('#essCalib')).toHaveText('Train the reader on my writing');
-  await page.locator('#essCalib').click();
+  // revision 2: in the ⋯ menu (shown on every screen size)
+  await page.locator('#btnMore').click();
+  await expect(page.locator('#mCalib')).toHaveText('Train the reader on my writing');
+  await page.locator('#mCalib').click();
   await expect(page.locator('#calModal')).toBeVisible();
-  await expect(page.locator('#essPop')).toBeHidden();
+  await expect(page.locator('#moreMenu')).toBeHidden();
   await page.locator('#calGo').click();
   await expect(page.locator('#calBody')).toContainText('crotchet');
   await writeInBox(page,0);await writeInBox(page,1);
@@ -84,7 +84,7 @@ test('on a phone the entry is in the ⋯ menu',async({page})=>{
 test('dense bars: each original passage is engraved above a blank stave and written twice, neat then fast',async({page})=>{
   test.setTimeout(150000);
   const errors=await openApp(page,{seed:seed()});
-  await page.locator('#essBtn').click();await page.locator('#essCalib').click();
+  await page.locator('#btnMore').click();await page.locator('#mCalib').click();
   await page.locator('#calDense').click();
   await expect(page.locator('#calBody')).toContainText('Dense bars 1 of');
   await expect(page.locator('#calBody')).toContainText('neatly');

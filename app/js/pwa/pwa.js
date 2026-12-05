@@ -43,12 +43,12 @@ function showUpdate(w){
   let bar=$('updBar');
   if(!bar){
     bar=document.createElement('div');bar.id='updBar';bar.className='updbar';bar.setAttribute('role','status');
-    bar.innerHTML='<span>An update to RecallHSC is available.</span><button class="btn small primary" id="updGo">Update</button><button class="btn small" id="updLater">Later</button>';
+    bar.innerHTML='<span>A new version of RecallHSC is ready.</span><button class="btn small primary" id="updGo">Update now</button><button class="btn small" id="updLater">Later</button>';
     document.body.appendChild(bar);
     $('updGo').onclick=applyUpdate;$('updLater').onclick=()=>{bar.hidden=true};
   }
   bar.hidden=false;
-  if(self.announce)announce('An update to RecallHSC is available. Use the Update button when you’re ready.');
+  if(self.announce)announce('A new version of RecallHSC is ready. Use Update now when you’re ready.');
 }
 const STASH='essayRecall2m.updateStash';
 function applyUpdate(){
@@ -82,7 +82,7 @@ function justOpened(){
 function showVersion(){
   const el=$('verLine');if(!el)return;
   const beta=/\/beta(\/|$)/.test(location.pathname);
-  const set=v=>{el.textContent=`Version ${v||'(not installed yet)'}${beta?' · beta':''}`};
+  const set=v=>{el.textContent=v?`Version ${v}${beta?' · beta':''}`:`Not installed as an app yet${beta?' · beta':''}`};
   set('');
   const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c)return;
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='VERSION')set(`${e.data.version} (${String(e.data.hash).slice(0,7)})`)});
@@ -111,7 +111,7 @@ async function register(){
     navigator.serviceWorker.ready.then(refreshUI);
   }catch(e){console.warn('service worker registration failed',e)}
 }
-self.RecallPWA={refreshUI,install,standalone};
+self.RecallPWA={refreshUI,install,standalone,_showUpdate:showUpdate};
 document.addEventListener('DOMContentLoaded',()=>{});
 const b=$('btnInstall');if(b)b.onclick=install;
 refreshUI();restoreStash();

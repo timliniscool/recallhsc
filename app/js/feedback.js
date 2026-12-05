@@ -67,7 +67,7 @@ function addLink(){
   if(!cfg())return;
   const p=typeof phase!=='undefined'?phase:'';
   if(!['ok','fail','review'].includes(p)||foot.querySelector('.fblink'))return;
-  const b=document.createElement('button');b.type='button';b.className='fblink';b.textContent='⚑ Report marking';
+  const b=document.createElement('button');b.type='button';b.className='fblink';b.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>Report marking';
   b.title='Marked wrongly? Tell us';b.onclick=open;
   const sp=foot.querySelector('.spacer');foot.insertBefore(b,sp?sp.nextSibling:null);
 }

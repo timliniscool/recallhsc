@@ -1,0 +1,148 @@
+/* RecallHSC Music (beta): figures, the notation editor, figure recall, the writing pads, "Train the reader", MusicXML
+   import and Verovio engravings. Loaded after app.css and views.css, on revision 2's tokens: the old token names the
+   music code was written with are mapped onto the new ones here, so these rules follow the theme (light, dark, high
+   contrast) like everything else. Notation itself stays on white paper in both themes, like the handwriting sheet. */
+:root{--line2:var(--line-2);--surface2:var(--surface-2);--ink2:var(--ink-2);--sky:var(--accent);--sky2:var(--accent);--skysoft:var(--accent-soft);--skyink:var(--accent-ink);--tint2:var(--accent-soft)}
+.musictag{margin-left:8px;font:500 var(--t2)/1 var(--sans);color:var(--muted);letter-spacing:0}
+/* the chip editor (a contenteditable box with figure chips) in the upload and edit windows, like the old textarea */
+.drop .figed{min-height:220px;font:400 16px/1.7 var(--serif);border-radius:var(--r3)}
+.drop .figed[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--faint)}
+/* figure chips: a quiet tint of the accent, not a gradient pill */
+.figchip,.figref{border-radius:var(--r1)!important;background:var(--accent-soft)!important;border-color:var(--accent-line)!important;color:var(--accent-ink)!important}
+.figchip i{color:var(--warn)!important}
+.frec-n{color:var(--accent-ink)!important}
+.seg.sfig3 button{white-space:nowrap}
+/* ---------- music: figures (js/music/) ---------- */
+.drop .figed{display:block;width:100%;min-height:210px;max-height:46vh;overflow:auto;padding:14px 16px;font-family:var(--serif);font-size:15.5px;line-height:1.75;color:var(--ink);outline:none;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text}
+.drop .figed:empty::before{content:""}
+.drop:focus-within{border-color:var(--sky2)}
+.figchip,.figref{display:inline-flex;align-items:center;gap:4px;vertical-align:baseline;padding:0 8px;margin:0 1px;border-radius:999px;background:linear-gradient(135deg,#ede9fe,#e0f2fe);border:1px solid #c4b5fd;color:#5b21b6;font-family:var(--sans);font-size:.8em;font-weight:600;line-height:1.7;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
+.figchip i{font-style:normal;font-weight:500;color:#b45309}
+
+.figbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
+.figbar .btn{min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.figtip{font-size:12px;color:var(--muted);flex:1 1 220px}
+/* figure editor window */
+.figmodal{z-index:60}
+.sheet.figsheet{max-width:min(1200px,98vw);width:98vw;max-height:96vh;display:flex;flex-direction:column;padding:14px 16px}
+.figsheet .sheet-head{flex-wrap:wrap;gap:8px}
+.figsheet .sheet-head h2{margin:0}
+.figlabel{max-width:170px;margin:0}
+.figimp{position:relative;min-height:40px;display:inline-flex;align-items:center}
+.figbody{overflow:auto;flex:1 1 auto;min-height:0}
+.figsheet .btn{min-height:40px}
+/* notation editor */
+.med{display:flex;flex-direction:column;gap:8px}
+.med-setup{border:1px solid var(--line2);border-radius:12px;background:var(--surface2);padding:6px 10px}
+.med-setup summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+.mset-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0;font-size:13px;color:var(--ink2)}
+.mset-row label{display:flex;align-items:center;gap:6px}
+.med select,.med input{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line2);border-radius:9px;background:var(--surface);color:var(--ink);padding:4px 8px}
+.mset-staves{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.mset-st{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mset-st input{flex:1 1 160px;min-width:120px}
+.msn{width:20px;text-align:center;font-size:12px;color:var(--muted)}
+.med-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;position:sticky;top:0;z-index:2;background:var(--surface);padding:4px 0}
+.med-grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mb{min-width:44px;height:44px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-size:20px;line-height:1;touch-action:manipulation}
+.mb.t{font-size:19px}.mb.sm{font-size:16px}
+.mb.on{background:var(--skysoft);border-color:var(--sky);color:var(--skyink);box-shadow:inset 0 0 0 1px var(--sky)}
+.mb:disabled{opacity:.4}
+.mdot{font-size:26px;line-height:0}
+.msel{max-width:120px}
+.med-score{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:4px;overflow-x:auto;outline:none;touch-action:pan-y;min-height:120px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.med-score.pen{touch-action:none}
+.med-score:focus-visible{box-shadow:0 0 0 3px var(--tint2)}
+.med-score svg{display:block}
+.med-score.nope{animation:mnope .3s}
+@keyframes mnope{30%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+.med-status{min-height:18px;font-size:12.5px;color:var(--muted)}
+.mscore text{-webkit-user-select:none;user-select:none}
+/* figure recall in the card */
+body.figtask #typebox,body.figtask #choices,body.figtask .meter,body.figtask #hwPad,body.figtask .hwbar,body.figtask #hwToggle,body.figtask #btnHint,body.figtask .peekb,body.figtask #hud,body.figtask .fblink{display:none!important}
+body.figtask .prompt{min-height:0}
+.frec{display:flex;flex-direction:column;gap:8px;font-family:var(--sans)}
+.frec-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.frec-n{font-size:20px;color:#5b21b6;font-family:var(--serif)}
+.frec-cue{font-family:var(--serif);font-size:15px;color:var(--muted);font-style:italic;flex:1 1 200px}
+.frec-mode,.frec-hint{min-width:220px}
+.frec-mode{grid-template-columns:repeat(3,1fr);min-width:300px}
+.frec-hint{grid-template-columns:repeat(3,1fr)}
+.frec .seg button{min-height:40px;font-size:13px}
+.frec-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-l{font-size:12.5px;color:var(--muted)}
+.frec-area{position:relative}
+.frec-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-foot .btn{min-height:44px}
+/* writing: the actions stay on screen (sticky at the bottom), whatever the pad's height or the iPad's toolbars */
+body.figtask .frec-foot{position:sticky;bottom:0;z-index:6;background:var(--surface);margin:0 -10px -6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);border-radius:0 0 14px 14px}
+body.figtask .frec-foot:empty{display:none}
+body:is(.figtask,.calopen) :is(.hwoffer,.betainvite,.pet){display:none!important}
+body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom))}
+/* "Train the reader on my writing": header, a scrolling body and an action bar that is always visible */
+.calmodal{z-index:85;padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))}
+.calsheet{display:flex;flex-direction:column;max-width:980px;width:100%;height:calc(var(--appvh,100vh) - 16px);max-height:calc(var(--appvh,100vh) - 16px);overflow:hidden;padding:0}
+@supports(height:100dvh){.calsheet{height:calc(min(var(--appvh,100dvh),100dvh) - 16px);max-height:calc(min(var(--appvh,100dvh),100dvh) - 16px)}}
+.calsheet .sheet-head{position:static;margin:0;padding:14px 18px 10px;border-bottom:1px solid var(--line2);flex:none}
+.calbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 18px 18px}
+.calnav{flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);background:var(--surface)}
+.calnav .btn{min-height:44px}
+.calnav .calhint{font-size:12.5px;color:var(--muted);flex:1 1 160px}
+.frec-note{font-size:12.5px;color:var(--muted)}
+.frec-empty{font-size:14px;color:var(--ink2)}
+.frec-res{display:flex;flex-direction:column;gap:10px}
+.frec-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.frec-sum b{font-size:22px}.frec-sum b.ok{color:#059669}.frec-sum b.bad{color:#dc2626}
+.fk{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.fk.pitch{background:#fef3c7;color:#92400e}.fk.rhythm{background:#ede9fe;color:#5b21b6}.fk.missing{background:#fee2e2;color:#991b1b}.fk.extra{background:#e2e8f0;color:#334155}.fk.soft{background:#f1f5f9;color:#475569;font-weight:500}
+.frec-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.frec-cmp.stack{grid-template-columns:1fr}
+.frec-cmp.stack svg{max-width:100%!important;height:auto}
+.frec-cmp figure{margin:0;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-width:0;overflow:auto}
+.frec-cmp figcaption{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px 4px}
+.frec-ink{display:block;width:100%;height:auto}
+.frec-readnote{font-size:12px;color:var(--muted);margin:0}
+@media(max-width:900px){.frec-cmp{grid-template-columns:1fr}}
+/* writing pad */
+.mpad{position:relative;margin:0 auto;max-width:100%;border:1px solid var(--line2);border-radius:14px;background:#fffef9;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mpad.pen{touch-action:pan-x pan-y} /* fingers scroll once a pencil has been used; the pencil is kept from scrolling by preventDefault on its touchstart */
+.mpad svg{display:block;pointer-events:none}
+.mpad canvas{position:absolute;inset:0;width:100%;height:100%}
+body.gamify .med-score,body.gamify .frec-cmp figure,body.gamify .mpad{background:#f8fafc}
+.mxmodal{z-index:70}
+.sheet.mxsheet{max-width:min(900px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.mxparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}
+.mxp{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.mxp input{width:22px;height:22px}
+.mxerr{color:#b91c1c;font-size:13px;min-height:16px;margin:4px 0}
+.mxprev{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-height:60px}
+.mxsheet input[type=number]{width:80px;min-height:40px;font:inherit;font-size:15px;border:1px solid var(--line2);border-radius:9px;padding:4px 8px}
+fieldset.mxparts{border:1px solid var(--line2);border-radius:12px;padding:4px 12px 8px}
+.mxparts legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
+.mxgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-left:3px solid var(--line2);padding-left:8px}
+.mxgl{font-size:14px;font-weight:600;color:var(--ink2)}
+.mxsum{font-size:13.5px;color:var(--ink2)}
+.mxsum p{margin:8px 0 4px}
+/* Verovio engravings (js/music/vrv.js): one colour from the site's ink; mistakes recoloured by id */
+.vrv{color:#0b1324;min-height:40px}
+.vrv svg{display:block;width:100%;height:auto;fill:currentColor;color:inherit}
+.vrv svg svg{color:inherit}
+.vrv.vrv-loading{opacity:.75}
+.vrv-note{font-size:12px;color:var(--muted);margin:4px 2px 0}
+.fighelp{font-size:12.5px;color:var(--muted);margin:4px 0 8px;line-height:1.45}
+.figprev{margin-top:10px;border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.figprev-h{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 2px 2px}
+.fimp{display:flex;flex-direction:column;gap:8px}
+.fimp-score,.figview-s{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.fimp-sum{font-size:13.5px;color:var(--ink2)}
+.fimp-sum p{margin:6px 0}
+.fx-list,.frec-x ul{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.fx-list label,.frec-x label{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.35}
+.fx-list label:hover,.frec-x label:hover{background:var(--surface2)}
+.fx-list input,.frec-x input{width:22px;height:22px;flex:0 0 auto;margin:0}
+.frec-x{color:#0f172a;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:6px 10px}
+.frec-xh{margin:2px 0 4px;font-size:13px;font-weight:600;color:#1e3a8a}
+.figviewmodal{z-index:65}
+.sheet.figviewsheet{max-width:min(1100px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.figref{cursor:pointer}
+body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#f8fafc}

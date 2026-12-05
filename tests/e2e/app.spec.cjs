@@ -9,7 +9,7 @@ test('first visit: intro, then upload; skipping drops you into the sample (serve
   await page.locator('#bHowto').click();
   await expect(page.locator('#upModal')).toBeVisible();
   await page.locator('#upCancel').click();
-  await expect(page.locator('#chip')).toContainText('chunk');
+  await expect(page.locator('#chip')).toContainText(/chunk/i);
   expect(await page.evaluate(()=>ACTIVE)).toBe('sample');
   expect(errors).toEqual([]);
 });

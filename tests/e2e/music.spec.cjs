@@ -98,7 +98,7 @@ test('pencil strokes on the pad: a real pointer stroke is recorded; fingers are 
 
 test('figures only: the drill cycles through every figure',async({page})=>{
   await openApp(page,{seed:seed(0),raw:{figMode:'"tap"'}});
-  await page.locator('#essBtn').click();await page.locator('#essFigs').click();
+  await page.locator('#btnMore').click();await page.locator('#mFigDrill').click(); // revision 2: in the ⋯ menu (and the palette)
   await expect(page.locator('#chip')).toHaveText('Fig. 1 · drill 1/2');
   await page.locator('#btnSkip').click();
   await expect(page.locator('#chip')).toHaveText('Fig. 2 · drill 2/2');

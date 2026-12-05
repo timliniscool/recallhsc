@@ -1,38 +1,53 @@
-/* RecallHSC · handwriting with Apple Pencil (iPad only; beta).
+/* RecallHSC · handwriting: write answers by hand, like the exam.
    HSC exams are handwritten, so students can practise writing their recall by hand.
-   - A full-screen sheet (lined or blank). Only Apple Pencil strokes draw (pointerType "pen" on iPadOS);
-     fingers and palms are ignored.
+   - Who gets it: ON by default on tablets (iPad, Android tablets, Windows/Chromebook tablets in tablet use, or any
+     device a pen has been used on); OFF by default on phones and on laptops/desktops (touch screens included), where
+     Settings (Study > Write answers by hand) and the menus (the mode switcher, or ⋯) switch it on. The student's own choice always wins and is remembered.
+   - A sheet (lined or blank) in the card. A pen (Apple Pencil, S Pen, a Windows pen) always draws. Fingers and a
+     mouse draw too, until a pen is seen: from then on touches are treated as a resting hand (palm rejection) and a
+     finger scrolls the page. Very large touches (a palm) never draw.
    - No live recognition while writing: the student writes the whole answer, then presses Check. Only then is the
      page read, on the device itself (js/handwriting/hw.worker.js: a small open handwriting model, free, private,
-     offline after a one-time download). The reading is shown line by line, then the normal marking runs.
+     offline after a one-time download). The model (~107 MB) is only fetched once handwriting is really used: the
+     student switches it on, or starts writing on the sheet. Typing-only students never download it.
    - Normal mode only (no game mode), and a focus-style screen: the stats panels are hidden; after each check the
-     student sees their writing speed (wpm and strokes per second, from the time taken).
-   On any other device (including other tablets) the module does nothing. */
+     student sees their writing speed (wpm and strokes per second, from the time taken). */
 (function(){
 'use strict';
 const UA=navigator.userAgent||'';
 const $=id=>document.getElementById(id);
-const flag=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
-// iPadOS browsers (Safari, Chrome, Edge…) usually present as a Mac; a Mac with touch is an iPad (real Macs report none).
-// Some hide even that, so the first Apple Pencil touch on an Apple device also marks it as an iPad (remembered).
-const IPAD=/iPad/.test(UA)||navigator.platform==='iPad'||
-  (/Macintosh|Mac OS X/.test(UA)&&(navigator.maxTouchPoints>0||'ontouchend' in document))||flag('essayRecall2m.ipad')==='1';
-function status(text,enabled){const row=$('hwRow'),s=$('sHw');if(!row)return;row.hidden=false;const sm=row.querySelector('small');if(sm)sm.textContent=text;if(s)s.disabled=!enabled}
-if(!IPAD&&!self.__HW_TEST){
-  // Settings says why it isn't offered, so a device that should qualify can be checked
-  status(`(iPad with Apple Pencil only. This device reports: ${navigator.platform||'unknown platform'}, ${navigator.maxTouchPoints|0} touch points)`,false);
-  if(/Mac|iPad|iPhone/.test(UA))document.addEventListener('pointerdown',function pen(e){
-    if(e.pointerType!=='pen')return;document.removeEventListener('pointerdown',pen,true);
-    try{localStorage.setItem('essayRecall2m.ipad','1')}catch(_){}location.reload();
-  },true);
-  return;
-}
-status('(practise writing answers by hand, like the exam)',true);
 const SRC=(document.currentScript&&document.currentScript.src)||location.href; // to find hw.worker.js next to this file
 const KEY='essayRecall2m.hw',SEEN='essayRecall2m.penSeen',PAPER='essayRecall2m.hwPaper',OFFER='essayRecall2m.hwOffer';
 const get=k=>{try{return localStorage.getItem(k)}catch(_){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}};
-let on=get(KEY)==='1',penSeen=get(SEEN)==='1',paper=get(PAPER)==='blank'?'blank':'lined';
-let erasing=false,strokes=[],cur=null,busy=false,tStart=0,prevFocus=null,sid=0,preT=0;const sent=new Set(); // line keys already encoded in the background
+let penSeen=get(SEEN)==='1'; // a pen has been used on this device at some point (remembered): a strong tablet/pen signal
+let penNow=false;            // a pen has been used in this visit
+
+/* ---------- what kind of device is this? ----------
+   'tablet' | 'phone' | 'desktop'. Signals, strongest first: the user agent (iPhone, iPad, Android with or without
+   "Mobile"), iPadOS presenting as a Mac (a Mac with more than one touch point is an iPad: real Macs report 0),
+   the browser's own mobile hint, then the input hardware: a coarse primary pointer with no hover anywhere (no mouse or
+   trackpad attached) on a screen at least 600 CSS px on its short side is a tablet in tablet use. A remembered pen
+   also counts as a tablet unless the screen is phone-sized. */
+const mq=q=>{try{return matchMedia(q).matches}catch(_){return false}};
+function deviceClass(){
+  const tp=navigator.maxTouchPoints|0,uad=navigator.userAgentData;
+  const short=Math.min(screen.width||innerWidth,screen.height||innerHeight)||Math.min(innerWidth,innerHeight);
+  if(/iPhone|iPod/.test(UA))return 'phone';
+  if(/iPad/.test(UA)||navigator.platform==='iPad'||(/Macintosh|Mac OS X/.test(UA)&&tp>1))return 'tablet';
+  if(/Android/.test(UA))return /Mobile/.test(UA)||short<600?'phone':'tablet';
+  if((uad&&uad.mobile)||/Mobi|Windows Phone/.test(UA))return short<600?'phone':'tablet';
+  const coarse=mq('(pointer: coarse)'),noHover=mq('(any-hover: none)');
+  if(tp>0&&coarse&&noHover)return short<600?'phone':'tablet';
+  if(penSeen&&short>=600)return 'tablet';
+  return 'desktop';
+}
+// for handwriting samples: the device class, with iPads named (they're most of the handwriting so far)
+const deviceName=()=>{const c=deviceClass();return c==='tablet'&&(/iPad/.test(UA)||/Macintosh|Mac OS X/.test(UA))?'iPad':c};
+// explicit choice ('1' on, '0' off) wins; otherwise on for tablets, unless game mode is on (handwriting is normal mode only)
+const choice=()=>{const v=get(KEY);return v==='1'?true:v==='0'?false:null};
+const byDefault=()=>deviceClass()==='tablet'&&!(typeof SET!=='undefined'&&SET.gamify);
+let on=choice()??byDefault(),paper=get(PAPER)==='blank'?'blank':'lined';
+let erasing=false,strokes=[],cur=null,busy=false,tStart=0,sid=0,preT=0;const sent=new Set(); // line keys already encoded in the background
 let RULE=52,RULE0=24; // ruled line spacing, set from the sheet size (closer to real writing paper on bigger iPads)
 
 /* ---------- markup ---------- */
@@ -42,22 +57,28 @@ const sw=document.createElement('button');
 sw.className='btn small hwtoggle';sw.id='hwToggle';sw.type='button';sw.hidden=true;
 tb.parentNode.insertBefore(sw,tb);
 const offer=document.createElement('div');offer.className='hwoffer';offer.id='hwOffer';offer.hidden=true;
-offer.innerHTML=`<span class="hwo-ic" aria-hidden="true">✍</span><span class="hwo-t"><b>New on iPad: write it by hand</b><small>Practise your recall with Apple Pencil on a full-screen sheet, like the exam. Read on your iPad, marked in seconds.</small></span><button class="btn small primary" id="hwTry" type="button">Try it</button><button class="btn small" id="hwNo" type="button">Not now</button>`;
-offer.setAttribute('role','dialog');offer.setAttribute('aria-label','Try handwriting with Apple Pencil');
+offer.innerHTML=`<span class="hwo-ic" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg></span><span class="hwo-t"><b>Write it by hand</b><small>Practise your recall by hand on lined paper, like the exam. Read on your device, marked in seconds.</small></span><button class="btn small primary" id="hwTry" type="button">Try it</button><button class="btn small" id="hwNo" type="button">Not now</button>`;
+offer.setAttribute('role','dialog');offer.setAttribute('aria-label','Try handwriting');
 document.body.appendChild(offer); // a popup at the bottom, like the update bar
+// the ⋯ menu's input switcher (next to Tap-to-pick words); the mode switcher in the header (#mHwT) and Settings have
+// the same switch: an unobtrusive way in on computers, and back out
+const mItem=document.createElement('button');mItem.className='mitem mem-item';mItem.id='mHw';mItem.type='button';mItem.textContent='Write by hand';
+{const mc=$('mChoice'),mm=$('moreMenu');if(mc&&mc.parentNode)mc.parentNode.insertBefore(mItem,mc.nextSibling);else if(mm)mm.appendChild(mItem)}
+mItem.onclick=()=>{const m=$('moreMenu');if(m)m.hidden=true;setOn(!on)};
+const mSw=$('mHwT'),mRow=mSw&&mSw.closest('.mhw'); // in the header's mode switcher: answer by hand or by keyboard
 const pad=document.createElement('div');pad.className='hwpad';pad.id='hwPad';pad.hidden=true;
 pad.setAttribute('role','group');pad.setAttribute('aria-label','Handwriting sheet');
 // part of the normal page: it takes the typing box's place in the card, just much bigger. The paper scrolls and grows.
-pad.innerHTML=`<div class="hwsheet lined" id="hwSheet"><div class="hwpage" id="hwPage"><canvas id="hwCanvas" role="img" aria-label="Handwriting area. Write your answer with Apple Pencil, then press Check. Scroll with one finger."></canvas><div class="hwscan" id="hwScan" aria-hidden="true"></div></div></div>
+pad.innerHTML=`<div class="hwsheet lined" id="hwSheet"><div class="hwpage" id="hwPage"><canvas id="hwCanvas" role="img" aria-label="Handwriting area. Write your answer with a pen or your finger, then press Check."></canvas><div class="hwscan" id="hwScan" aria-hidden="true"></div></div></div>
 <div class="hwbar"><span class="hwnote" id="hwNote" role="status"></span>
 <button class="btn small" id="hwPaper" type="button" aria-label="Paper style"></button>
-<button class="btn small" id="hwUndo" type="button" title="Undo the last stroke">↶ Undo</button>
-<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off.">⌫ Eraser</button><button class="btn small" id="hwClear" type="button">Clear</button>
-<button class="btn small" id="hwRetry" type="button" title="Clear the sheet and try this again">↻ Retry</button>
-<button class="btn small" id="hwType" type="button" title="Back to typing">⌨ Type</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
+<button class="btn small" id="hwUndo" type="button" title="Undo the last stroke"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+<button class="btn small" id="hwErase" type="button" aria-pressed="false" title="Eraser: removes whole strokes. Two-finger tap on the sheet switches it on and off."><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Eraser</button><button class="btn small" id="hwClear" type="button" title="Clear the whole sheet"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
+<button class="btn small" id="hwRetry" type="button" title="Clear the sheet and try this again"><svg class="ic" aria-hidden="true"><use href="#i-retry"/></svg>Retry</button>
+<button class="btn small" id="hwType" type="button" title="Back to typing"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type instead</button><button class="btn primary small" id="hwDone" type="button">Check</button></div>`;
 const bar=pad.querySelector('.hwbar'),head=document.querySelector('#card .card-head');
 if(head)head.appendChild(bar);else pad.insertBefore(bar,pad.firstChild); // the tools and Check join the card's top row: one compact line
-pad.insertBefore(bar.querySelector('#hwNote'),pad.firstChild); // status: a small label in the sheet's corner, no extra row
+pad.querySelector('#hwSheet').appendChild(bar.querySelector('#hwNote')); // status: a small label in the paper's corner, no extra row
 // after Check, the marked answer and the result line (Next / Retry) show at the top, above the paper
 const footEl=$('foot'),footHome={parent:footEl&&footEl.parentNode,next:footEl&&footEl.nextSibling};
 function resultsOnTop(onTop){
@@ -66,11 +87,32 @@ function resultsOnTop(onTop){
   else{if(tb.parentNode===pad)pad.parentNode.insertBefore(tb,pad.nextSibling);if(footEl&&footEl.parentNode===pad)footHome.parent.insertBefore(footEl,footHome.next&&footHome.next.parentNode===footHome.parent?footHome.next:null)}
 }
 tb.parentNode.insertBefore(pad,tb); // the marked answer (the typing box) then shows below the paper after Check
-// first-time download of the reader: a progress bar across the top of everything
-const loadBar=document.createElement('div');loadBar.className='hwload';loadBar.id='hwLoad';loadBar.hidden=true;loadBar.setAttribute('role','progressbar');loadBar.setAttribute('aria-label','Getting the handwriting reader ready');
-loadBar.innerHTML='<i id="hwLoadFill"></i><span id="hwLoadText">Getting the handwriting reader ready…</span>';
+/* The reader's progress card, floating above everything at the bottom of the screen (never behind the sheet): what's
+   happening, an always-visible percentage, a bar, and one line of detail.
+     download  "Downloading the handwriting reader" · 42% · "45 of 107 MB · one-off, then it works offline"
+     prepare   "Getting it ready…" (the files are here; the reader is starting)
+     read      "Reading your writing… line 2 of 5" (during Check) */
+const loadBar=document.createElement('div');loadBar.className='hwload';loadBar.id='hwLoad';loadBar.hidden=true;
+loadBar.setAttribute('role','progressbar');loadBar.setAttribute('aria-valuemin','0');loadBar.setAttribute('aria-valuemax','100');loadBar.setAttribute('aria-label','Handwriting reader');
+loadBar.innerHTML='<div class="hwl-top"><span class="hwl-stage" id="hwLoadText">Getting the handwriting reader ready…</span><b class="hwl-pct" id="hwLoadPct">0%</b></div><div class="hwl-bar"><i id="hwLoadFill"></i></div><div class="hwl-sub" id="hwLoadSub"></div>';
 document.body.appendChild(loadBar);
-function loading(pct){if(pct==null){loadBar.hidden=true;return}loadBar.hidden=false;$('hwLoadFill').style.width=Math.max(4,pct)+'%';loadBar.setAttribute('aria-valuenow',String(Math.round(pct)));$('hwLoadText').textContent=`Getting the handwriting reader ready (once, then it works offline): ${Math.round(pct)}%`}
+let loadPct=0,loadStage=null;
+const MB=b=>(b/1048576).toFixed(b>=10485760?0:1);
+function card(stage,pct,text,sub){
+  if(stage==null){loadBar.hidden=true;loadStage=null;loadBar.className='hwload';return}
+  if(stage!==loadStage){loadPct=0;loadStage=stage}
+  pct=Math.max(stage==='download'?loadPct:0,Math.min(100,pct)); // a download never goes backwards
+  if(stage==='download')loadPct=pct;
+  loadBar.hidden=false;loadBar.className='hwload '+stage;
+  $('hwLoadText').textContent=text;$('hwLoadPct').textContent=Math.round(pct)+'%';$('hwLoadSub').textContent=sub||'';
+  $('hwLoadFill').style.transform=`scaleX(${Math.max(.02,pct/100)})`;loadBar.setAttribute('aria-valuenow',String(Math.round(pct)));loadBar.setAttribute('aria-valuetext',`${text} ${Math.round(pct)}%`);
+}
+function loading(pct,loaded,total){
+  if(pct==null){if(loadStage!=='read')card(null);return}
+  if(loadStage==='read')return;
+  if(pct>=99.5)card('prepare',100,'Getting it ready…','Downloaded. Starting the reader on your device (only the first time takes this long).');
+  else card('download',pct,'Downloading the handwriting reader',total?`${MB(loaded)} of ${MB(total)} MB · one-off, then it works offline`:'One-off download, then it works offline');
+}
 const cv=$('hwCanvas'),cx=cv.getContext('2d'),note=$('hwNote'),sheet=$('hwSheet'),page=$('hwPage'),scan=$('hwScan');
 /* Line spacing is about 10 mm on the glass on every iPad, in either orientation (writing size shouldn't change when
    the iPad is turned): 54 CSS px on standard iPads (132 px per inch). iPad mini 6/7 (744 px short side) packs CSS px
@@ -113,43 +155,67 @@ function seg(s){
 }
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);strokes.forEach(seg)}
 const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure>0?e.pressure:.5]};
+/* Which pointers draw (palm rejection). A pen always draws. Until a pen has been seen IN THIS VISIT, a finger or a
+   mouse draws too: laptops, and tablets used without a pen (a pen from an earlier visit may have gone flat, so the
+   remembered pen only counts towards the tablet default, never against a finger). Once a pen is seen,
+   touches are a hand resting on the screen: they never draw, and a finger scrolls the page (touch-action: pan-y).
+   A touch with a large contact area is a palm and never draws; nor does a second finger (that's a gesture: two-finger
+   scroll, or a two-finger tap for the eraser), which also takes back the stroke the first finger had just started. */
+const PALM=30; // CSS px of contact: a fingertip reports well under this, a resting hand far more
+const penMode=()=>penNow;
+const palm=e=>e.pointerType==='touch'&&((+e.width||0)>PALM||(+e.height||0)>PALM);
+const touches=new Set(); // touch pointers currently down on the sheet
+function drop(s){const i=strokes.indexOf(s);if(i>=0){strokes.splice(i,1);redraw()}if(cur===s)cur=null}
+function draws(e){
+  if(e.pointerType==='pen')return true;
+  if(e.pointerType==='mouse')return e.button===0;
+  if(e.pointerType==='touch')return !penMode()&&!palm(e)&&touches.size<=1;
+  return false;
+}
+function penUI(){sheet.classList.toggle('fingers',!penMode());sw.hidden=!(on||penSeen)} // fingers draw: the canvas mustn't pan
 cv.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='pen'||(busy&&!document.body.classList.contains('hwmarked')))return; // Apple Pencil only: fingers and palms never draw
+  if(e.pointerType==='touch'){touches.add(e.pointerId);if(touches.size>1&&cur&&cur.kind==='touch'){drop(cur);return}} // a second finger: a gesture
+  if(e.pointerType==='pen'&&cur&&cur.kind==='touch')drop(cur); // the pen arrived: what the hand drew wasn't writing
+  if(!draws(e)||(busy&&!document.body.classList.contains('hwmarked')))return;
+  if(!W)reader(); // writing has started: get the reader ready (the one-time download starts here at the latest)
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
   {const r=cv.getBoundingClientRect();if(Math.abs(cv.width-Math.round(r.width*DPR))>1||Math.abs(cv.height-Math.round(r.height*DPR))>1)fit()} // never draw on a stale canvas size
-  if(erasing){cur={erase:true};eraseAt(at(e));return}
+  if(erasing){cur={erase:true,pid:e.pointerId,kind:e.pointerType};eraseAt(at(e));return}
   if(!tStart)tStart=performance.now();
   try{if(task&&task.type==='build'&&SET.hide)prompt.classList.add('veil')}catch(_){} // hide the prompt as you write, like typing
   // after marking, the pen becomes a red marking pen: annotations only, never read or marked
-  if(document.body.classList.contains('hwmarked')){cur={id:++sid,pts:[at(e)],red:true};strokes.push(cur);seg(cur);return}
-  cur={id:++sid,pts:[at(e)]};strokes.push(cur);seg(cur);say('');clearReading();clearTimeout(preT);
+  if(document.body.classList.contains('hwmarked')){cur={id:++sid,pts:[at(e)],red:true,pid:e.pointerId,kind:e.pointerType};strokes.push(cur);seg(cur);return}
+  cur={id:++sid,pts:[at(e)],pid:e.pointerId,kind:e.pointerType};strokes.push(cur);seg(cur);say('');clearReading();clearTimeout(preT);
   if(marks.length||mkCur){marks=[];mkCur=null;mkx.clearRect(0,0,mk.width,mk.height)} // starting the answer clears the markup on the sentence
 });
 cv.addEventListener('pointermove',e=>{
-  if(!cur||e.pointerType!=='pen')return;e.preventDefault();
+  if(!cur||e.pointerId!==cur.pid||e.pointerType!==cur.kind)return;e.preventDefault();
+  if(palm(e)){if(!cur.erase)drop(cur);cur=null;return} // the contact spread out: a palm landing, not a finger writing
   if(cur.erase){eraseAt(at(e));return}
   let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e]; // some browsers return none
   const start=Math.max(0,cur.pts.length-1);
   for(const ev of evs)cur.pts.push(at(ev));
   seg({pts:cur.pts.slice(start),red:cur.red}); // keep the pen: red after marking, black before
 });
-const end=e=>{if(cur&&e.pointerType==='pen'){const was=cur;cur=null;if(!was.erase&&!was.red){clearTimeout(preT);preT=setTimeout(preEncode,600);
+const end=e=>{if(e.pointerType==='touch')touches.delete(e.pointerId);if(cur&&e.pointerId===cur.pid&&e.pointerType===cur.kind){const was=cur;cur=null;if(!was.erase&&!was.red){clearTimeout(preT);preT=setTimeout(preEncode,600);
   // writing near the bottom: add ten more lines of paper
   let maxY=0;for(const p of was.pts)if(p[1]>maxY)maxY=p[1];if(maxY>pageH-RULE*4)grow(pageH+RULE*10)}}};
-/* Eraser: object by object. Any stroke the pencil passes within ~10px of is removed whole. */
+/* Eraser: object by object. Any stroke the pen (or finger) passes within ~10px of is removed whole. */
 function eraseAt([x,y]){
   const r2=100,before=strokes.length;
   for(let i=strokes.length-1;i>=0;i--){const p=strokes[i].pts;
     for(let k=0;k<p.length;k++){const a=p[k],b=p[k+1]||a,dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((x-a[0])*dx+(y-a[1])*dy)/L:0;t=t<0?0:t>1?1:t;const qx=a[0]+t*dx-x,qy=a[1]+t*dy-y;if(qx*qx+qy*qy<=r2){strokes.splice(i,1);break}}}
   if(strokes.length!==before){redraw();clearReading()}
 }
-function setErase(v){erasing=!!v;const b=$('hwErase');b.setAttribute('aria-pressed',String(erasing));b.classList.toggle('on',erasing);sheet.classList.toggle('erasing',erasing);say(erasing?'Eraser on: touch strokes with Apple Pencil to remove them.':'')}
+function setErase(v){erasing=!!v;const b=$('hwErase');b.setAttribute('aria-pressed',String(erasing));b.classList.toggle('on',erasing);sheet.classList.toggle('erasing',erasing);say(erasing?'Eraser on: touch strokes to remove them.':'')}
 // Safari doesn't give websites the Apple Pencil double-tap, so a two-finger tap on the sheet toggles the eraser instead
-{let t0=0,moved=false;
-  sheet.addEventListener('touchstart',e=>{if(e.touches.length===2&&[...e.touches].every(t=>t.touchType!=='stylus')){t0=performance.now();moved=false}},{passive:true});
-  sheet.addEventListener('touchmove',()=>{moved=true},{passive:true});
-  sheet.addEventListener('touchend',e=>{if(t0&&e.touches.length===0){if(!moved&&performance.now()-t0<350)setErase(!erasing);t0=0}},{passive:true});}
-cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+// While fingers draw, the browser doesn't pan over the paper, so two fingers scroll the page here instead.
+{let t0=0,moved=false,midY=null;
+  sheet.addEventListener('touchstart',e=>{midY=null;if(e.touches.length===2&&[...e.touches].every(t=>t.touchType!=='stylus')){t0=performance.now();moved=false}},{passive:true});
+  sheet.addEventListener('touchmove',e=>{moved=true;
+    if(e.touches.length===2&&sheet.classList.contains('fingers')){const y=(e.touches[0].clientY+e.touches[1].clientY)/2;if(midY!=null)scrollBy(0,midY-y);midY=y}else midY=null},{passive:true});
+  sheet.addEventListener('touchend',e=>{midY=null;if(t0&&e.touches.length===0){if(!moved&&performance.now()-t0<350)setErase(!erasing);t0=0}},{passive:true});}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',e=>{if(e.pointerType==='touch')touches.delete(e.pointerId)});
 cv.addEventListener('touchstart',e=>{if(e.touches.length===1&&e.touches[0].touchType==='stylus')e.preventDefault()},{passive:false});
 /* The sheet is part of the page, not a box that scrolls inside it: a finger anywhere (on the paper too) scrolls the
    page, and the paper grows as the student writes. The toolbar with Check stays pinned at the top while scrolling, and
@@ -245,17 +311,27 @@ function markLine(i,state,text){
 }
 
 /* ---------- the on-device reader (Web Worker) ---------- */
-const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js), so the one-time download shows its bar again
-const CACHED='essayRecall2m.hwModelCached.'+MODEL_VERSION;
-let slowT=0;
+const MODEL_VERSION='r8'; // bump when the reader model changes (with MODEL in sw.js)
+/* The card no longer depends on a "downloaded before" flag: that flag was shared by the main site and the beta (one
+   origin) while each site keeps its own copy of the model, so after the main site's download the beta downloaded
+   107 MB with no percentage at all. Now the card follows what really happens: download progress when bytes arrive,
+   "Getting it ready…" when the files are already here and the reader takes a moment to start. */
+let slowT=0,startT=0;
 let W=null,ready=false,seq=0;const waiting=new Map();
+/* The reader (and its ~107 MB model, plus the runtime) is only started once handwriting is really used: the student
+   switches it on, starts writing on the sheet, or presses Check. Never on page load, so a tablet where handwriting is
+   on by default but the student just types downloads nothing. */
 function reader(){
   if(W)return W;
   try{W=new Worker(new URL('hw.worker.js',SRC),{type:'module'})}catch(_){W=null;return null}
+  powerCheck();
+  // already downloaded: the reader usually starts in a second or two; if it takes longer, say so (with a rough %)
+  startT=performance.now();clearTimeout(slowT);
+  const starting=()=>{if(ready||loadStage==='download'||loadStage==='read')return;const k=Math.min(.92,(performance.now()-startT-1200)/4000);card('prepare',Math.max(5,k*100),'Getting the handwriting reader ready…','It’s on your device already. This takes a moment the first time each visit.');slowT=setTimeout(starting,250)};
+  slowT=setTimeout(starting,1200);
   W.onmessage=e=>{const m=e.data||{};
-    // the download bar only the first time: after that the reader loads from the iPad's storage
-    if(m.type==='progress'&&!ready&&m.total&&get(CACHED)!=='1')loading(m.loaded/m.total*100);
-    else if(m.type==='ready'){ready=true;put(CACHED,'1');loading(null);clearTimeout(slowT);if(!busy)say('')}
+    if(m.type==='progress'&&!ready&&m.total)loading(m.loaded/m.total*100,m.loaded,m.total);
+    else if(m.type==='ready'){ready=true;loading(null);clearTimeout(slowT);if(!busy)say('')}
     else if(m.type==='line'){const w=waiting.get(m.id);if(w&&w.onLine)w.onLine(m)}
     else if(m.type==='result'||m.type==='error'){const w=waiting.get(m.id);if(w){waiting.delete(m.id);m.type==='result'?w.ok(m):w.no(new Error(m.message))}else if(m.type==='error'&&!busy)say('The handwriting reader couldn’t start. Check your connection, then try again.')}
   };
@@ -271,8 +347,8 @@ function checkLines(lines,expected,onLine){
    Check only has the last line left to do: the marking appears almost at once, with exactly the same reading. Nothing
    is shown: this is not live recognition, just getting ahead. To save battery it only prepares the lines (the costly
    picture step), without reading them, when the iPad looks like it's saving power. */
-let saving=false;
-(function powerCheck(){
+let saving=false,powerChecked=false;
+function powerCheck(){if(powerChecked)return;powerChecked=true;
   // Low Power Mode isn't visible to websites, but it halves the screen's frame rate (to 30 a second): measure that.
   // Also: a low battery that isn't charging (where the browser says), or data saver.
   try{if(navigator.connection&&navigator.connection.saveData)saving=true}catch(_){}
@@ -280,7 +356,7 @@ let saving=false;
   const ts=[];const tick=t=>{ts.push(t);if(ts.length<40){requestAnimationFrame(tick);return}
     const d=ts.slice(1).map((x,i)=>x-ts[i]).sort((a,b)=>a-b),med=d[d.length>>1];if(med>28&&med<40&&!document.hidden)saving=true};
   setTimeout(()=>{if(!document.hidden)requestAnimationFrame(tick)},1500);
-})();
+}
 async function preEncode(){
   if(!on||busy||!strokes.length)return;
   const w=reader();if(!w)return;
@@ -303,7 +379,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function toCard(){const c=document.getElementById('card');if(!c)return;const t=c.getBoundingClientRect().top;if(t<0)scrollTo({top:Math.max(0,t+scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||0)-6),behavior:'smooth'})}
 async function read(){
   if(busy)return;
-  if(!strokes.length){say('Write your answer with Apple Pencil first.');return}
+  if(!strokes.length){say('Write your answer on the sheet first.');return}
   if(typeof phase==='undefined'||phase!=='type')return;
   const secs=Math.max(1,(performance.now()-(tStart||performance.now()))/1000),nStrokes=strokes.length;
   busy=true;$('hwDone').disabled=true;pad.classList.add('busy');
@@ -314,7 +390,10 @@ async function read(){
     const blobs=await Promise.all(lines.map(lineImage));
     const rawRead=[];last=null;
     markLine(0,'now');
-    const r=await checkLines(lines.map((L,i)=>({key:L.key,blob:blobs[i],width:L.x1-L.x0})),task.text,m=>{if(m.ok===null){rawRead[m.i]=m.text||'';markLine(m.i,'read',m.text||'·');markLine(m.i+1,'now');say(m.i+1<lines.length?`Reading your writing… line ${m.i+2} of ${lines.length}`:'Checking against your essay…')}else markLine(m.i,m.ok?'done':'fix',m.text||'·')});
+    const reading=(i)=>{if(!ready)return;card('read',i/lines.length*100,i<lines.length?`Reading your writing… line ${i+1} of ${lines.length}`:'Checking against your essay…','On your device. Nothing is uploaded.')};
+    reading(0);
+    const r=await checkLines(lines.map((L,i)=>({key:L.key,blob:blobs[i],width:L.x1-L.x0})),task.text,m=>{if(m.ok===null){rawRead[m.i]=m.text||'';markLine(m.i,'read',m.text||'·');markLine(m.i+1,'now');reading(m.i+1);say(m.i+1<lines.length?`Reading your writing… line ${m.i+2} of ${lines.length}`:'Checking against your essay…')}else markLine(m.i,m.ok?'done':'fix',m.text||'·')});
+    card(null);
     r.texts.forEach((t,i)=>markLine(i,r.oks[i]?'done':'fix',t||'·'));
     const text=r.texts.join(' ').replace(/\s+/g,' ').trim();
     if(!text){say('Couldn’t make out any words. Try writing a little larger, on the lines.');return}
@@ -327,31 +406,48 @@ async function read(){
     typed=text;if(typeof taSet==="function")taSet(text);else ta.value=text;renderTyped();
     if(self.track)track('handwriting');
     document.body.classList.add('hwmarked');resultsOnTop(true);sheet.classList.add('redpen');toCard();
-    say('✎ Red pen: annotate your answer (it isn’t marked)');note.classList.add('red'); // the ink stays; the marked answer shows at the top
+    say('Red pen on: notes you add now aren’t marked');note.classList.add('red'); // the ink stays; the marked answer shows at the top
     check();
     for(let i=0;i<80&&phase==='marking';i++)await sleep(50);
     S.stats=typingStats;S.stats.time=typingTime;
     const hs=S.hw||(S.hw={att:0,pass:0,words:0,secs:0,strokes:0,bestWpm:0});
     hs.att++;if(phase==='ok'||phase==='review'){hs.pass++;if(self.track)track('hw-pass')}hs.words+=words;hs.secs+=secs;hs.strokes+=nStrokes;hs.bestWpm=Math.max(hs.bestWpm,wpm);
     save();if(typeof renderSide==='function')renderSide();
-    // for a marking report (and the beta's writing samples): the pictures of each line, what was read, what was marked
+    // for a marking report (and the writing samples): the pictures of each line, what was read, what was marked
     last={images:await Promise.all(blobs.map(toDataURL)),read:rawRead.join(' / '),final:text,ok:phase==='ok'||phase==='review'};
     sendSample(last);
     const f=$('foot');
-    if(f){const s=document.createElement('span');s.className='hwstats';s.textContent=`✍ ${wpm} wpm · ${sps} strokes/s · ${Math.round(secs)}s · handwriting: ${hs.pass}/${hs.att} passed, best ${Math.round(hs.bestWpm)} wpm`;f.insertBefore(s,f.querySelector('.spacer')||null)}
+    if(f){const s=document.createElement('span');s.className='hwstats';s.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>';s.append(`${wpm} words a minute · ${Math.round(secs)}s · ${hs.pass} of ${hs.att} passed by hand`);f.querySelectorAll('.resmsg~span:not(.spacer):not(.hwstats)').forEach(x=>x.remove());f.insertBefore(s,f.querySelector('.spacer')||null);
+      askSamples(f,hs.pass)}
     if(self.announce)announce(`Handwriting: ${wpm} words per minute, ${sps} strokes per second.`);
   }catch(err){
     say('Couldn’t read the writing just now. Your ink is still here: try Check again.');clearReading();
-  }finally{busy=false;$('hwDone').disabled=false;pad.classList.remove('busy')}
+  }finally{busy=false;$('hwDone').disabled=false;pad.classList.remove('busy');if(loadStage==='read')card(null)}
 }
 
-/* ---------- writing samples (beta): help improve the reader ----------
-   Signed in (linked to the account) or anonymous; on unless switched off in Settings > App. At most 120 a day from one device.
-   Sends the line pictures, what was read and marked, and the expected words, write-only to the feedback table. */
+/* ---------- writing samples: help improve the reader ----------
+   Signed in (linked to the account) or anonymous. At most 120 a day from one device. Sends the line pictures, what was
+   read and marked, and the expected words, write-only to the feedback table.
+   THE BETA: on unless switched off (Settings > App > Privacy). Beta testers agreed to share by joining the beta. On the main
+   site sharing is opt-in instead (Settings, or a one-line invitation under the result after a few passed checks; that
+   invitation is kept here but never shows while the default is on). The setting is shared by both sites (one origin): 'on', 'off', or unset (the site's default). */
 let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
 const SAMPLES='essayRecall2m.hwSamples';
-const samplesOn=()=>get(SAMPLES)!=='off';
+const SAMPLES_DEFAULT=true; // this is the beta branch: samples are on unless switched off (main: false, opt-in)
+const samplesOn=()=>{const v=get(SAMPLES);return v==='on'||(SAMPLES_DEFAULT&&v!=='off')};
+function setSamples(v){put(SAMPLES,v?'on':'off');put(ASKED,'1');const ss=$('sHwSamples');if(ss)ss.checked=v}
+/* After a few passed handwriting checks, one unobtrusive line under the result invites the student to share samples.
+   Shown until they answer (either way) or dismiss it; never once they've decided. */
+const ASKED='essayRecall2m.hwSampleAsk',ASK_AFTER=3;
+function askSamples(f,passes){
+  if(SAMPLES_DEFAULT||get(SAMPLES)!=null||get(ASKED)==='1'||passes<ASK_AFTER||$('hwAsk'))return;
+  const a=document.createElement('span');a.className='hwask';a.id='hwAsk';
+  a.innerHTML='<label><input type="checkbox" class="sw" id="hwAskSw"> <span>Share my handwriting samples to improve the reader</span></label> <a href="privacy.html" target="_blank" rel="noopener">What’s sent?</a> <button type="button" class="hwaskx" id="hwAskNo" aria-label="Not now"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>';
+  f.insertBefore(a,f.querySelector('.spacer')||null);
+  $('hwAskSw').onchange=e=>{setSamples(e.target.checked);if(self.toast)toast(e.target.checked?'Thanks! Samples will be shared. Change this any time in Settings.':'Samples won’t be shared.')};
+  $('hwAskNo').onclick=()=>{put(ASKED,'1');a.remove()};
+}
 async function sendSample(s){
   try{
     if(!samplesOn()||!s||!s.images.length)return;
@@ -363,34 +459,38 @@ async function sendSample(s){
     await fetch(c.url.replace(/\/$/,'')+'/rest/v1/feedback',{method:'POST',headers:{'apikey':c.anonKey,'Authorization':'Bearer '+t,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify({kind:'hw_sample',mode:typeof attemptMode!=='undefined'?String(attemptMode).slice(0,20):null,task_type:task?String(task.type).slice(0,20):null,
         expected:String(task?task.text:'').slice(0,20000),answer:String(s.final||'').slice(0,20000),read_text:String(s.read||'').slice(0,20000),ok:!!s.ok,
-        images:s.images.slice(0,40),device:'iPad',app_version:'beta · reader '+MODEL_VERSION})}); // which model read it
+        images:s.images.slice(0,40),device:deviceName(),app_version:(/\/beta(\/|$)/.test(location.pathname)?'beta':'main')+' · reader '+MODEL_VERSION})}); // the site and which model read it
   }catch(_){} // samples are best-effort: never interrupt studying
 }
 /* ---------- on/off, paper, per-task reset ---------- */
-function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').textContent=paper==='lined'?'▢ Blank paper':'▤ Lined paper'; /* shows the paper you'd switch to */clearReading()}
+function setPaper(p){paper=p==='blank'?'blank':'lined';put(PAPER,paper==='blank'?'blank':null);sheet.classList.toggle('lined',paper==='lined');$('hwPaper').innerHTML=paper==='lined'?'<svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Lined':'<svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Blank';$('hwPaper').title=paper==='lined'?'Lined paper. Tap for blank paper':'Blank paper. Tap for lined paper';$('hwPaper').setAttribute('aria-label',paper==='lined'?'Paper: lined (switch to blank)':'Paper: blank (switch to lined)');clearReading()}
+let shown=false; // the on/off state the page was last laid out for (the page starts as plain typing)
 function apply(){
+  const changed=on!==shown;shown=on;
   document.body.classList.toggle('hw',on);
-  try{if(typeof task!=='undefined'&&task&&phase==='type'&&typeof renderPrompt==='function')renderPrompt()}catch(_){} // titles say Write/Type
-  pad.hidden=!on;sw.hidden=!(on||penSeen);
-  try{ta.readOnly=on||(typeof choiceOn==='function'&&choiceOn());if(on)ta.blur()}catch(_){} // no keyboard or Scribble text box under the paper
-  sw.textContent=on?'⌨ Type instead':'✍ Handwrite';sw.setAttribute('aria-pressed',String(on));
-  offer.hidden=on||get(OFFER)==='no';
-  const s=$('sHw');if(s)s.checked=on;
-  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()});reader();
-    if(!ready){if(get(CACHED)!=='1')loading(2);else{clearTimeout(slowT);slowT=setTimeout(()=>{if(!ready&&!busy)say('Getting the reader ready…')},2500)}}}else{loading(null);mk.remove()}
-}
-function setOn(v){
-  v=!!v;if(v===on){apply();return}
-  on=v;put(KEY,on?'1':null);
-  if(typeof SET!=='undefined'){
-    if(on){if(SET.gamify&&typeof setGame==='function'){document.body.classList.remove('hw');setGame(false)} // normal mode only
-      prevFocus=!!SET.focus;SET.focus=true}                                                                 // focus-style: stats panels hidden
-    else if(prevFocus!==null){SET.focus=prevFocus;prevFocus=null}
-    if(typeof applyPanels==='function')applyPanels();
+  if(changed){
+    try{if(typeof task!=='undefined'&&task&&phase==='type'&&typeof renderPrompt==='function')renderPrompt()}catch(_){} // titles say Write/Type
+    try{ta.readOnly=on||(typeof choiceOn==='function'&&choiceOn());if(on)ta.blur()}catch(_){} // no keyboard or Scribble text box under the paper
+    if(typeof applyPanels==='function')applyPanels(); // focus-style while handwriting: the stats panels step aside
   }
+  pad.hidden=!on;penUI();
+  sw.innerHTML=on?'<svg class="ic" aria-hidden="true"><use href="#i-type"/></svg>Type instead':'<svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>Handwrite';sw.setAttribute('aria-pressed',String(on));
+  // the popup only where handwriting is meant to be the default but isn't on (a tablet in game mode); never on computers
+  offer.hidden=on||get(OFFER)==='no'||choice()!==null||deviceClass()!=='tablet';
+  mItem.textContent=on?'Switch to typing':'Write by hand';mItem.hidden=!on&&deviceClass()==='phone';
+  if(mSw){mSw.checked=on;mRow.hidden=mItem.hidden} // the mode switcher's switch: not offered on phones (unless it's on)
+  const s=$('sHw');if(s)s.checked=on;
+  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()})}
+  else{loading(null);mk.remove()}
+}
+// the student's own choice: remembered ('1' or '0') and always wins over the device default
+function setOn(v){
+  v=!!v;put(KEY,v?'1':'0');
+  const was=on;on=v;
+  if(on&&!was&&typeof SET!=='undefined'&&SET.gamify&&typeof setGame==='function'){document.body.classList.remove('hw');setGame(false)} // normal mode only
   apply();
-  if(on){put(OFFER,'no');if(self.track)track('hw-on');if(self.announce)announce('Handwriting on. Write your answer with Apple Pencil, then press Check.')}
-  else if(self.focusTa)focusTa();
+  if(on){reader();if(!was){put(OFFER,'no');if(self.track)track('hw-on');if(self.announce)announce('Handwriting on. Write your answer on the sheet, then press Check.')}}
+  else if(was&&self.focusTa)focusTa();
 }
 function reset(){strokes=[];cur=null;tStart=0;clearTimeout(preT);if(erasing)setErase(false);redraw();clearReading();say('');busy=false;pad.classList.remove('busy');document.body.classList.remove('hwmarked');resultsOnTop(false);sheet.classList.remove('redpen');note.classList.remove('red');pageH=0;page.style.height='';if(on){ruling();grow();toCard()}$('hwDone').disabled=false}
 sw.onclick=()=>setOn(!on);
@@ -409,10 +509,17 @@ $('hwClear').onclick=async()=>{
   if(sure){strokes=[];tStart=0;redraw();clearReading();say('');showPrompt()}
 };
 $('hwDone').onclick=read;
-// the first Apple Pencil touch anywhere offers handwriting
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&!penSeen){penSeen=true;put(SEEN,'1');apply();if(!on&&self.toast)toast('Apple Pencil found: tap ✍ Handwrite to write your answers by hand')}},true);
+// a pen anywhere: palm rejection from now on, remembered as a pen device; the first ever pen touch offers handwriting
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='pen'||penNow)return;penNow=true;
+  const first=!penSeen;if(first){penSeen=true;put(SEEN,'1')}penUI();
+  if(first&&!on&&self.toast)toast('Pen found: tap Handwrite to write your answers by hand')},true);
+// a 2-in-1 switching between laptop and tablet use: follow the default, unless the student chose (or is mid-answer)
+try{matchMedia('(any-hover: none)').addEventListener('change',()=>{
+  if(choice()!==null||strokes.length||(typeof typed==='string'&&typed.trim())||(typeof phase!=='undefined'&&phase!=='type'))return;
+  const d=byDefault();if(d!==on){on=d;apply()}})}catch(_){}
+if(mSw)mSw.onchange=()=>setOn(mSw.checked);
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
- const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>put(SAMPLES,ss.checked?null:'off')}}
+ const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
 /* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that
    fades away after a few seconds. It never touches the answer and is never read or marked. */
 const MARK_HOLD=5000,MARK_FADE=2500;
@@ -476,6 +583,6 @@ if(typeof hint==='function'){
   };
   hint=hwHint;const hb=$('btnHint');if(hb)hb.onclick=hwHint;
 }
-self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
+self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,deviceClass,_penMode:penMode,_started:()=>!!W,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
 setPaper(paper);apply();
 })();

@@ -1,0 +1,97 @@
+/* RecallHSC · Arcade mode (body.gamify): the retro platformer. The workspace switches to a dark theme with a lime
+   accent; the pixel type and hard pixel edges stay inside the game card, so the tool itself keeps one system. */
+body.gamify{
+  --bg:#0b0e12;--side:#080a0d;--surface:#12171d;--surface-2:#161c23;--surface-3:#1d252e;
+  --hover:rgba(255,255,255,.05);--press:rgba(255,255,255,.09);
+  --line:#202831;--line-2:#34404c;
+  --ink:#eef2f6;--ink-2:#cbd5e1;--muted:#a3b1c2;--faint:#93a3b5;
+  --accent:#a3e635;--accent-strong:#a3e635;--accent-ink:#d9f99d;--accent-soft:#1a2610;--accent-line:#4d7c0f;--on-accent:#0b1324;
+  --sky-fill:#a3e635;--ok:#86efac;--ok-soft:#0f2618;--ok-line:#1f6b3c;--bad:#fca5a5;--bad-soft:#2e1717;--bad-line:#7a2b2b;
+  --warn:#fcd34d;--warn-soft:#2b2210;--warn-line:#6b5216;--violet:#c4b5fd;--violet-soft:#1f1b38;--data2:#c4b5fd;
+  --scrim:rgba(0,0,0,.6);--pop:0 12px 32px rgba(0,0,0,.5);color-scheme:dark}
+html:has(body.gamify){background:#0b0e12}
+body.hc.gamify{--muted:#cbd5e1;--faint:#cbd5e1;--line-2:#94a3b8}
+body.gamify .brand .wm{font:400 11px/1 var(--px);letter-spacing:0}
+body.gamify .brand .wm b{color:var(--accent)}
+
+/* the game card: a pixel window onto the platformer */
+#game,.ghud{display:none}
+body.gamify .card{display:flex;flex-direction:column;overflow:hidden;padding:0;margin-top:24px;margin-bottom:24px;min-height:clamp(480px,calc(100vh - 230px),780px);border:2px solid #0b1324;border-radius:var(--r1);background:#7dd3fc;font-family:var(--px);box-shadow:0 0 0 2px var(--accent);
+  /* the game's dialog boxes are white, so the text inside the card stays dark whatever the site theme */
+  --ink:#0b1324;--ink-2:#1e293b;--muted:#334155;--faint:#475569;--accent-ink:#3f6212;--accent:#4d7c0f;--accent-line:#65a30d;
+  --surface:#ffffff;--surface-2:#f8fbff;--surface-3:#eef2f6;--line:#cbd5e1;--line-2:#94a3b8;--accent-soft:#ecfccb;--ok-soft:#ecfccb;--bad-soft:#fff1f2;--warn-soft:#fef3c7;
+  --ok:#166534;--bad:#b91c1c;--warn:#92400e}
+body.gamify .card.flash-ok{box-shadow:0 0 0 2px #a3e635}
+body.gamify .card.flash-bad{box-shadow:0 0 0 2px #fca5a5}
+body.gamify #game{display:block;position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+body.gamify .card>*:not(#game):not(#ta):not(.toast){position:relative;z-index:1}
+body.gamify .card-head{margin:12px 12px 8px;flex-wrap:nowrap}
+body.gamify .chip,body.gamify .modebadge{font:400 9px/1 var(--px);letter-spacing:0;text-transform:none;padding:6px 8px;border:0;border-radius:0;background:#0b1324;color:#fef08a}
+body.gamify .chip::before{display:none}
+body.gamify .ghud{display:inline-block;position:relative;padding:6px 8px 6px 22px;font:400 9px/1 var(--px);white-space:pre;background:#0b1324;color:#fbbf24}
+body.gamify .ghud::before{content:"";position:absolute;left:7px;top:50%;width:8px;height:10px;margin-top:-5px;background:#fbbf24;box-shadow:inset -2px 0 0 #d97706}
+body.gamify .queue{margin:0 12px 8px}
+body.gamify .q{font:400 8px/1 var(--px);border-radius:0;border:2px solid #0b1324;background:#fff;color:#0b1324}
+body.gamify .q.done{background:#ecfccb;color:#3f6212}
+body.gamify .q.cur{background:#0b1324;color:#fef08a}
+body.gamify .queue .lbl{font:400 8px/1 var(--px);color:#0b1324}
+body.gamify .prompt{margin:0 12px;min-height:0;padding:12px 14px;border:2px solid #0b1324;background:#fff;color:#0b1324;font:400 12px/2.1 var(--px);letter-spacing:0;box-shadow:4px 4px 0 rgba(11,19,36,.35)}
+body.gamify .prompt mark{background:#fef08a;color:#0b1324;border-radius:0;box-shadow:none}
+body.gamify .prompt .old{color:#475569}
+body.gamify .prompt .nextc{color:#64748b;opacity:.4}
+body.gamify :is(.phint,.legend){font:400 8px/1.8 var(--px)}
+body.gamify .recall{font-family:var(--px)}
+body.gamify .recall h3{font:400 11px/1.6 var(--px)}
+body.gamify .recall p{font:400 8px/1.9 var(--px)}
+body.gamify .recall .ico{border-radius:0;border:2px solid #0b1324;background:#fef08a;color:#0b1324}
+body.gamify .recall .cue,body.gamify .recall .contcue{font:400 9px/1.9 var(--px)}
+body.gamify .diff{font:400 11px/2.2 var(--px)}
+body.gamify .diff .sub s{font:400 7px/1 var(--px)}
+body.gamify .typebox{margin:auto 12px 0;min-height:84px;max-height:30vh;border:2px solid #0b1324;border-radius:0;background:#fff;font:400 12px/2.1 var(--px);box-shadow:4px 4px 0 rgba(11,19,36,.35)}
+body.gamify .typebox.focus{box-shadow:4px 4px 0 rgba(11,19,36,.35),0 0 0 3px #fef08a}
+body.gamify .typebox.ok{background:#ecfccb}body.gamify .typebox.bad{background:#fff1f2}
+body.gamify .typebox .phd{font-style:normal;left:24px;color:#64748b}
+body.gamify #caret{width:8px;height:13px;border-radius:0;background:#0b1324;transition:transform .06s steps(2)}
+body.gamify .meter{margin:10px 12px 12px;height:6px;border:2px solid #0b1324;border-radius:0;background:#fff}
+body.gamify .meter-fill{background:#f59e0b}
+body.gamify .choices{margin:10px 12px 0}
+body.gamify .ch{border:2px solid #0b1324;border-radius:0;font:400 10px/1.5 var(--px)}
+body.gamify .ch .n{font:400 7px/1 var(--px)}
+body.gamify .ch-tools .btn{font:400 8px/1 var(--px);border-radius:0;border:2px solid #0b1324;background:#fff;color:#0b1324}
+body.gamify .done-wrap h2{font:400 14px/1.6 var(--px)}
+body.gamify .done-wrap p{font:400 9px/1.9 var(--px)}
+/* the dock and the essay text outside the card keep the workspace type, in the arcade colours */
+body.gamify .check{color:#0b1324}
+body.gamify .q,body.gamify .tb{transition:none}
+body.gamify .rail .dot.l .st{background:var(--accent);border-color:var(--accent)}
+/* phones: a handheld console */
+.gbscreen{display:contents}
+.gbled,.gblabel,.gbhud{display:none}
+.gbextras{display:none}
+@media (max-width:640px){
+  body.gamify .card{flex:none;min-height:0;margin:12px 0;padding-bottom:12px;background:#151a21;border-radius:12px 12px 32px 12px;box-shadow:0 0 0 2px var(--accent)}
+  body.gamify .prompt{order:-3;margin:12px 12px 8px;padding:9px 11px;font-size:10.5px;line-height:1.9}
+  body.gamify .gbscreen{display:block;position:relative;order:-2;margin:0 12px 4px;padding:8px 8px 22px;background:#2a3140;border-radius:8px 8px 24px 8px}
+  body.gamify .gbscreen #game{position:relative;inset:auto;display:block;width:100%;height:min(22vh,180px);border:2px solid #0b0f14;background:#7dd3fc}
+  body.gamify .gbhud{display:block;position:absolute;left:14px;top:14px;padding:4px 6px;font:400 7px/1 var(--px);letter-spacing:.04em;background:rgba(11,15,20,.8);color:#d9f99d;pointer-events:none}
+  body.gamify .gbled{display:block;position:absolute;left:12px;bottom:8px;width:6px;height:6px;border-radius:50%;background:#ef4444}
+  body.gamify .gblabel{display:block;position:absolute;left:0;right:0;bottom:7px;text-align:center;font:400 7px/1 var(--px);letter-spacing:.08em;color:#94a3b8}
+  body.gamify .typebox{order:1;margin:8px 12px 0;min-height:52px;max-height:18vh;padding:8px 10px;font-size:11px}
+  body.gamify .choices{order:2;margin:8px 12px 0}
+  body.gamify .ch-row{gap:6px}
+  body.gamify .card-head{display:none}
+  body.gamify .queue{display:none}
+  body.gamify .meter{order:5}
+  body.gamify .ch{flex-direction:row;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:2px solid #0b0f14;border-radius:10px;background:#e2e8f0;color:#0b1324;font-size:10px;box-shadow:0 3px 0 #0b0f14}
+  body.gamify .ch .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#a3e635;color:#0b1324;font-size:8px}
+  body.gamify .ch:active{transform:translateY(3px);box-shadow:0 0 0 #0b0f14}
+  body.gamify .ch.right{background:#a3e635}body.gamify .ch.wrong{background:#fca5a5}
+  body.gamify .pet{display:none}
+  body.gamify .gbextras{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:4px 0 12px}
+  body.gamify .gbextras:empty{display:none}
+  body.gamify .gbextras .ch-tools{margin:0;display:flex;gap:10px}
+  body.gamify .gbextras .ch-tools .spacer{display:none}
+  body.gamify .gbextras .ch-tools .btn{flex:1;min-height:44px;font:500 var(--t3)/1 var(--sans);border-radius:var(--r2);border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2)}
+  body.gamify .gbextras .tools{display:flex!important;justify-content:space-around;width:100%}
+  body.gamify .gbextras .tools .tb{flex:1}
+}
