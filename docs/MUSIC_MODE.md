@@ -239,7 +239,7 @@ against geometry and the expected figure.
 * **Grouping model**: `js/music/model/grouping.json` (~200 KB), a learned stroke-pair "same symbol?" scorer (see
   *Learned grouping* below). It is fetched with the classifier; if it can't be fetched (or is broken) the hand-written
   grouping rules are used, exactly as before.
-* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s2`, not
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s3`, not
   `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
   `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
 
@@ -282,7 +282,17 @@ longer spoil straightness, and loose sharp bars that stop just short still join.
 handwritten scenes built from the *other* bars of the student's pieces (the quoted bars and their neighbours
 excluded), written with held-out-split writers' clefs, accidentals and rests (HOMUS), letters (UJI Pen Characters)
 and a pencil-stroke generator. The code is a verbatim copy of the training repository's reference client
-(`out/r2g/musicsym.js`), so the groups are identical to what was evaluated.
+(`out/musicsym.js` of the current drop), so the groups are identical to what was evaluated.
+
+**Drop 3 (round 3).** The pair model was retrained on the synthetic scenes plus MUSCIMA++ pages from its training
+writers, turned into strokes the same way as scanned writing (skeletons), so it also sees real, fragmented
+handwriting; it carries its own threshold (`threshold` in `grouping.json`, 0.7). The classifier is the round-1 network
+fine-tuned on the student's own 143 iPad samples (reps 1–3; rep 4 held out) with replay of real training handwriting.
+Results, all against round 1 (rules + round-1 classifier) and the previous drop:
+held-out writers 88.8% top-1 (round 1 88.3%); the student's held-out samples 94.4% (86.1%); synthetic renditions of
+the quotations read right end to end 76.5% (round 1 50.3%, drop 2 75.7%); MUSCIMA++ test writers as skeleton strokes,
+grouped exactly 61% (rules 54%, drop 2 39%); the scanned student figures, read right end to end 24.5% (round 1
+18.5%, drop 2 13.9%).
 
 * **Effect** (300 synthetic handwritten renditions of the ten planned quotations, held-out writers, 9,813 elements,
   the same round-1 classifier): elements grouped exactly 63% → 87%; read right end to end 50% → 76% (top 3: 55% →
@@ -299,7 +309,7 @@ and a pencil-stroke generator. The code is a verbatim copy of the training repos
   differently; the samples from "Train the reader on my writing" will be used to check and retrain it.
 
 Tests: `tests/unit/music-grouping.test.cjs` checks that symnet's groups are identical to the reference client's
-(`tests/fixtures/musicsym-r2g.mjs`) on inked figures with and without the pair model, that the rules are used when
+(`tests/fixtures/musicsym-ref.mjs`) on inked figures with and without the pair model, that the rules are used when
 `grouping.json` is missing or broken, and that inked figures read at least as well with it;
 `tests/e2e/music-grouping.spec.cjs` times the grouping in the browser and checks the fallback when `grouping.json` is
 blocked. `tests/unit/music-symnet.test.cjs` runs the real model in Node (ONNX Runtime Web's wasm backend, from

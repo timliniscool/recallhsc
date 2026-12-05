@@ -1,5 +1,5 @@
 /* The learned stroke grouping in js/music/symnet.js (round 2): its groups are identical to the reference client's
-   (tests/fixtures/musicsym-r2g.mjs, from the training repository's out/r2g/) on several inked figures, with and without
+   (tests/fixtures/musicsym-ref.mjs, from the training repository's out/ (current drop)) on several inked figures, with and without
    the pair model; without grouping.json (missing, failed or broken) the hand-written rules are used. */
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
@@ -10,7 +10,7 @@ const {ink}=require('../helpers/ink.cjs');
 const MODEL_DIR=path.join(__dirname,'..','..','app','js','music','model');
 const G=JSON.parse(fs.readFileSync(path.join(MODEL_DIR,'grouping.json'),'utf8'));
 const LABELS=JSON.parse(fs.readFileSync(path.join(MODEL_DIR,'labels.json'),'utf8'));
-let REF=null;const ref=async()=>REF||(REF=await import(pathToFileURL(path.join(__dirname,'..','fixtures','musicsym-r2g.mjs')).href));
+let REF=null;const ref=async()=>REF||(REF=await import(pathToFileURL(path.join(__dirname,'..','fixtures','musicsym-ref.mjs')).href));
 
 const n=(step,oct,alter=0)=>({step,oct,alter,tie:false});
 const ev=(dur,notes,dots=0,x={})=>Object.assign(notes?{dur,dots,notes}:{dur,dots,rest:true},x);

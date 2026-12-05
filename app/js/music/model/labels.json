@@ -93,5 +93,11 @@
   "heat_to_image": "heat cell (j,i) centre -> image px ((j+0.5)*2, (i+0.5)*2)",
   "reference": "musicsym.js render()"
  },
- "normalisation": "none beyond the above (img 0..1); feat as given"
+ "normalisation": "none beyond the above (img 0..1); feat as given",
+ "adapted": {
+  "created": "2026-12-05 16:23",
+  "samples": 143,
+  "heldout_top1_base": 0.8611111044883728,
+  "heldout_top1_adapted": 0.944444477558136
+ }
 }
