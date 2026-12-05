@@ -111,7 +111,7 @@ test('the writing pad matches the figure: two staves, three bars, the time chang
   await openApp(page,{seed:seed(0),raw:{figMode:'"write"'}});
   await importFixture(page);
   await page.evaluate(()=>{S.g=1;S.ti=0;loadTask()});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   const L=await page.evaluate(()=>{const L=MusicApp._R().pad.layout;return{staves:L.systems[0].staves.length,bars:L.systems.reduce((a,s)=>a+s.bars.length,0)}});
   expect(L).toEqual({staves:2,bars:3});
   // the 5/8 is drawn after the first barline

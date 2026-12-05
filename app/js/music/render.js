@@ -143,7 +143,8 @@ function layout(fig,o){
   const prefix1=nameW+grpW+.8+3.4+keyW+timeW+.4,prefixN=nameW+grpW+.8+3.4+keyW+.4;
   // systems: wrap bars to fit maxW
   const maxW=o.maxW?o.maxW/sp:1e9,systems=[];
-  let cur={bars:[],prefix:prefix1,first:true};
+  // o.cont: a continuation (the writing pad's extra systems): no time signature, the shorter prefix
+  let cur={bars:[],prefix:o.cont?prefixN:prefix1,first:!o.cont};
   for(const bar of bars){
     const used=cur.prefix+cur.bars.reduce((a,x)=>a+x.w,0);
     if(cur.bars.length&&used+bar.w>maxW){systems.push(cur);cur={bars:[],prefix:prefixN,first:false}}
@@ -164,7 +165,7 @@ function layout(fig,o){
     L.systems.push({y,first:sy.first,prefix:sy.prefix,x0:0,x1:x,staves,bars:bl,bottom});
     y=bottom+(o.sysGap||1.5);
   }
-  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.nameW=nameW;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
+  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.nameW=nameW;L.prefixN=prefixN;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
   // event positions
   for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++){let t=0;eventsOf(fig,s,bar.b).forEach((e,i)=>{const sl=bar.slots.find(z=>z.t===t);L.events.push({s,b:bar.b,i,t,x:sl?sl.x:bar.x0+1.4+(bar.pre||0),dur:ticks(e),sys:L.systems.indexOf(sy)});t=Math.round((t+ticks(e))*1000)/1000})}
   // clef changes: at the bar start, just before their note, or (no notes drawn: the writing pad) in proportion to the beat

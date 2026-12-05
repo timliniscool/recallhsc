@@ -128,7 +128,9 @@ function ownStaves(strokes,L,N){
   groups.push(g);
   const staves=groups.filter(x=>x.length>=3).map(x=>({top:x[0].y,gap:(x[x.length-1].y-x[0].y)/(x.length-1),x0:Math.min(...x.map(l=>l.b.x0)),x1:Math.max(...x.map(l=>l.b.x1))}));
   const slots=[];L.systems.forEach((sy,si)=>sy.staves.forEach((sv,s)=>slots.push({si,s,top:sv.top,sy})));
-  if(staves.length!==slots.length)return null;
+  // the drawn staves fill the pad's staves in order, a whole system at a time (the pad's empty extra systems stay
+  // unused); more drawn staves than the pad has, or a part of a system, can't be matched
+  if(staves.length!==slots.length){if(!N||staves.length>slots.length||staves.length%N)return null;slots.length=staves.length}
   const map=(pt)=>{let k=0,best=1e9;staves.forEach((st,i)=>{const d=pt[1]<st.top?st.top-pt[1]:pt[1]>st.top+4*st.gap?pt[1]-st.top-4*st.gap:0;if(d<best){best=d;k=i}});
     const st=staves[k],sl=slots[k],px=sl.sy.prefix;return[px+(pt[0]-px)/st.gap,sl.top+(pt[1]-st.top)/st.gap,k]};
   const unmap=(pt,k)=>{const st=staves[k],sl=slots[k],px=sl.sy.prefix;return[px+(pt[0]-px)*st.gap,st.top+(pt[1]-sl.top)*st.gap]};
@@ -228,6 +230,9 @@ function read(strokes,L,exp,opts){
   /* events per stave: chords = heads sharing a stem (or stacked at the same x) */
   const fig=M.blankOf(exp),detected=[];
   const N=exp.staves.length,BT=barTicks(exp.time);
+  // staves with writing in the pad's extra systems (hint b/c): all their systems are read as one stream (below)
+  const stream=Array.from({length:N},()=>[]),inExtra=s=>heads.concat(rests).some(h=>h.st.s===s&&L.systems[h.st.si].extra);
+  const streamed=Array.from({length:N},(_,s)=>hint!=='a'&&inExtra(s));
   for(let si=0;si<L.systems.length;si++)for(let s=0;s<N;s++){
     const sy=L.systems[si],top=sy.staves[s].top;
     const hs=heads.filter(h=>h.st.si===si&&h.st.s===s).sort((a,b)=>a.x-b.x),evs=[];
@@ -246,6 +251,8 @@ function read(strokes,L,exp,opts){
     const sysBars=sy.bars.map(b=>b.b);
     let bl=barlines.filter(b=>b.si===si&&(b.s===s||(b.y0<=top+.9&&b.y1>=top+3.1))).map(b=>b.x).sort((a,b)=>a-b);
     bl=bl.filter((x,i)=>i===0||x-bl[i-1]>1.2).filter(x=>x>sy.prefix+.8);
+    // the pad's extra room (systems after the figure's own, with no bars): read in the second pass below
+    if(sy.extra||streamed[s]){for(const e of evs){e.s=s;e.si=si}stream[s].push({si,sy,evs,bl});continue}
     const inner=bl.filter(x=>x<sy.x1-1.5&&(evs.length?x<evs[evs.length-1].x+.01||true:true));
     let assign;
     if(hint==='a')assign=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]};
@@ -253,6 +260,18 @@ function read(strokes,L,exp,opts){
     else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=M.barTicksAt(exp,sysBars[b])-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
     for(const e of evs){const b=assign(e);e.b=b;e.s=s;e.si=si;detected.push(e)}
   }
+  /* the extra room. Hint a: the figure's bars are drawn, so writing after them isn't marked. Hint b/c: the stave's
+     systems in order form one line of music; the student's barlines split it when there are the right number (a
+     barline ending a system counts when more follows), otherwise bars are filled by note lengths. */
+  for(let s=0;s<N;s++){const parts=stream[s];if(!parts.length)continue;
+    if(hint==='a'){if(parts.some(p=>p.evs.length))notes.push('Writing after the last bar (in the extra room) isn’t marked.');continue}
+    const evs=parts.flatMap(p=>p.evs);if(!evs.length)continue;
+    const pos=(si,x)=>si*1e4+x,lastP=pos(evs[evs.length-1].si,evs[evs.length-1].x);
+    const cuts=parts.flatMap(p=>p.bl.map(x=>pos(p.si,x))).filter(c=>c<lastP).sort((a,b)=>a-b);
+    if(cuts.length===exp.bars-1)for(const e of evs)e.b=cuts.filter(c=>c<pos(e.si,e.x)).length;
+    else{let b=0,t=0;for(const e of evs){if(t>=M.barTicksAt(exp,b)-.5&&b<exp.bars-1){b++;t=0}e.b=b;t+=ticks(e.ev)}
+      if(cuts.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
+    for(const e of evs)detected.push(e)}
   /* guided settle against the expected figure, then pitches */
   const overlay=[];
   for(let s=0;s<N;s++){for(let b=0;b<exp.bars;b++){
@@ -310,6 +329,19 @@ function padLayout(fig,o){
   o=o||{};let most=1;for(let b=0;b<fig.bars;b++)for(const st of fig.staves)most=Math.max(most,(st.bars[b]||[]).length);
   return M.render(M.blankOf(fig),{hint:o.hint||'a',minBarW:Math.max(12,most*3.4+4),gap:9.5,maxW:o.maxW,stretch:o.maxW,sp:o.sp||10,fixed:o.fixed,top:1,label:'Writing area'});
 }
-Object.assign(M,{padLayout,readInk:read,setClassifier,_recog:{defaultGroup,defaultClassify,segment,bbox,innerInk,straightness,staffOf,ownStaves,getClassifier:()=>CLASSIFIER}});
+/* the pad's extra room: n more systems after the figure's own (L, from padLayout), each a full-width system with the
+   same staves and the clefs, key and time in force at the end of the figure (no time signature drawn), no bars.
+   Returns {svg, L, systems} where systems are placed below L (y from L.H) and marked extra:true, bars:[]. */
+function padExtra(fig,L,n,o){
+  o=o||{};const last=fig.bars-1,x1=Math.max(...L.systems.map(s=>s.x1));
+  const c=M.blankOf(fig);c.bars=n;c.time=(fig.times&&fig.times[last])||fig.time;delete c.times;
+  c.staves=c.staves.map((st,s)=>({name:st.name,clef:M.clefAt(fig,s,last,null),bars:Array.from({length:n},()=>[])}));
+  const sp=o.sp||10,r=M.render(c,{hint:o.hint||'a',cont:true,minBarW:Math.max(4,x1-L.prefixN),gap:9.5,maxW:x1*sp+.5,stretch:x1*sp,sp,fixed:o.fixed,top:1,label:'More room to write'});
+  const dy=L.H,systems=r.L.systems.map(sy=>({y:sy.y+dy,first:false,prefix:sy.prefix,x0:0,x1:sy.x1,staves:sy.staves.map(st=>({top:st.top+dy})),bars:[],bottom:sy.bottom+dy,extra:true}));
+  return{svg:r.svg,L:r.L,systems,H:r.L.H};
+}
+// the writing pad's layout with its extra systems appended (what pad.js stores and recognition reads)
+function withExtra(L,ex){const out=Object.assign({},L,{systems:L.systems.concat(ex.systems),H:L.H+ex.H});out.base=L.systems.length;return out}
+Object.assign(M,{padLayout,padExtra,withExtra,readInk:read,setClassifier,_recog:{defaultGroup,defaultClassify,segment,bbox,innerInk,straightness,staffOf,ownStaves,getClassifier:()=>CLASSIFIER}});
 })(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallMusic;

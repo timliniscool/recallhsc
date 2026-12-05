@@ -44,7 +44,7 @@ test('tap the figure in and check: right notes pass, a wrong one is marked',asyn
 
 test('write the figure by hand: read, marked and shown over the writing',async({page})=>{
   await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   const L=await page.evaluate(()=>MusicApp._R().pad.layout);
   const fig=M.normalise(FIGS.fa1),w=JSON.parse(JSON.stringify(fig));w.staves[0].bars[0][2].notes[0]=n('G',4); // last note wrong
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,w,L,{seed:4}));
@@ -56,7 +56,7 @@ test('write the figure by hand: read, marked and shown over the writing',async({
 
 test('the symbol classifier loads on the first Check (not with the page) and helps read the writing',async({page})=>{
   const errors=await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   expect(await page.evaluate(()=>MusicSymNet.status())).toBe('idle');
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
@@ -76,7 +76,7 @@ test.use({serviceWorkers:'block'}); // so the route below sees the model request
 test('(blocked or offline) the writing is read exactly as by the rules alone',async({page})=>{
   await page.route('**/js/music/model/**',r=>r.abort());
   await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   const L=await page.evaluate(()=>MusicApp._R().pad.layout);
   const fig=M.normalise(FIGS.fa1),w=JSON.parse(JSON.stringify(fig));w.staves[0].bars[0][1].notes[0]=n('F',4);
   const strokes=ink(M,w,L,{seed:4}),rules=M.match(fig,M.readInk(strokes,L,fig,{hint:'a'}).fig);
@@ -152,7 +152,7 @@ test('iPad landscape: Undo, Clear and Check stay on screen under the writing pad
   for(const hint of ['a','b','c']){
     await page.evaluate(([NS,h])=>localStorage.setItem(NS+'figHints',JSON.stringify({fa1:h})),[NS,hint]);
     await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
-    await expect(page.locator('.mpad svg')).toBeVisible();
+    await expect(page.locator('.mpad > svg')).toBeVisible();
     await expect(page.locator(`.frec-hint [data-hint="${hint}"]`)).toHaveAttribute('aria-checked','true');
     for(const id of ['#frecUndo','#frecClear','#frecCheck']){const r=await page.locator(id).boundingBox();expect(r.y+r.height,id+' '+hint).toBeLessThanOrEqual(740);expect(r.y).toBeGreaterThanOrEqual(0)}
   }

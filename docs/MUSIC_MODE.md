@@ -159,6 +159,24 @@ given (Settings → Study, and per figure): **a** staves, clefs, key, time and b
 blank paper (the student draws stave lines too). The student writes with Apple Pencil, then presses **Check**. **Tap
 notes** is always available as a reliable alternative, marked the same way.
 
+**Writing screens on iPad** (figure recall, and every step of "Train the reader on my writing"): the actions are a bar
+that never scrolls away — Undo, Clear and Check under the pad in practice (sticky at the bottom of the screen); Back,
+Undo, Clear, Skip and Next in the training window, whose last step says **Finish and save** (it opens the save at
+once), with **Save my samples** always in its header. The training window is sized to the height really visible
+(`visualViewport` / `dvh`), so Safari's toolbars can't hide its bottom, and it sits above the iPad handwriting offer.
+Once a pencil has been used, fingers scroll over the pad; without a pencil one finger writes and two fingers scroll.
+
+**The pad never runs out of room** (`js/music/pad.js`, `padExtra`/`withExtra` in `js/music/recog.js`): after the
+figure's own systems there is always one empty extra system (the same staves, with the clefs, key and time in force at
+the end, no time signature, no barlines inside), and as soon as ink reaches the last system another is added below
+(up to 200). Extra systems are in the stored layout as `systems[i].extra:true` with `bars:[]`. Reading: empty extra
+systems change nothing. With stave lines only or blank paper (b, c), a stave with writing in the extra room is read as
+one line of music across its systems (the student's barlines split it when there are the right number, otherwise bars
+are filled by note lengths). With the bars given (a), writing after the last bar isn't marked, and the result says so.
+On blank paper the drawn staves fill the pad's staves a whole system at a time. The result shows the writing down to
+the last system used. The training window's symbol stave now fills its box (the boxes widen; each sample stores its
+`boxW`).
+
 ### Marking (`js/music/match.js`)
 
 For each stave and bar the written events are aligned with the expected ones left to right by dynamic programming

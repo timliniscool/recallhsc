@@ -13,7 +13,7 @@ const seed=()=>({lib:[{id:'m1',title:'Music essay',text:ESSAY,kind:'essay',updat
 
 test('the learned grouping loads with the model and is timed in the browser',async({page})=>{
   const errors=await openApp(page,{seed:seed(),raw:{figMode:'"write"'}});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
   await page.locator('#frecCheck').click();
@@ -37,7 +37,7 @@ test.use({serviceWorkers:'block'}); // so the route below sees the request
 test('the rules group the strokes and the writing is still read',async({page})=>{
   await page.route('**/js/music/model/grouping.json',r=>r.abort());
   const errors=await openApp(page,{seed:seed(),raw:{figMode:'"write"'}});
-  await expect(page.locator('.mpad svg')).toBeVisible();
+  await expect(page.locator('.mpad > svg')).toBeVisible();
   const L=await page.evaluate(()=>MusicApp._R().pad.layout),fig=M.normalise(FIGS.fa1);
   await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,fig,L,{seed:2}));
   await page.locator('#frecCheck').click();
