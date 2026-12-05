@@ -23,7 +23,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='c60ae20db1ae';
+const ASSET_HASH='4fe09bea918c';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -37,7 +37,7 @@ const MODEL='recallhsc-model-recallhsc@r8'; // the main site's model cache (same
 const MODELS_PATH=new URL('../models/',self.registration.scope).pathname; // the parent site's models/
 // the music symbol classifier (js/music/model/). Not 'recallhsc-model-…': the main and beta workers delete every
 // model cache but their own by that prefix. Bump with MODEL_REV in js/music/symnet.js.
-const MUSICSYM='recallhsc-musicsym-s4';
+const MUSICSYM='recallhsc-musicsym-s5';
 const MUSICSYM_PATH=new URL('js/music/model/',self.registration.scope).pathname;
 // Verovio (js/vendor/verovio/): its own cache, named after the vendored version. Bump with VER in js/music/vrv.js.
 const VEROVIO='recallhsc-verovio-6.4.1';
@@ -55,6 +55,7 @@ const PRECACHE=[
   'css/app.css','css/views.css','css/arcade.css','css/music.css',
   'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js','js/music/calib.js',
+  'js/music/guide.js','js/music/guide-docs.json',
   'js/music/score.js','js/music/vrv.js','js/music/vrv.worker.js','js/vendor/tiny-inflate/tiny-inflate.js',
   'css/aural.css','js/aural/melody.js','js/aural/notation.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
   

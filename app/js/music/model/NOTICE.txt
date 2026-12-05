@@ -16,3 +16,5 @@ Llorens, Marzal & Vilar; CC BY 4.0). Same non-commercial terms as the classifier
 
 Drop 3: music-symbols.onnx is the round-1 classifier fine-tuned on the student's own writing samples (collected with
 "Train the reader on my writing"); grouping.json was also trained on MUSCIMA++ training-writer pages (CC BY-NC-SA 4.0).
+
+Drop 5: grouping.json also trained on the student's own labelled dense bars; music-symbols.onnx re-adapted on her samples.

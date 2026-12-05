@@ -239,7 +239,7 @@ against geometry and the expected figure.
 * **Grouping model**: `js/music/model/grouping.json` (~200 KB), a learned stroke-pair "same symbol?" scorer (see
   *Learned grouping* below). It is fetched with the classifier; if it can't be fetched (or is broken) the hand-written
   grouping rules are used, exactly as before.
-* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s4`, not
+* **Caching**: the service worker serves `js/music/model/` cache-first from its own cache (`recallhsc-musicsym-s5`, not
   `recallhsc-model-…`, which the main and beta workers clean up), kept across app updates. Bump `MODEL_REV` in
   `symnet.js` and `MUSICSYM` in `sw.js` together when the model changes.
 
@@ -299,6 +299,14 @@ showed that the drop-3 grouping, trained on synthetic and scanned-style strokes,
 real pen strokes. The pair model was retrained with set 1 added (weighted ×150), threshold 0.7. On set 2 (held out):
 exactly grouped 75% (rules 67%, drop 3 59%), read right end to end 56.6% (rules 55.2%, drop 3 43.9%). On the
 synthetic quotation test it is about a point behind drop 3 (75.4% vs 76.5%). The classifier is unchanged.
+
+**Drop 5.** Grouping retrained with both sets of the student's dense bars (each take augmented 40 times with small
+affine changes and jitter), threshold 0.5. Held out by passage (a model that never saw that passage in either set):
+exactly grouped 75.8% (rules 69.0%). Trained on set 1 only and tested on set 2: exactly grouped 77.4%, read right end to
+end 61.1% (rules 55.2%, drop 4 56.6%). On the synthetic quotation test the grouping is weaker (about 70–73% against 75–76%):
+the student's real writing is what it is tuned for. Classifier: drop 3's, adapted again on her symbol samples (reps 1–3)
+and averaged with drop 3's weights (0.3 / 0.7) so held-out writers do not drop (88.9%, drop 3 88.8%); her held-out
+rep 4: 92.9% (drop 3 90.5%).
 
 * **Effect** (300 synthetic handwritten renditions of the ten planned quotations, held-out writers, 9,813 elements,
   the same round-1 classifier): elements grouped exactly 63% → 87%; read right end to end 50% → 76% (top 3: 55% →
@@ -388,6 +396,25 @@ Rebelo dataset 1 is CC BY-SA 4.0. ONNX Runtime Web is MIT (`js/vendor/ort/LICENS
 **Grouping model** (`js/music/model/grouping.json`): trained on synthetic scenes that use HOMUS symbols (research use,
 cite Calvo-Zaragoza & Oncina 2014) and letters from UJI Pen Characters v2 (Prat, Castro, Llorens, Marzal & Vilar;
 CC BY 4.0); shared on the same non-commercial terms as the classifier.
+
+## The Music HSC guide (replaces the Rubric guide on this site only)
+
+* The **Music HSC guide** view (`js/music/guide.js`) takes over `renderGuide()` and the guide's nav list (`GNAV`, which
+  the Ctrl K list reads) from `app.js`. The main and beta sites keep the English rubric guide.
+* Content: `js/music/guide-docs.json`, built from the student's Markdown files by
+  `node tools/music-guide.cjs "<folder with the .md files>" --workbook "<updated workbook .md>"` (the student's updated
+  workbook, kept whole with its "My example" column). Text is verbatim; the tool only cleans conversion
+  artefacts (navigation lines, page headers and numbers, broken tables, bullets run together, page-break splits).
+  Each document carries its group, title, source line and an optional note.
+* It is public (no toolkit password). Left out: the two commercial web articles (MasterClass, School of Composition),
+  Music Concepts Book, the scraped glossary (`ozgy.md`), `motif-development.md` (repeated in the workbook) and the NESA
+  teacher guide. The student essays have names and numbers stripped and skip the copy of the concepts guide they repeat.
+* The current Music 2 syllabus ends in 2026: the two NESA documents (from the new 2025 syllabus) carry a note, keep only
+  the musicology-essay marking guidelines, and drop exam logistics (playings, pauses, timing, mark allocations,
+  score attachments, mapping grid).
+* Rendering: a small Markdown renderer (headings, lists, tables, emphasis; HTML is escaped). Contents per document: a
+  column at 1280 px and wider, otherwise a **Contents** button that opens a sheet. Search matches every word inside one
+  paragraph, list, table or heading across all documents. Tests: `tests/e2e/music-guide.spec.cjs`.
 
 ## Aural (sight-singing and melodic dictation)
 

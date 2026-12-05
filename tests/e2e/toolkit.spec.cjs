@@ -5,6 +5,8 @@ const path=require('path');
 const {openApp}=require('../helpers/page.cjs');
 const VAULT=path.join(__dirname,'..','fixtures','toolkit.test-vault.json');
 test.use({serviceWorkers:'block'}); // so the test vault below is the one the page loads
+// The music site's guide is the Music HSC guide (tests/e2e/music-guide.spec.cjs), which has no NSBHS toolkit sections,
+// so the password-wall tests only run on the main and beta sites. The vault check below still applies here.
 
 async function openToolkit(page,id){
   await page.route('**/js/toolkit.vault.json*',r=>r.fulfill({path:VAULT,contentType:'application/json'}));
@@ -13,7 +15,7 @@ async function openToolkit(page,id){
   await page.locator(`#gnav [data-g="${id}"]`).click();
 }
 
-test('every toolkit section is blurred behind the NSBHS password wall',async({page})=>{
+test.skip('every toolkit section is blurred behind the NSBHS password wall',async({page})=>{
   for(const id of ['tips','adapt','exemplars','booklet']){
     await openToolkit(page,id);
     await expect(page.locator('#tkForm')).toBeVisible();
@@ -24,7 +26,7 @@ test('every toolkit section is blurred behind the NSBHS password wall',async({pa
   }
 });
 
-test('a wrong password is refused; the right one unlocks, and the device stays unlocked',async({page})=>{
+test.skip('a wrong password is refused; the right one unlocks, and the device stays unlocked',async({page})=>{
   await openToolkit(page,'tips');
   await page.locator('#tkPw').fill('wrong-password');await page.locator('#tkGo').click();
   await expect(page.locator('#tkErr')).toContainText('isn’t right');
@@ -47,7 +49,7 @@ test('the real toolkit text is not in the page or the repo files the site serves
   expect(vault.kdf).toBe('PBKDF2-SHA256');expect(vault.iter).toBeGreaterThanOrEqual(600000);
 });
 
-test('an unlock lasts 24 hours, then the password is needed again',async({page})=>{
+test.skip('an unlock lasts 24 hours, then the password is needed again',async({page})=>{
   await openToolkit(page,'tips');
   await page.locator('#tkPw').fill('test-pass-123');await page.locator('#tkGo').click();
   await expect(page.locator('#gmain')).toContainText('TIPS-SENTINEL');
