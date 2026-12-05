@@ -113,7 +113,8 @@ body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom
 .flearn-say{margin:2px 0;font:400 var(--t4)/1.45 var(--sans);color:var(--ink)}
 .flearn-show,.flearn-guide{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;overflow:auto}
 .flearn-show svg,.flearn-guide svg{display:block;margin:0 auto}
-.flearn-guide{opacity:.95;position:relative}
+.flearn-guide{position:relative;padding:4px 6px}
+.flearn-guide svg{max-height:120px;width:auto!important;max-width:100%!important}
 .flearn-gl{display:block;font:600 11px/1.2 var(--sans);color:#64748b;margin:0 0 2px 4px}
 .flearn-name{margin:0;font:500 var(--t4)/1.4 var(--serif);color:var(--ink)}
 .flearn-done{margin:0;font:400 var(--t3)/1.4 var(--sans);color:var(--ok)}

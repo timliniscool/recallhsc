@@ -429,7 +429,8 @@ ${st.layer==='name'?`<p class="flearn-name">${h(R.label)}${fig.staves.some(s=>s.
     foot.innerHTML=`${skipAll}<span class="spacer"></span><button class="btn primary" id="flGo">Hide and write</button>`;
     $('flGo').onclick=()=>go('recall');
   }else if(LS.phase==='recall'){
-    const guide=prev.length?`<div class="flearn-guide"><span class="flearn-gl">Learnt so far</span>${engr(sub,{layers:prev,faint:prev,label:'Learnt so far'})}</div>`:'';
+    // a small pale guide with what is learnt already (only when it has notes in it: the pad gives the clefs anyway)
+    const guide=prev.some(k=>k==='heads'||k==='rhythm'||k==='expr')?`<div class="flearn-guide"><span class="flearn-gl">Learnt so far</span>${engr(sub,{layers:prev,faint:prev,sp:8,maxScale:.9,label:'Learnt so far'})}</div>`:'';
     area.innerHTML=`<p class="flearn-say">Now write ${h(LAYER_SAY[st.layer])}${st.study?'':' in '+h(stepRange(fig,st))}.${st.layer==='heads'?' Just the noteheads: stems and rhythm come next.':''}</p>${guide}<div id="flIn"></div>`;
     const blank=M.blankOf(sub);if(st.layer==='heads')blank.loose=true;
     if(st.study||mode==='write'){

@@ -181,7 +181,7 @@ test('layer by layer, a beat at a time: see it, recall it (checked on that layer
   await expect(page.locator('#flShow text.clef')).toHaveAttribute('fill','#a3adbb'); // learnt already: pale
   await page.screenshot({path:'docs/figux/learn-2-heads-see.png'});
   await page.locator('#flGo').click();
-  await expect(page.locator('.flearn-guide')).toBeVisible();
+  await expect(page.locator('.flearn-guide')).toHaveCount(0); // nothing with notes learnt yet: the pad's staves are the guide
   // a wrong pitch on this step is wrong (only the pitch is checked)
   await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.sub));g.staves[0].bars[0][0].notes[0].step='A';g.staves[0].bars[0][0].dur='h';R.ed.replace(g)});
   await page.locator('#frecCheck').click();
@@ -203,6 +203,7 @@ test('layer by layer, a beat at a time: see it, recall it (checked on that layer
   await expect(page.locator('#flShow text.head').first()).toHaveAttribute('fill','#a3adbb');
   await page.screenshot({path:'docs/figux/learn-4-rhythm-see.png'});
   await page.locator('#flGo').click();
+  await expect(page.locator('.flearn-guide text.head')).toHaveCount(1); // the noteheads learnt, pale, above the answer
   await page.evaluate(()=>{const R=MusicApp._R(),g=JSON.parse(JSON.stringify(R.sub));g.staves[0].bars[0][0].dur='h';R.ed.replace(g)});
   await page.locator('#frecCheck').click();await expect(page.locator('#frecSum')).toContainText('0/1 rhythms right');
   // skip ahead: the whole figure is recalled as before, and that is what counts
