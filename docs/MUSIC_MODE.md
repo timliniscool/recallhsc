@@ -388,3 +388,33 @@ Rebelo dataset 1 is CC BY-SA 4.0. ONNX Runtime Web is MIT (`js/vendor/ort/LICENS
 **Grouping model** (`js/music/model/grouping.json`): trained on synthetic scenes that use HOMUS symbols (research use,
 cite Calvo-Zaragoza & Oncina 2014) and letters from UJI Pen Characters v2 (Prat, Castro, Llorens, Marzal & Vilar;
 CC BY 4.0); shared on the same non-commercial terms as the classifier.
+
+## Aural (sight-singing and melodic dictation)
+
+The **Aural** page (navigation, palette, `#aural`; `js/aural/`, `css/aural.css`) has four tabs.
+
+* **Excerpts**: 203 melodic dictations from orchestral, chamber and vocal repertoire. The melodies were transcribed for
+  this site (text notation in `js/aural/library.json`, read by `js/aural/notation.js`) from the answer sheets of
+  *Dictation Resources* by Dr Derek K. Remes; the sheets themselves are never shown or stored here, the site engraves
+  its own transcription with Verovio. The recordings (`audio/dictation/<id>.mp3`, the collection's files unchanged,
+  about 266 MB in all) stream from the network every time: the service worker does not intercept or cache them, and
+  the page says when an excerpt needs the internet. Excerpts come in one fixed shuffled order for everyone (seed in the
+  file; a unit test pins the order). Progress per excerpt (done, best, attempts, last date) is kept on the device
+  (`aural.lib`) and shown under **Progress** by Year 11 (diatonic topics) and Year 12 (chromatic, modulating, modal, bass
+  and outer-voice topics). The source line is hidden until asked for or checked, so the piece isn't recognised.
+  One excerpt of the collection (`brahms3mov2`) duplicates another and is left out. `tools/dictation-review.cjs` builds
+  a local review sheet (answer images beside the engravings; not committed or published).
+* **Practice dictation**: generated melodies (`js/aural/melody.js`, original, by level: keys, metres, rhythms, leaps,
+  range) on the sampled piano; works offline.
+* **Sight-singing**: a generated melody, key and starting note, a bar's count-in (optionally the pulse throughout and a
+  recording of the student, kept in memory only), **Hear it**, then the student ticks the bars that were right.
+* **Playback** for Excerpts and Practice: *Exam* (the HSC procedure: six playings with pauses of 10 s, 30 s, 1 min, 1 min,
+  2 min and 2 min; source in `aural.js`, NESA Music 2 sample examination, Question 2 (c)), *6 playings* (the student
+  starts each) or *Unlimited*. Answers are written on the music pad (read by the guided reader against the known
+  melody) or tapped in; Check marks them with the figure matcher and shows the differences on the engraving.
+
+**Sound**: Salamander Grand Piano (Alexander Holm, CC BY 3.0; 17 samples C2–C6 every minor third, cut to 4 s, mono
+56 kbit/s MP3, 486 KB, `audio/piano/CREDITS.txt`) through smplr 1.2.0 (MIT, `js/vendor/smplr/`), which pitch-shifts up to
+1.5 semitones between samples, with a generated room reverb and a limiter. Loaded on the first Play and cached by the
+service worker (`recallhsc-aural-1`). Compared: Tone.js Sampler (similar quality, ~10× the code), soundfont-player /
+MusyngKite (smaller per note but a lower-quality piano). A voice-like tone is available for the starting note and chord.

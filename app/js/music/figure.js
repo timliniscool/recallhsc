@@ -119,7 +119,7 @@ function cleanExtra(x){
 function normalise(f){
   if(!f||typeof f!=='object')return null;
   const time=Array.isArray(f.time)?[clampI(f.time[0],1,32,4),[1,2,4,8,16].includes(+f.time[1])?+f.time[1]:4]:[4,4];
-  const bars=clampI(f.bars,1,32,2);
+  const bars=clampI(f.bars,1,64,2); // up to 64 bars (the longest dictation-library melodies run to 48)
   const staves=(Array.isArray(f.staves)?f.staves:[]).slice(0,8).map(s=>({
     name:String(s&&s.name||'').slice(0,30),clef:s&&CLEFS[s.clef]?s.clef:'treble',
     bars:Array.from({length:bars},(_,b)=>(s&&Array.isArray(s.bars)&&Array.isArray(s.bars[b])?s.bars[b]:[]).slice(0,64).map(cleanEvent).filter(Boolean))}));

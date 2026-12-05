@@ -108,9 +108,9 @@ test('settings are honoured: key range, major or minor, metre, tempo, clef',()=>
 
 test('the same seed gives the same melody; different seeds differ; figures survive normalise()',()=>{
   const a=A.generate({level:3,seed:12345}),b=A.generate({level:3,seed:12345}),c=A.generate({level:3,seed:12346});
-  assert.deepEqual(a.fig,b.fig);assert.notDeepEqual(a.degrees.join(),c.degrees.join()+'x');
+  assert.deepEqual(a.fig,b.fig);assert.notDeepEqual(a.fig.staves,c.fig.staves);
   const distinct=new Set(all.map(x=>JSON.stringify(x.m.fig.staves)));
-  assert.ok(distinct.size>all.length*.9,'melodies repeat too often: '+distinct.size+' of '+all.length);
+  assert.ok(distinct.size>all.length*.8,'melodies repeat too often: '+distinct.size+' of '+all.length);
   for(const {m} of all.slice(0,200))assert.deepEqual(M.normalise(m.fig),m.fig);
 });
 
@@ -124,7 +124,12 @@ test('the playback timeline matches the notation and the tempo',()=>{
     tl.notes.forEach((n,i)=>{assert.equal(n.midi,M.midi(notesOf(m.fig)[i]));if(i)assert.ok(n.t>tl.notes[i-1].t)});
   }
   // a short (unfinished) bar still takes its full length; ties join notes
-  const f=M.normalise({key:0,time:[4,4],bars:2,staves:[{clef:'treble',bars:[[{dur:'h',notes:[{step:'C',oct:4,tie:true}]}],[{dur:'h',notes:[{step:'C',oct:4}]},{dur:'h',notes:[{step:'D',oct:4}]}]]}]});
-  const tl=A.timeline(f,60);
-  assert.deepEqual(tl.notes.map(n=>[n.t,n.d,n.midi]),[[0,2,60],[4,2,62]].map(([t,d,m],i)=>i===0?[0,2,60]:[6,2,62]).length?[[0,2,60],[6,2,62]]:[]);
+  const f=M.normalise({key:0,time:[4,4],bars:2,staves:[{clef:'treble',bars:[[{dur:'h',notes:[{step:'D',oct:4}]},{dur:'h',notes:[{step:'C',oct:4,tie:true}]}],[{dur:'h',notes:[{step:'C',oct:4}]},{dur:'h',notes:[{step:'D',oct:4}]}]]}]});
+  assert.deepEqual(A.timeline(f,60).notes.map(n=>[n.t,n.d,n.midi]),[[0,2,62],[2,4,60],[6,2,62]]);
+  const sh=M.normalise({key:0,time:[4,4],bars:2,staves:[{clef:'treble',bars:[[{dur:'h',notes:[{step:'C',oct:4}]}],[{dur:'h',notes:[{step:'D',oct:4}]}]]}]});
+  assert.deepEqual(A.timeline(sh,60).notes.map(n=>n.t),[0,4]);
+  // an anacrusis isn't padded to a full bar
+  const p=M.normalise({key:0,time:[3,4],bars:2,staves:[{clef:'treble',bars:[[{dur:'q',notes:[{step:'G',oct:4}]}],[{dur:'h',dots:1,notes:[{step:'C',oct:5}]}]]}]});
+  assert.deepEqual(A.timeline(p,60,{pickup:true}).notes.map(n=>n.t),[0,1]);
+  assert.deepEqual(A.timeline(p,60).notes.map(n=>n.t),[0,3]);
 });

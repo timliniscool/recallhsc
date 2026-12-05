@@ -6,3 +6,4 @@ playwright-report/
 
 # NSBHS toolkit in plain text: only the encrypted js/toolkit.vault.json is committed
 private/
+tools/dictation-review.html

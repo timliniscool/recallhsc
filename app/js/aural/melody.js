@@ -6,7 +6,7 @@
    RecallAural.generate({level, mode:'sing'|'dict', clef, keyMax, modes:'major'|'minor'|'both', tempo, seed})
      -> {fig (a one-stave RecallMusic figure), level, seed, key (fifths), minor, tonic {step,alter,oct}, time, bars, tempo,
          degrees (scale degree of each note, tonic = 0), name ('D major')}
-   RecallAural.timeline(fig, tempo) -> {notes:[{t,d,midi}], beat (s), bar (s), total (s), beats per bar}
+   RecallAural.timeline(fig, tempo, {pickup}) -> {notes:[{t,d,midi}], beat (s), bar (s), total (s), beats per bar}
    RecallAural.LEVELS  what each level allows (keys, metres, rhythms, leaps, range, length)
 
    How a melody is built (HSC Music 2 style: short, tonal, singable)
@@ -196,7 +196,7 @@ function generate(o){
 }
 
 /* ---------- playback timing ---------- */
-function timeline(fig,tempo){
+function timeline(fig,tempo,o){
   const time=fig.time,bt=beatTicks(time),spt=60/(tempo*bt); // seconds per tick (tempo counts the beat: dotted crotchet in 6/8)
   const notes=[];let t=0;
   const st=fig.staves[0];
@@ -207,7 +207,7 @@ function timeline(fig,tempo){
         if(prev){prev.d+=d;prev.tie=n.tie}else notes.push({t,d,midi:M.midi(n),tie:n.tie})}}
       t+=d;used+=M.ticks(e)}
     // a bar left short (an answer still being written) still takes its full length
-    const full=M.barTicks(time);if(used<full)t+=(full-used)*spt;
+    const full=M.barTicksAt(fig,b);if(used<full&&!(b===0&&o&&o.pickup))t+=(full-used)*spt; // (an anacrusis is not padded)
   }
   return{notes:notes.map(({t,d,midi})=>({t,d,midi})),beat:bt*spt,bar:M.barTicks(time)*spt,total:t,beats:beatsPerBar(time)};
 }

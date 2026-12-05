@@ -17,12 +17,13 @@
      replaced only when the vendored version changes. Engraved figures are cached by the page (recallhsc-musicsvg-…).
    - Aural (js/aural/): the page's scripts are in the shell. Its piano (audio/piano/, ~490 KB of Salamander Grand Piano
      samples) and the sampler library (js/vendor/smplr/, ~170 KB) are not precached: fetched the first time something
-     plays, then served cache-first from their own cache (AURAL below), kept across app updates.
+     plays, then served cache-first from their own cache (AURAL below), kept across app updates. The dictation
+     library's recordings (audio/dictation/) are not handled by this worker at all: they always stream from the network.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='67f361ecca7c';
+const ASSET_HASH='c60ae20db1ae';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -41,9 +42,12 @@ const MUSICSYM_PATH=new URL('js/music/model/',self.registration.scope).pathname;
 // Verovio (js/vendor/verovio/): its own cache, named after the vendored version. Bump with VER in js/music/vrv.js.
 const VEROVIO='recallhsc-verovio-6.4.1';
 const VEROVIO_PATH=new URL('js/vendor/verovio/',self.registration.scope).pathname;
+// the dictation library's recordings (audio/dictation/, ~270 MB in all): never cached, never intercepted. They stream
+// from the network each time (the student chose not to store them offline); the page says when it needs internet.
+const DICTATION_PATH=new URL('audio/dictation/',self.registration.scope).pathname;
 // the Aural page's piano samples and sampler (js/vendor/smplr/, audio/): bump when either changes
 const AURAL='recallhsc-aural-1';
-const AURAL_PATHS=['js/vendor/smplr/','audio/'].map(p=>new URL(p,self.registration.scope).pathname);
+const AURAL_PATHS=['js/vendor/smplr/','audio/piano/'].map(p=>new URL(p,self.registration.scope).pathname);
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
@@ -52,7 +56,7 @@ const PRECACHE=[
   'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js','js/music/calib.js',
   'js/music/score.js','js/music/vrv.js','js/music/vrv.worker.js','js/vendor/tiny-inflate/tiny-inflate.js',
-  'css/aural.css','js/aural/melody.js','js/aural/sound.js','js/aural/aural.js',
+  'css/aural.css','js/aural/melody.js','js/aural/notation.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -97,6 +101,7 @@ self.addEventListener('fetch',e=>{
   if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return; // outside our scope: browser handles it
   if(url.pathname.startsWith(MUSICSYM_PATH)){e.respondWith(cacheFirst(req,MUSICSYM));return} // music symbol model
   if(url.pathname.startsWith(VEROVIO_PATH)){e.respondWith(cacheFirst(req,VEROVIO));return} // music engraver
+  if(url.pathname.startsWith(DICTATION_PATH))return; // dictation recordings: straight to the network
   if(AURAL_PATHS.some(p=>url.pathname.startsWith(p))){e.respondWith(cacheFirst(req,AURAL));return} // aural piano + sampler
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
