@@ -154,3 +154,17 @@ test('liquid glass: the essay\'s pill survives switching pages; the dropdowns an
   await expect(page.locator('#modeMenu .lg-pill')).toHaveCount(1);
   expect(await page.evaluate(()=>getComputedStyle(document.getElementById('modeMenu')).position)).toBe('absolute');
 });
+
+test('Focus on with High graphics jumps to hyperspeed (the page bends, then is flat again); Medium keeps the Locked in rings',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await page.evaluate(()=>{setGfx('high');SET.focus=false;applyPanels()});
+  await page.locator('#btnPanels').click();await page.locator('#mFocusBtn').click();
+  await expect(page.locator('.fx-hyper')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.body.style.filter)).toContain('fx-hyper');
+  await expect(page.locator('.fx-hyper')).toHaveCount(0,{timeout:3000});
+  expect(await page.evaluate(()=>document.body.style.filter)).toBe('');
+  await page.evaluate(()=>{setGfx('medium');SET.focus=false;applyPanels()});
+  await page.locator('#btnPanels').click();await page.locator('#mFocusBtn').click();
+  await expect(page.locator('.lockin')).toHaveCount(1);
+  expect(await page.locator('.fx-hyper').count()).toBe(0);
+});

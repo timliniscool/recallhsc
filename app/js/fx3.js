@@ -140,5 +140,61 @@ function hoverPill(box,items,selSel){
 for(const m of document.querySelectorAll('.menu-pop'))hoverPill(m,'button:not(:disabled),label,a,[role=menuitem],.mopt');
 hoverPill($('cmdkList'),'.co','.co[aria-selected="true"]');
 
+/* ---------- High: Focus jumps to hyperspeed ---------- */
+// turning Focus on (High graphics, computers): the whole page bends like a sheet being pulled into the jump. First it
+// pinches back towards the middle as we speed up, then stretches out from the middle like a tunnel at light speed, with
+// stars streaking past and a flash, then snaps flat. About 1.2 s, run frame by frame (nothing else can cancel it).
+// The bend is an SVG displacement filter over the whole page (a radial map: each point moves along its line from the
+// middle, more the further out it is). Medium keeps the "Locked in" rings.
+const gfxHigh=()=>glassOn()&&body.classList.contains('gfx-high')&&full();
+let hyperMap=null,hyperBusy=false;
+function radialMap(){ // R/G = 0.5 + x/y offset from the middle, growing with distance (squared): a lens / tunnel
+  if(hyperMap)return hyperMap;const n=256,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),im=g.createImageData(n,n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=(x+.5)/n*2-1,dy=(y+.5)/n*2-1,r=Math.min(1,Math.hypot(dx,dy)/1.4142),f=r*r*.5+r*.5,a=Math.atan2(dy,dx);
+    const i=(y*n+x)*4;im.data[i]=Math.round(127.5+127*Math.cos(a)*f);im.data[i+1]=Math.round(127.5+127*Math.sin(a)*f);im.data[i+2]=128;im.data[i+3]=255}
+  g.putImageData(im,0,0);return hyperMap=c.toDataURL()}
+function hyperFilter(W,H){
+  let svg=$('fx-hyper-svg');const NS='http://www.w3.org/2000/svg';
+  if(!svg){svg=document.createElementNS(NS,'svg');svg.id='fx-hyper-svg';svg.setAttribute('aria-hidden','true');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.cssText='position:absolute;width:0;height:0';document.documentElement.appendChild(svg)}
+  svg.innerHTML='<filter id="fx-hyper" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'" color-interpolation-filters="sRGB">'+
+    '<feImage href="'+radialMap()+'" x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="none" result="m"/>'+
+    '<feDisplacementMap in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" result="d"/>'+
+    '<feGaussianBlur in="d" stdDeviation="0"/></filter>';
+  return {disp:svg.querySelector('feDisplacementMap'),blur:svg.querySelector('feGaussianBlur')};
+}
+function hyperspeed(){
+  if(hyperBusy)return;hyperBusy=true;
+  const W=innerWidth,H=innerHeight,cx=W/2,cy=H/2,R=Math.hypot(W,H)/2;
+  const f=hyperFilter(document.documentElement.clientWidth,Math.max(H,body.scrollHeight));
+  // the stars and flash sit outside the page, so they don't bend with it
+  const cv=document.createElement('canvas');cv.className='fx-hyper';cv.setAttribute('aria-hidden','true');
+  const dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;document.documentElement.appendChild(cv);
+  const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const acc=getComputedStyle(body).getPropertyValue('--accent').trim()||'#0ea5e9',dark=body.classList.contains('dark');
+  const ink=dark?'#f1f5f9':'#1e293b',st=[];
+  for(let i=0;i<300;i++)st.push({a:Math.random()*Math.PI*2,r:.03+Math.pow(Math.random(),.7),w:.5+Math.random()*1.7,c:Math.random()<.4?acc:ink,s:.6+Math.random()*.8});
+  const sy=scrollY,f0=body.style.filter;body.style.filter='url(#fx-hyper)';
+  // the filter works in page coordinates: keep its middle on the middle of the screen
+  {const im=f.disp.parentNode.querySelector('feImage');im.setAttribute('y',String(sy));im.setAttribute('height',String(H))}
+  const T=1200,t0=performance.now();
+  const frame=t=>{const k=Math.min(1,(t-t0)/T);
+    // pinch back (0–35%), stretch out to light speed (35–62%), snap flat (62–100%)
+    let s;if(k<.35)s=60*Math.sin(k/.35*Math.PI/2);else if(k<.62)s=60-260*Math.pow((k-.35)/.27,1.6);else s=-200*Math.pow(1-(k-.62)/.38,2.4);
+    f.disp.setAttribute('scale',s.toFixed(1));f.blur.setAttribute('stdDeviation',(Math.max(0,-s)/60).toFixed(2));
+    const sp=k<.6?Math.pow(k/.6,2):1-Math.pow((k-.6)/.4,1.4),fade=k<.08?k/.08:k>.82?1-(k-.82)/.18:1;
+    g.clearRect(0,0,W,H);
+    for(const q of st){const base=q.r*R*(1+k*1.5*q.s),len=3+sp*R*.6*q.s*q.r,ca=Math.cos(q.a),sa=Math.sin(q.a);
+      g.globalAlpha=Math.max(0,fade)*(.25+q.r*.75)*Math.min(1,.3+sp);g.strokeStyle=q.c;g.lineWidth=q.w*(1+sp*1.3);g.lineCap='round';
+      g.beginPath();g.moveTo(cx+ca*base,cy+sa*base);g.lineTo(cx+ca*(base+len),cy+sa*(base+len));g.stroke()}
+    if(k>.52&&k<.72){const fl=1-Math.abs(k-.62)/.1;g.globalAlpha=Math.max(0,fl)*.5;const gr=g.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,'#fff');gr.addColorStop(.4,acc);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+    g.globalAlpha=1;
+    if(k<1)requestAnimationFrame(frame);else{cv.remove();body.style.filter=f0;hyperBusy=false}};
+  requestAnimationFrame(frame);
+  setTimeout(()=>{if(hyperBusy){cv.remove();body.style.filter=f0;hyperBusy=false}},T+800); // never left bent
+}
+if(typeof self.lockIn==='function'){const lock0=self.lockIn;
+  self.lockIn=function(x,y){if(!gfxHigh())return lock0.apply(this,arguments);hyperspeed()}}
+self.hyperspeed=hyperspeed;
+
 self.FX3={haptic,refract:REFRACT,phone:PHONE};
 })();

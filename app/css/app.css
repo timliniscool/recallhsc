@@ -1147,3 +1147,4 @@ body.fx-pc:not(.gfx-low):not(.hc) .cmdk-foot{background:color-mix(in srgb,var(--
 .lg-pill.lg-hover{border-radius:12px}
 body.fx-pc:not(.gfx-low):not(.hc) .menu-pop.lg-host :is(button,label,a,.mopt):hover,body.fx-pc:not(.gfx-low):not(.hc) #cmdkList.lg-host .co[aria-selected="true"]{background:none;box-shadow:none}
 body.fx-pc:not(.gfx-low):not(.hc) #cmdkList.lg-host .lg-pill{background:linear-gradient(color-mix(in srgb,var(--accent) 14%,transparent),color-mix(in srgb,var(--accent) 14%,transparent)),var(--glass-bg)}
+.fx-hyper{position:fixed;inset:0;width:100vw;height:100vh;z-index:66;pointer-events:none}
