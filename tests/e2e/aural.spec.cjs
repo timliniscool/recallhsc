@@ -144,6 +144,34 @@ test.describe('writing',()=>{
     await expect(page.locator('.frec-cmp figure')).toHaveCount(2);
     expect(await page.locator('.frec-cmp figure').nth(1).locator('circle[stroke]').count()).toBeGreaterThan(0);
   });
+  test('a written answer can be saved for training and exported as one file',async({page})=>{
+    await page.route('**/js/music/model/**',r=>r.abort());
+    await open(page,{tab:'dict',set:{play:'free',input:'write'}});
+    await expect(page.locator('.mpad > svg')).toBeVisible();
+    const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
+    const strokes=ink(M,fig,L,{seed:5});
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsExportTakes')).toHaveCount(0);
+    await page.locator('#dsSaveTake').click();
+    await expect(page.locator('#dsSaveTake')).toHaveText('Saved');
+    await expect(page.locator('#dsExportTakes')).toHaveText('Export 1 saved take');
+    // the export: the share sheet isn't there in the test browser, so it downloads
+    await page.evaluate(()=>{delete navigator.share;window.confirm=()=>false});
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#dsExportTakes').click()]);
+    expect(dl.suggestedFilename()).toMatch(/^recallhsc-music-takes-\d{8}-\d{4}\.json$/);
+    const data=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
+    expect(data.format).toBe('recallhsc-music-takes');
+    expect(data.takes).toHaveLength(1);
+    const t=data.takes[0];
+    expect(t.strokes).toEqual(strokes);
+    expect(t.figure).toEqual(fig);
+    expect(t.layout.systems[0].staves.length).toBeGreaterThan(0);
+    expect(typeof t.pct).toBe('number');
+    expect(t.src.practice).toBeDefined();
+    // kept on the device (the export didn't clear it: confirm said no)
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1);
+  });
 });
 
 test('excerpts: the same order for everyone, the recording streamed, checked, progress kept',async({page})=>{

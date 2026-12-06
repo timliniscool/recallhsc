@@ -530,7 +530,7 @@ function answerArea(){
 let reading=false;
 async function check(){
   const d=DS;if(reading||!d.mel)return;
-  const exp=d.mel.fig;let got,ink=null;
+  const exp=d.mel.fig;let got,ink=null;d.take=null;
   if(SET.input==='tap'){if(!d.ed)return;got=d.ed.fig}
   else{
     if(!d.pad||!d.pad.hasInk()){if(self.toast)toast('Write the melody first');return}
@@ -539,10 +539,15 @@ async function check(){
     if(DS!==d)return;
     got=rd.fig;d.read=rd;
     const am=M.attemptMarks(exp,got);ink=d.pad.snapshot((rd.overlay||[]).map(o=>Object.assign({},o,{status:am[o.s+':'+o.b+':'+o.i]||'extra'})));
+    // the writing itself, kept until the result is left, so it can be saved for training the reader
+    const L=d.pad.layout;
+    d.take={figure:exp,read:got,strokes:d.pad.strokes.map(s=>s.slice()),
+      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
   }
   if(d.exam){d.exam.stop=true;d.exam=null}
   stopAll();
   const res=M.match(exp,got);d.res=res;d.got=got;d.ink=ink;
+  if(d.take){if(ink)Object.assign(d.take,{pct:res.pct,src:d.src==='lib'?{lib:d.mel.entry.id,n:d.mel.entry.n}:{practice:d.mel.level,key:d.mel.name},created:new Date().toISOString()});else d.take=null}
   if(d.src==='lib'){const e=d.mel.entry;saveLibResult(e.id,res.pct);addHist({m:'lib',pct:res.pct,id:e.id,n:e.n,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input})}
   else addHist({m:'dict',pct:res.pct,lv:d.mel.level,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input});
   clearAnswer(d);$('dsAns').hidden=true;
@@ -556,6 +561,7 @@ function showResult(res,got,ink){
   $('dsRes').innerHTML=`<div class="au-res"><div class="frec-sum au-sum"><b class="${res.pass?'ok':'bad'}" id="dsPct">${res.pct}%</b> <span>${c.ok} of ${res.n} notes right</span>${bits}</div>
 <div class="frec-cmp stack"><figure><figcaption>The melody (your mistakes coloured)</figcaption><div class="frec-vrv" id="dsRight"></div></figure><figure><figcaption>${ink?'Your writing':'Your answer'}</figcaption>${ink||'<div class="frec-vrv" id="dsMine"></div>'}</figure></div>${note}
 <p class="au-legend"><span class="fk pitch">wrong pitch</span><span class="fk rhythm">wrong rhythm</span><span class="fk missing">missing</span></p>
+${ink&&d.take?`<div class="au-savetake" id="dsTake"><span class="au-note">${res.pct<100?'Read wrong? Save your writing so the reader can learn from it.':'Save your writing to help train the reader.'}</span><span class="spacer"></span><button type="button" class="btn${res.pct<100?' primary':''}" id="dsSaveTake">Save this take for training</button><span id="dsTakeOut"></span></div>`:''}
 <div class="au-steps">${lib?'':'<button type="button" class="btn" id="dsHearRight" data-play>Play the melody</button>'}<button type="button" class="btn" id="dsHearMine" data-play>Play what I wrote</button><span class="spacer"></span><button type="button" class="btn" id="dsAgain">Try again</button><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div></div>`;
   engrave($('dsRight'),d.mel.fig,'The melody with your mistakes marked',{width:w,marks:res.marks});
   const mine=M.normalise(Object.assign({},got,{id:'aumine'}));
@@ -564,8 +570,46 @@ function showResult(res,got,ink){
   $('dsHearMine').onclick=()=>toggle('dsHearMine',()=>playEv(notesOf({fig:mine,tempo:tempoOf(d.mel),pickup:d.mel.pickup,src:'lib'}),{},'dsHearMine'));
   $('dsAgain').onclick=()=>{stopAll();if(lib)openLib(d.mel.entry.id);else{Object.assign(d,{plays:0,res:null,got:null,read:null,ink:null});renderDict()}};
   $('dsNext2').onclick=()=>{stopAll();if(lib)libStep(1,true);else newDict();$('dsPlay').focus({preventScroll:true})};
+  if($('dsSaveTake'))$('dsSaveTake').onclick=()=>{const n=saveTake(d.take);const b=$('dsSaveTake');
+    if(!n){b.textContent='Couldn’t save (storage full)';return}
+    b.disabled=true;b.classList.remove('primary');b.textContent='Saved';d.take=null;paintTakes()};
+  paintTakes();
   $('dsStatus').textContent=(res.pass?'Well done. ':'')+'Saved to your progress.'+(lib?' Press Play the recording to hear it again.':' Play both versions to hear the difference.');
   paintPlays();
+}
+
+/* ---------- saved takes: written dictation answers kept on the device for training the reader ----------
+   Each take: the melody (figure), the pad layout, the strokes and what the reader made of them. Exported as one JSON
+   file (no names, ids of people, or device details) for the reader's training data. */
+const TAKES_KEY='essayRecall2m.aural.takes',TAKES_MAX=40;
+const takes=()=>{try{const v=JSON.parse(localStorage.getItem(TAKES_KEY)||'[]');return Array.isArray(v)?v:[]}catch(_){return[]}};
+function saveTake(t){
+  if(!t)return 0;let all=takes();all.push(JSON.parse(JSON.stringify(t)));all=all.slice(-TAKES_MAX);
+  // too big for the browser's storage: drop the oldest until it fits
+  while(all.length){try{localStorage.setItem(TAKES_KEY,JSON.stringify(all));return all.length}catch(_){all.shift()}}
+  return 0;
+}
+function paintTakes(){
+  const el=$('dsTakeOut');if(!el)return;const n=takes().length;
+  el.innerHTML=n?`<button type="button" class="btn" id="dsExportTakes">Export ${n} saved take${n===1?'':'s'}</button>`:'';
+  if(n)$('dsExportTakes').onclick=exportTakes;
+}
+const pad2=n=>String(n).padStart(2,'0');
+function takesFileName(d){d=d||new Date();return `recallhsc-music-takes-${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`}
+function exportTakes(){
+  const all=takes();if(!all.length)return Promise.resolve('empty');
+  const data={format:'recallhsc-music-takes',version:1,created:new Date().toISOString(),
+    units:'the writing pad layout units (layout.systems[].staves[].top is each stave\'s top line, staff spaces down the page; layout.systems[].bars[] the bars\' x ranges; systems with extra:true are extra room after the figure, with no bars). figure: the melody that was played (the expected answer); read: what the reader made of the strokes; pct: the mark it gave.',
+    takes:all};
+  const name=takesFileName(),blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const done=how=>{if(how!=='cancelled'&&confirm(`Exported ${all.length} take${all.length===1?'':'s'}. Remove them from this device?`)){try{localStorage.removeItem(TAKES_KEY)}catch(_){}paintTakes()}if(self.toast&&how==='downloaded')toast('Saved '+name);return how};
+  const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return'downloaded'};
+  let file=null;try{file=new File([blob],name,{type:'application/json'})}catch(_){}
+  if(file&&navigator.canShare&&navigator.share){
+    let ok=false;try{ok=navigator.canShare({files:[file]})}catch(_){}
+    if(ok)return navigator.share({files:[file],title:name}).then(()=>done('shared'),e=>done(e&&e.name==='AbortError'?'cancelled':download()));
+  }
+  return Promise.resolve(done(download()));
 }
 
 /* ---------- progress ---------- */
@@ -614,5 +658,5 @@ function view(v){
   if(v==='aural'){if(!built)build();else if(TAB==='prog')renderProg();return}
   if(built){stopAll();if(DS.exam)stopExam();if(SS.run)finishSing(true)}
 }
-self.Aural={view,get state(){return{SS,DS,SET,TAB,STATES,LIB}},newSing,newDict,tab,check,openLib,EXAM};
+self.Aural={exportTakes,takes,view,get state(){return{SS,DS,SET,TAB,STATES,LIB}},newSing,newDict,tab,check,openLib,EXAM};
 })();
