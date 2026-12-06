@@ -65,3 +65,12 @@ test('a second beam drawn in two pieces makes all four semiquavers',()=>{
   s.push([[x+.45,top-2],[x+6.45,top-2]],[[x+.45,top-1.4],[x+4.45,top-1.4]],[[x+4.6,top-1.4],[x+6.4,top-1.4]]);
   const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).counts.ok,4,JSON.stringify(r.fig.staves[0].bars));
 });
+// a beamed pair drawn in one stroke (stem down, beam across, stem up): two quavers, read by the rules too
+const figPair=()=>M.normalise({id:'p',title:'t',time:'6/8',key:0,staves:[{name:'Violin I',clef:'treble',bars:[[['D',5],['F',5]].map(([step,oct])=>({dur:'8',notes:[{step,oct,alter:0}]}))]}]});
+test('a beamed pair drawn as one U-shaped stroke is two quavers',()=>{
+  const f=figPair(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5;
+  const U=[];const seg=(a,b)=>{for(let i=0;i<=8;i++)U.push([a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8])};
+  seg([x-.4,top+1],[x-.45,top+4.4]);seg([x-.45,top+4.4],[x+1.6,top+4.5]);seg([x+1.6,top+4.5],[x+1.65,top]);
+  const r=M.readInk([...blob(x,top+1,.9,.7,-.4),U,...blob(x+2.05,top,.9,.7,-.4)],L,f,{hint:'a'});
+  assert.equal(M.match(f,r.fig).counts.ok,2,JSON.stringify(r.fig.staves[0].bars));
+});

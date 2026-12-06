@@ -185,10 +185,14 @@ function read(strokes,L,exp,opts){
     if(!(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag')||g.bb.w<1.4||g.pieces.length>3)continue;
     const P=g.pts;if(P.length<6||thinAlong(g)<=.9)continue;
     const run=(from,dir)=>{let x0=P[from][0],x1=x0,y0=P[from][1],y1=y0,k=from;for(let i=from+dir;i>=0&&i<P.length;i+=dir){x0=Math.min(x0,P[i][0]);x1=Math.max(x1,P[i][0]);y0=Math.min(y0,P[i][1]);y1=Math.max(y1,P[i][1]);if(x1-x0>.5)break;k=i}return{k,h:Math.abs(P[k][1]-P[from][1])}};
-    const e=run(P.length-1,-1),st=run(0,1),pick=e.h>=st.h?{a:e.k,b:P.length-1,h:e.h}:{a:0,b:st.k,h:st.h};
+    const e=run(P.length-1,-1),st=run(0,1);
+    const mkG=(pts,label)=>{const pc={pts,bb:bbox(pts),len:plen(pts)};const ng={pieces:[pc],pts,bb:pc.bb,len:pc.len,label,prob:.6,heads:null,used:false};ng.st=g.st;return ng};
+    // a stem at both ends (a beamed pair in one stroke: down, across, up, or the other way): two stems and the beam
+    if(e.h>=1.2&&st.h>=1.2&&e.k-st.k>=3){const mid=mkG(P.slice(st.k,e.k+1),'curve');
+      if(thinAlong(mid)<=.9&&mid.bb.w>=1){live.splice(live.indexOf(g),1,mkG(P.slice(0,st.k+1),'vline'),mid,mkG(P.slice(e.k),'vline'));continue}}
+    const pick=e.h>=st.h?{a:e.k,b:P.length-1,h:e.h}:{a:0,b:st.k,h:st.h};
     if(pick.h<1.2)continue;
     const stemPts=P.slice(pick.a,pick.b+1),restPts=pick.a===0?P.slice(pick.b):P.slice(0,pick.a+1);if(restPts.length<2)continue;
-    const mkG=(pts,label)=>{const pc={pts,bb:bbox(pts),len:plen(pts)};const ng={pieces:[pc],pts,bb:pc.bb,len:pc.len,label,prob:.6,heads:null,used:false};ng.st=g.st;return ng};
     const sG=mkG(stemPts,'vline'),rG=mkG(restPts,'curve');
     if(thinAlong(rG)>.9)continue;
     live.splice(live.indexOf(g),1,sG,rG);
@@ -297,6 +301,15 @@ function read(strokes,L,exp,opts){
     if(g.label==='hline'&&g.bb.w<=3.6&&heads.some(h=>Math.abs(h.x-g.bb.cx)<1.6&&Math.abs(h.y-g.bb.cy)<1.2)){g.used=true;g.ledger=true;continue}
     if((g.label==='longcurve'||g.label==='curve'||g.label==='hline')&&g.bb.w>=1.6&&g.bb.h<=1.3&&heads.filter(h=>Math.abs(h.y-g.bb.cy)<1.6&&h.x>=g.bb.x0-1.2&&h.x<=g.bb.x1+1.2).length>=2){g.used=true;g.tie=true}
   }
+  // outside the stave the ledger lines decide the pitch, not the exact height: a head with a ledger line through it is
+  // on that ledger (the first, second... counted out from the stave), one just past the last ledger is in the space
+  // beyond it. Hand-drawn ledgers are rarely a staff space apart, so the height alone often lands a step out.
+  for(const h of heads){const t=h.st.top,bot=t+4,below=h.y>bot+.6,above=h.y<t-.6;if(!below&&!above)continue;
+    const cand=live.filter(g=>(g.ledger||(g.label==='hline'&&!g.beam&&g.bb.w<=3.6&&g.bb.h<.6))&&g.st&&g.st.si===h.st.si&&g.bb.x0<=h.x+.3&&g.bb.x1>=h.x-.3&&
+      (below?g.bb.cy>bot+.3&&g.bb.cy<h.y+.5:g.bb.cy<t-.3&&g.bb.cy>h.y-.5)).sort((a,b)=>below?a.bb.cy-b.bb.cy:b.bb.cy-a.bb.cy);
+    const lines=[];for(const g of cand)if(!lines.length||Math.abs(g.bb.cy-lines[lines.length-1])>.35)lines.push(g.bb.cy);
+    if(!lines.length)continue;const k=lines.length,d=below?h.y-lines[k-1]:lines[k-1]-h.y;
+    if(Math.abs(d)<=.45)h.y=below?bot+k:t-k;else if(d>.45&&d<1.1)h.y=below?bot+k+.5:t-k-.5}
   const barlines=[];
   for(const v of vlines){if(v.used)continue;const t=v.st.top;if(v.bb.y0<=t+.9&&v.bb.y1>=t+3.1){v.used=true;barlines.push({si:v.st.si,s:v.st.s,x:v.bb.cx,y0:v.bb.y0,y1:v.bb.y1})}}
   // rests: unattached shapes inside a stave
