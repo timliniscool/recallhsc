@@ -13,7 +13,8 @@
 (function(root){
 'use strict';
 const C=root.RecallSync;
-const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','motion','reduce','hc','plainInput','fs','keys','choice','hintFirst'];
+// display settings (theme, graphics, reduce motion, text size, high contrast, text box) are not synced: each device keeps its own
+const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','keys','choice','hintFirst'];
 
 /* ======================= Part 1: engine ======================= */
 function createSyncEngine(d){

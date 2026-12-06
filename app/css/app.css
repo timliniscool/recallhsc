@@ -1039,3 +1039,28 @@ body.hw #tools .kbonly{display:none}
   html body.hw .hwbar .btn:not(.primary){font-size:14px;gap:6px;padding:0 10px}
   html body.hw .hwbar #hwDone{margin-left:auto}
 }
+
+/* ---------- Graphics: Medium and High extras (js/fx2.js; computers only) ---------- */
+.seg4{max-width:100%}
+@media (max-width:520px){.seg4{grid-auto-flow:row;grid-template-columns:1fr 1fr}}
+.set>.optd{grid-column:1/-1;margin-top:-12px;min-height:1.45em;transition:color var(--fast)}
+.set.stack>.optd{margin-top:-2px}
+.optd.peek{color:var(--ink-2)}
+.fx-wm{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.08em;margin-bottom:-.08em}
+.fx-w{display:inline-block;will-change:transform}
+.fx-wait{opacity:0}
+body:not(.fx-full) .fx-wait,body.gfx-low .fx-wait{opacity:1}
+body.fx-full .rk.fx-mark{background:linear-gradient(var(--accent-soft),var(--accent-soft)) no-repeat 0 0/0% 100%;animation:fxMark .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fxMark{to{background-size:100% 100%}}
+.gnav button{transition:background-color .3s cubic-bezier(.2,.8,.2,1),color .3s,transform .3s cubic-bezier(.2,.8,.2,1)}
+body.fx-full:is(.gfx-high,.gfx-medium) .gnav button.on{transform:translateX(4px)}
+@media (max-width:900px){body.fx-full .gnav button.on{transform:none}}
+.fx-light{position:fixed;left:0;top:0;width:560px;height:560px;margin:-280px 0 0 -280px;z-index:0;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 13%,transparent),transparent);transition:opacity .5s;will-change:transform}
+:root.dark .fx-light{background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 16%,transparent),transparent)}
+.fx-light.dim{opacity:0}
+.fx-gbar{position:fixed;left:0;top:0;right:0;height:2px;z-index:60;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+body:not(.fx-full) :is(.fx-light,.fx-gbar){display:none}
+/* closing: a copy of the dialog plays the way out (js/fx2.js); it never takes taps or replays its opening */
+.fx-ghost{pointer-events:none!important;z-index:49}
+.fx-ghost,.fx-ghost *{animation:none!important;transition:none!important}

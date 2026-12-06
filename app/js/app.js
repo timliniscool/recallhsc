@@ -1263,6 +1263,8 @@ renderSwitcher();mgList();mgShow('list');toast('Essay deleted');
 }
 function closeEssay(){$('essayModal').hidden=true;focusTa()}
 function switchEssay(id){
+// picking an essay (sidebar, essay menu, Manage essays, Alt+number) always takes you to Memorise
+if(SET.view!=='mem'&&typeof setView==='function')setView('mem');
 if(id===ACTIVE){closeEssay();return}
 save();loadEssay(id);save();closeEssay();renderSwitcher();loadTask();
 toast(`Switched to “${essayTitle(id)}”`);
@@ -1442,17 +1444,29 @@ const autoLite=()=>{try{return localStorage.getItem(LITE_KEY)==='1'}catch(_){ret
 // tablets and phones (iPad reports itself as a Mac with touch points): Auto means lighter visuals from the start, so
 // nothing but the typing runs in the background (no animated background, glass blur or live statistics while typing)
 const TABLET=/iPad|iPhone|iPod|Android/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-const liteOn=()=>SET.lite==null?(TABLET||autoLite()):!!SET.lite;
+/* Graphics (Settings > Display): Match device, High, Medium or Low. Kept on this device only (its own key, never
+   synced, and not in the settings shared with the classic design), so a computer can go all out while an iPad stays light.
+     High    everything: the wipes, dust and springs, plus the background ripples, magnetic buttons, cursor light and
+             tilting cards (js/fx2.js). Computers by default.
+     Medium  the wipes, dust and springs, plus rolling numbers, titles that rise in, cascading lists and the sentence-map
+             wave. Tablets and phones by default (no live statistics while typing there).
+     Low     simple fades only, no background effects, no live statistics while typing. Auto picks it when typing is slow.
+   Reduce motion (its own setting, or the device's) still stops all of it. */
+const GFX_KEY='essayRecall2.gfx',GFX_LEVELS=['high','medium','low'];
+let GFX=(()=>{try{const v=localStorage.getItem(GFX_KEY);if(GFX_LEVELS.includes(v))return v}catch(_){}return SET.lite===true?'low':null})();
+const gfxLevel=()=>GFX||(autoLite()?'low':TABLET?'medium':'high');
+function setGfx(v){GFX=GFX_LEVELS.includes(v)?v:null;try{if(GFX)localStorage.setItem(GFX_KEY,GFX);else{localStorage.removeItem(GFX_KEY);localStorage.removeItem(LITE_KEY)}}catch(_){}SET.lite=GFX==='low'?true:null;saveSettings();applyA11y()}
+const liteOn=()=>{const g=gfxLevel();return g==='low'||(g==='medium'&&TABLET)};
 const keyLag=[];
 function measureKey(t0){
-  if(SET.lite!=null||TABLET||autoLite()||document.hidden)return;
+  if(GFX||TABLET||autoLite()||document.hidden)return;
   requestAnimationFrame(()=>{const ch=new MessageChannel();ch.port1.onmessage=()=>{
     keyLag.push(performance.now()-t0);if(keyLag.length>20)keyLag.shift();
     if(keyLag.filter(x=>x>50).length>=6){try{localStorage.setItem(LITE_KEY,'1')}catch(_){}applyA11y();
-      if(self.toast)toast('Typing felt slow here, so lighter visuals are on now. Change it in Settings › Display.');if(self.track)track('auto-lite')}
+      if(self.toast)toast('Typing felt slow here, so graphics are on Low now. Change it in Settings › Display.');if(self.track)track('auto-lite')}
   };ch.port2.postMessage(0)});
 }
-const motionOn=()=>SET.motion&&!self.RECALL_REDUCE&&!self.RECALL_LITE; // background motion: user switch AND not reduced motion AND not lighter visuals
+const motionOn=()=>gfxLevel()==='high'&&!self.RECALL_REDUCE&&!self.RECALL_LITE; // background ripples: High graphics, not reduced motion
 const reduceOn=()=>SET.reduce==null?matchMedia('(prefers-reduced-motion: reduce)').matches:SET.reduce;
 function applyA11y(){
   const red=reduceOn();
@@ -1460,10 +1474,11 @@ function applyA11y(){
   const lite=liteOn();document.body.classList.toggle('lite',lite);self.RECALL_LITE=lite;
   // the light theme's faint glow: off when lighter visuals are switched on (or turned on because typing was slow), not
   // merely because this is a tablet (the glow is a static picture, it costs nothing while typing)
-  document.body.classList.toggle('noglow',SET.lite===true||(SET.lite==null&&autoLite()));
+  const gl=gfxLevel();for(const k of GFX_LEVELS)document.body.classList.toggle('gfx-'+k,gl===k);
+  document.body.classList.toggle('noglow',gl==='low');
   // the signature effects (js/fx.js): reduced motion removes them; lighter visuals switched on (or turned on because
   // typing was slow) turns each into a simple fade; the tablet default of lighter visuals leaves them as they are
-  const fx=red?'off':(SET.lite===true||(SET.lite==null&&autoLite()))?'fade':'full';
+  const fx=red?'off':gl==='low'?'fade':'full';
   for(const k of ['full','fade','off'])document.body.classList.toggle('fx-'+k,fx===k);
   document.body.classList.toggle('hc',!!SET.hc);
   document.body.classList.toggle('plain',!!SET.plainInput);
@@ -1481,6 +1496,18 @@ function announce(msg,urgent){const el=$(urgent?'srAlert':'sr');clearTimeout(ann
 /* two-option settings shown as a segmented control, like Reduce motion: buttons with data-v="on"/"off" in a
    radiogroup; click or arrow keys switch, and paint() keeps it in step when the value changes elsewhere */
 const SEG2={};
+function optDesc(){
+  document.querySelectorAll('#setModal .seg').forEach(seg=>{
+    if(seg._od||!seg.querySelector('[data-d]'))return;seg._od=1;
+    const d=document.createElement('small');d.className='optd';d.id=seg.id+'D';d.setAttribute('aria-live','polite');
+    (seg.closest('.set')||seg).appendChild(d);seg.setAttribute('aria-describedby',d.id);
+    const show=b=>{b=b||seg.querySelector('button.on');d.textContent=b?b.dataset.d||'':''};
+    new MutationObserver(()=>show()).observe(seg,{subtree:true,attributes:true,attributeFilter:['class']});
+    seg.addEventListener('pointerover',e=>{const b=e.target.closest('button[data-d]');if(b&&matchMedia('(hover:hover)').matches){show(b);d.classList.add('peek')}});
+    seg.addEventListener('pointerleave',()=>{show();d.classList.remove('peek')});
+    show();
+  });
+}
 function seg2(id,get,set){
 const el=$(id);if(!el)return;
 const paint=()=>el.querySelectorAll('button').forEach(b=>{const on=(b.dataset.v==='on')===!!get();b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1});
@@ -1495,7 +1522,6 @@ el.oninput=()=>{SET[key]=+el.value;o.textContent=fmt(SET[key]);fill(el);saveSett
 if(rebuild)el.onchange=()=>{S.ti=0;if(phase!=='done')loadTask()}};
 R('sDelay','delay',v=>v+'s');R('sStrict','strict',v=>v+'%');R('sPhrase','phrase',v=>v+(v==1?' word':' words'),true);
 const C=(id,key)=>{const el=$(id);el.checked=SET[key];el.onchange=()=>{SET[key]=el.checked;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()}};
-C('sMotion','motion');
 const CS=(id,key)=>seg2(id,()=>SET[key],v=>{SET[key]=v;save();if(key==='essay'){S.ti=0;if(phase!=='done')loadTask()}else if(key==='hide'&&phase==='type')renderPrompt()});
 CS('sEssay','essay');CS('sHide','hide');CS('sHintFirst','hintFirst');
 const A=(id,key)=>{const el=$(id);el.checked=!!SET[key];el.onchange=()=>{SET[key]=el.checked;saveSettings();applyA11y();if(key==='plainInput'){renderTyped();focusTa()}}};
@@ -1510,9 +1536,14 @@ const tv=()=>SET.theme||'auto';
 const tseg=()=>$('sTheme').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===tv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});tseg();
 $('sTheme').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.theme=b.dataset.v==='auto'?null:b.dataset.v;tseg();saveSettings();applyA11y();drawSpark()};
 $('sTheme').onkeydown=e=>{const k={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!k)return;e.preventDefault();const o=['auto','light','dark'],i=(o.indexOf(tv())+k+3)%3;SET.theme=o[i]==='auto'?null:o[i];tseg();saveSettings();applyA11y();$('sTheme').querySelector('button.on').focus()};
-const lv=()=>SET.lite==null?'auto':SET.lite?'on':'off';
+const gv=()=>GFX||'auto',GO=['auto','high','medium','low'];
+const gseg=()=>$('sGfx').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===gv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});gseg();
+$('sGfx').onclick=e=>{const b=e.target.closest('button');if(!b)return;setGfx(b.dataset.v);gseg()};
+$('sGfx').onkeydown=e=>{const k={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!k)return;e.preventDefault();setGfx(GO[(GO.indexOf(gv())+k+4)%4]);gseg();$('sGfx').querySelector('button.on').focus()};
+optDesc();
+/*old-lite
 const lseg=()=>$('sLite').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===lv();b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});lseg();
-$('sLite').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.lite=b.dataset.v==='auto'?null:b.dataset.v==='on';if(SET.lite===null){try{localStorage.removeItem(LITE_KEY)}catch(_){}}lseg();saveSettings();applyA11y()};
+$('sLite').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.lite=b.dataset.v==='auto'?null:b.dataset.v==='on';if(SET.lite===null){try{localStorage.removeItem(LITE_KEY)}catch(_){}}lseg();saveSettings();applyA11y()};old-lite*/
 syncModeRadios();applyA11y();
 {const k=$('sKeys').closest('label').querySelector('small');if(k){const K=c=>IS_APPLE?CTRL+c:CTRL+'+'+c;k.textContent=`${K('H')} hint, ${K('P')} paragraph, ${K('O')} essay, ${K('Z')} back, ${K('/')} help, 1–3 pick, ${IS_APPLE?'⌥':'Alt+'}number`}}
 seg2('sChoice',()=>choiceOn(),v=>setChoice(v));

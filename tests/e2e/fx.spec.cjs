@@ -20,20 +20,21 @@ async function ipad(browser,seed){
   const page=await ctx.newPage();await openApp(page,{seed});return{ctx,page};
 }
 
-test('one switch: full on the tablet default, a fade with lighter visuals chosen or auto, none with reduced motion',async({browser})=>{
+test('one switch: full on the tablet default, a fade with Low graphics chosen or auto, none with reduced motion',async({browser})=>{
   const {ctx,page}=await ipad(browser);
   // the iPad's default lighter visuals (cheap background) doesn't turn the effects down
   // (lighter visuals left on Auto, and on even when the background-cheapening 'lite' class is on, as a tablet gets it)
-  expect(await page.evaluate(()=>[SET.lite,FX.mode()])).toEqual([null,'full']);
+  expect(await page.evaluate(()=>[localStorage.getItem('essayRecall2.gfx'),FX.mode(),FX2.level()])).toEqual([null,'full','off']); // the extras never run on an iPad
   expect(await page.evaluate(()=>{document.body.classList.add('lite');self.RECALL_LITE=true;return FX.mode()})).toBe('full');
-  expect(await page.evaluate(()=>{SET.lite=true;applyA11y();return FX.mode()})).toBe('fade');
-  expect(await page.evaluate(()=>{SET.lite=null;localStorage.setItem('essayRecall2.autoLite','1');applyA11y();return FX.mode()})).toBe('fade');
+  expect(await page.evaluate(()=>{setGfx('low');return FX.mode()})).toBe('fade');
+  expect(await page.evaluate(()=>{setGfx('auto');localStorage.setItem('essayRecall2.autoLite','1');applyA11y();return FX.mode()})).toBe('fade');
   expect(await page.evaluate(()=>{localStorage.removeItem('essayRecall2.autoLite');SET.reduce=true;applyA11y();return FX.mode()})).toBe('off');
   expect(await page.evaluate(()=>{SET.reduce=null;applyA11y();return FX.mode()})).toBe('full');
   await ctx.close();
 });
 
 test('reveal: a page grows from the control tapped, a key or Back sweeps; Settings and the outline wipe in; a new chunk wipes in',async({page})=>{
+  await page.addInitScript(()=>{window.__FX2_OFF=1}); // the core effects alone (the Medium/High extras replace some of them; tests/e2e/graphics.spec.cjs)
   await page.setViewportSize({width:1180,height:820});await openApp(page);await watch(page);
   // tapped: a circle from the tap point
   await page.locator('#btnSide').click();await page.locator('.side .nav[data-view=stats]').click();

@@ -153,13 +153,13 @@ test('% memorised never goes down without a reason: chunks, Back into a learnt s
   expect(await page.evaluate(()=>document.querySelector('.eitem.on .p').textContent)).toBe(await page.evaluate(()=>document.getElementById('topPct').dataset.pct+'%'));
 });
 
-test('light theme: a faint static sky glow behind the page; none in dark or with lighter visuals on',async({page})=>{
+test('light theme: a faint static sky glow behind the page; none in dark or with Low graphics',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page,{seed:{settings:{theme:'light'}}});
   const glow=()=>page.evaluate(()=>{const c=getComputedStyle(document.body,'::before');return c.content!=='none'&&/radial-gradient/.test(c.backgroundImage)&&c.animationName==='none'});
   expect(await glow()).toBe(true);
   expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 249, 255)');
-  await page.evaluate(()=>{SET.lite=true;applyA11y()});expect(await glow()).toBe(false);
-  await page.evaluate(()=>{SET.lite=null;SET.theme='dark';applyA11y()});expect(await glow()).toBe(false);
+  await page.evaluate(()=>{setGfx('low')});expect(await glow()).toBe(false);
+  await page.evaluate(()=>{setGfx('auto');SET.theme='dark';applyA11y()});expect(await glow()).toBe(false);
 });
 
 test('the menu sheet never animates by itself (first frame, resize), only when tapped',async({browser})=>{
@@ -187,6 +187,7 @@ test('Focus: turning it on from View sends out the lock-in rings (and not with r
 });
 
 test('Don speaks everywhere (memorise, Stats, the guide, handwriting), a little bigger, and his bubble never covers the page',async({page})=>{
+  await page.addInitScript(()=>{window.__FX2_OFF=1}); // the core effects alone (the Medium/High extras replace some of them; tests/e2e/graphics.spec.cjs)
   await page.setViewportSize({width:1512,height:945});await openApp(page);
   const pet=await box(page,'#petCv');expect(pet.width).toBeGreaterThanOrEqual(90);           // about 18% bigger than before
   for(const [view,content] of [['mem','#card'],['stats','#viewStats .page'],['guide','#viewGuide .gmain']]){

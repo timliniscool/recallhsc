@@ -24,19 +24,19 @@ test('a long recall stays quick to type into',async({page})=>{
   expect(ms).toBeLessThan(4); // was ~6.5 ms on a fast PC when the box wrapped (and grew with the answer)
 });
 
-test('Lighter visuals in Settings: no glass blur, still background; Auto clears it',async({page})=>{
+test('Low graphics in Settings: no glass blur, still background, kept on this device only; Match device clears it',async({page})=>{
   await openApp(page);
-  await page.evaluate(()=>document.querySelector('#sLite [data-v="on"]').click());
-  const st=await page.evaluate(()=>({lite:document.body.classList.contains('lite'),motion:motionOn(),saved:JSON.parse(localStorage.getItem('essayRecall2.settings')).lite,
+  await page.evaluate(()=>document.querySelector('#sGfx [data-v="low"]').click());
+  const st=await page.evaluate(()=>({lite:document.body.classList.contains('lite'),motion:motionOn(),saved:localStorage.getItem('essayRecall2.gfx'),
     blurred:[...document.querySelectorAll('*')].filter(e=>{const c=getComputedStyle(e);return (c.backdropFilter&&c.backdropFilter!=='none')||(c.webkitBackdropFilter&&c.webkitBackdropFilter!=='none')}).length}));
-  expect(st).toEqual({lite:true,motion:false,saved:true,blurred:0});
+  expect(st).toEqual({lite:true,motion:false,saved:'low',blurred:0});
   await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
   expect(await page.evaluate(()=>document.body.classList.contains('lite'))).toBe(true);
-  await page.evaluate(()=>document.querySelector('#sLite [data-v="auto"]').click());
-  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),SET.lite])).toEqual([false,null]);
+  await page.evaluate(()=>document.querySelector('#sGfx [data-v="auto"]').click());
+  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),localStorage.getItem('essayRecall2.gfx'),FX2.level()])).toEqual([false,null,'high']);
 });
 
-test('Auto: slow keystrokes switch lighter visuals on for this device',async({page})=>{
+test('Match device: slow keystrokes switch graphics to Low for this device',async({page})=>{
   await openApp(page);
   // make every keystroke slow, like a weak device: 70 ms of work per key
   await page.evaluate(()=>ta.addEventListener('input',()=>{const t=performance.now();while(performance.now()-t<70);}));
@@ -44,7 +44,7 @@ test('Auto: slow keystrokes switch lighter visuals on for this device',async({pa
   for(const ch of 'abcdefgh')await page.keyboard.type(ch,{delay:30});
   await expect.poll(()=>page.evaluate(()=>document.body.classList.contains('lite'))).toBe(true);
   expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.autoLite'))).toBe('1');
-  await expect(page.locator('#toast')).toContainText('lighter visuals');
+  await expect(page.locator('#toast')).toContainText('graphics are on Low');
 });
 
 test('the hidden box keeps only the last few words (iPad Safari re-reads the whole box on every key), and deleting back still works',async({page})=>{
@@ -62,11 +62,11 @@ test('the hidden box keeps only the last few words (iPad Safari re-reads the who
   expect(await page.evaluate(()=>typed)).toBe(text.slice(0,text.length-180)+' again');
 });
 
-test('on an iPad, Auto means lighter visuals from the start',async({browser})=>{
+test('on an iPad, Match device means no live statistics while typing and none of the extras',async({browser})=>{
   const ctx=await browser.newContext({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',hasTouch:true,viewport:{width:1180,height:820}});
   const page=await ctx.newPage();
   await page.addInitScript(()=>{Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})});
   await openApp(page);
-  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),SET.lite])).toEqual([true,null]);
+  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),document.body.classList.contains('gfx-medium'),FX2.level()])).toEqual([true,true,'off']);
   await ctx.close();
 });

@@ -12,7 +12,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='7dae1332c1d6';
+const ASSET_HASH='c293e38984c2';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -27,7 +27,7 @@ const PRECACHE=[
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
   'js/workers/worker-manager.js','js/workers/compute.worker.js',
   'css/app.css','css/views.css','css/arcade.css',
-  'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/fx.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
+  'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/fx.js','js/fx2.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -60,12 +60,16 @@ self.addEventListener('message',e=>{
 });
 
 const scope=new URL(self.registration.scope);
+// the beta and the classic design load the main site's handwriting model and runtime (see hw.worker.js): cache-first
+// here too, in this site's own model cache, so handwriting keeps working offline
+const SHARED_ROOT=/\/(beta|legacy)\/$/.test(scope.pathname)?new URL('../',scope).pathname:scope.pathname;
 self.addEventListener('fetch',e=>{
   const req=e.request;
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.href.startsWith(FONT_CSS)){e.respondWith(staleWhileRevalidate(req,FONTS));return}
   if(url.href.startsWith(FONT_FILES)){e.respondWith(cacheFirst(req,FONTS));return}
+  if(SHARED_ROOT!==scope.pathname&&url.origin===scope.origin&&(url.pathname.startsWith(SHARED_ROOT+'models/')||url.pathname.startsWith(SHARED_ROOT+'js/vendor/transformers/'))){e.respondWith(cacheFirst(req,MODEL));return}
   if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return; // outside our scope: browser handles it
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)

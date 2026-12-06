@@ -75,6 +75,7 @@ test('motion hooks: Check wrong shakes and lights up the slips one after another
 });
 
 test('views and sheets move; lighter visuals keep the motion, reduced motion removes it',async({page})=>{
+  await page.addInitScript(()=>{window.__FX2_OFF=1}); // the core effects alone (the Medium/High extras replace some of them; tests/e2e/graphics.spec.cjs)
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.evaluate(()=>setView('stats'));
   // (the page change itself is a clip-path sweep now, js/fx.js; no tap here, so a sweep rather than a circle)
@@ -84,7 +85,7 @@ test('views and sheets move; lighter visuals keep the motion, reduced motion rem
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('.sheet.cmdk')).animationName)).toBe('rise');
   await page.keyboard.press('Escape');
   // lighter visuals: still moving (cheap transforms)
-  await page.evaluate(()=>{SET.lite=true;applyA11y();retry();skip()});
+  await page.evaluate(()=>{setGfx('low');retry();skip()});
   expect(await page.evaluate(()=>[document.body.classList.contains('lite'),getComputedStyle(document.getElementById('prompt')).animationName])).toEqual([true,'enter']);
   // reduced motion: nothing moves, and the old text doesn't linger as a copy
   await page.evaluate(()=>{SET.reduce=true;applyA11y();window.__g=0;new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>{if(n.classList&&n.classList.contains('ghost'))__g++}))).observe(document.body,{childList:true,subtree:true});skip()});
