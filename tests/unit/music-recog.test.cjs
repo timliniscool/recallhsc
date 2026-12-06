@@ -57,3 +57,37 @@ test('blank paper: the student’s own stave lines are found and used',()=>{
 
   const r=M.readInk(own,L,f,{hint:'c'});assert.equal(r.notes.length,0,r.notes.join());assert.ok(M.match(f,r.fig).pct>=90,JSON.stringify(M.match(f,r.fig).marks));
 });
+
+test('a second beam drawn short of both outer stems still beams the group (semiquavers)',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('16',[n('G',4)]),ev('16',[n('A',4)]),ev('16',[n('B',4)]),ev('16',[n('C',5)]),ev('q',[n('D',5)])]]}]});
+  const L=M.padLayout(f).L,s=ink(M,f,L,{wobble:.03});
+  // the two long flat strokes are the beams; the inner one (nearer the heads) is cut back 0.9 staff spaces at each end
+  const flat=s.map((p,i)=>({p,i,w:Math.max(...p.map(q=>q[0]))-Math.min(...p.map(q=>q[0])),h:Math.max(...p.map(q=>q[1]))-Math.min(...p.map(q=>q[1]))})).filter(o=>o.w>3&&o.h<2);
+  assert.equal(flat.length,2);
+  const inner=flat.reduce((a,o)=>o.p[0][1]>a.p[0][1]?o:a),x0=Math.min(...inner.p.map(q=>q[0]))+.9,x1=Math.max(...inner.p.map(q=>q[0]))-.9;
+  s[inner.i]=inner.p.filter(q=>q[0]>=x0&&q[0]<=x1);
+  const r=M.readInk(s,L,f,{hint:'a'}),m=M.match(f,r.fig);
+  assert.equal(m.pct,100,JSON.stringify(r.fig.staves[0].bars));
+});
+test('writing that runs past a drawn barline goes back into its bar when the bar lengths say so',()=>{
+  const f=M.normalise({key:0,time:[3,4],bars:2,staves:[{name:'',clef:'treble',bars:[[ev('q',[n('C',5)]),ev('q',[n('D',5)]),ev('q',[n('E',5)])],[ev('h',[n('F',5)]),ev('q',[n('G',5)])]]}]});
+  const L=M.padLayout(f).L,bar0=L.systems[0].bars[0],s=ink(M,f,L,{wobble:.03});
+  // the first bar written wide: its last crotchet's head (two thirds of the way through the bar) ends up 1 staff space
+  // past the barline
+  const xh=bar0.x0+2.2+(bar0.x1-1.4-bar0.x0-2.2)*2/3,k=(bar0.x1+1-bar0.x0)/(xh-bar0.x0);
+  const t=s.map(p=>{const cx=p.reduce((a,q)=>a+q[0],0)/p.length;return cx<bar0.x1?p.map(q=>[q[0]+(cx-bar0.x0)*(k-1),q[1]]):p}); // each stroke moved, not stretched
+  const r=M.readInk(t,L,f,{hint:'a'});
+  assert.equal(r.fig.staves[0].bars[0].length,3,JSON.stringify(r.fig.staves[0].bars));
+  assert.equal(M.match(f,r.fig).pct,100);
+});
+test('a grace note (a slashed quaver just before a note) is not read as a note of the figure',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('q',[n('C',5)]),ev('q',[n('D',5)])]]}]});
+  const L=M.padLayout(f).L,s=ink(M,f,L,{wobble:.03}),top=L.systems[0].staves[0].top;
+  // the second crotchet's head: the grace note goes 2 staff spaces left of it (head, stem up with a flag, slash)
+  const heads=s.filter(p=>Math.max(...p.map(q=>q[1]))-Math.min(...p.map(q=>q[1]))<1&&Math.max(...p.map(q=>q[0]))-Math.min(...p.map(q=>q[0]))<1.5);
+  const hx=Math.max(...heads.map(p=>p[0][0])),gx=hx-2.2,gy=top+1.5;
+  const head=[];for(let a=0;a<7;a++)head.push([gx+(a%2?.35:-.35),gy-.2+a*.07]);
+  const stem=[[gx+.35,gy],[gx+.36,gy-1.2],[gx+.37,gy-2.4],[gx+.7,gy-1.9],[gx+.95,gy-1.4]],slash=[[gx-.15,gy-.6],[gx+.35,gy-1.1],[gx+.85,gy-1.6]];
+  const r=M.readInk(s.concat([head,stem,slash]),L,f,{hint:'a'}),m=M.match(f,r.fig);
+  assert.equal(m.pct,100,JSON.stringify(r.fig.staves[0].bars));
+});

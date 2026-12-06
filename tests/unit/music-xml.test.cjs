@@ -67,3 +67,16 @@ test('helpful errors',()=>{
   assert.throws(()=>M.readScore('<score-timewise/>'),/Timewise/);
   assert.throws(()=>M.readScore('<html></html>'),/MusicXML/);
 });
+
+test('a clef change inside the chosen bars is kept on the next event (a tenor clef mid-passage)',()=>{
+  const x=`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Cello</part-name></score-part></part-list><part id="P1">
+   <measure number="1"><attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes>${note('C',3,1,'quarter')}${note('D',3,1,'quarter')}</measure>
+   <measure number="2"><attributes><clef><sign>C</sign><line>4</line></clef></attributes>${note('A',3,1,'quarter')}<attributes><clef><sign>F</sign><line>4</line></clef></attributes>${note('B',2,1,'quarter')}</measure>
+   <measure number="3">${note('C',3,2,'half')}</measure></part></score-partwise>`;
+  const f=M.toFigure(M.readScore(x));
+  assert.equal(f.staves[0].clef,'bass');
+  assert.deepEqual(f.staves[0].bars.map(b=>b.map(e=>e.clef||'')),[['',''],['tenor','bass'],['']]);
+  assert.equal(M.clefAt(f,0,1,0),'tenor');assert.equal(M.clefAt(f,0,2,0),'bass');
+  // starting at bar 2: the tenor clef is the stave's clef, not a change
+  const g=M.toFigure(M.readScore(x),{from:2,to:3});assert.equal(g.staves[0].clef,'tenor');assert.equal(g.staves[0].bars[0][1].clef,'bass');
+});

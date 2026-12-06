@@ -465,6 +465,10 @@ function splitStem(ps,minH=1.6,xt=.45){
   const stemPts=P.slice(best.i,best.j+1),out=[];if(best.i>0)out.push(mkP(P.slice(0,best.i+1)));const sp=mkP(stemPts);if(minH<1.6)sp.stemOk=true;out.push(sp);if(best.j<P.length-1)out.push(mkP(P.slice(best.j)));
   ps.splice(best.k,1,...out);return true;
 }
+// how thin a piece of ink is across its main direction (0 = a line, 1 = round), robust to a line gone over twice
+function thinness(P){let mx=0,my=0;for(const q of P){mx+=q[0];my+=q[1]}mx/=P.length;my/=P.length;let a=0,b=0,c=0;
+  for(const q of P){const dx=q[0]-mx,dy=q[1]-my;a+=dx*dx;b+=dy*dy;c+=dx*dy}const t=(a+b)/2,d=Math.sqrt(Math.max(0,t*t-(a*b-c*c)));
+  return t+d>0?Math.sqrt(Math.max(0,t-d)/(t+d)):1}
 function toRecog(mg,pick,r,ctx){
   const K=KIND[pick.label];if(!K)return null;
   const prob=pick.prob,ps=piecesOf(mg);if(!ps.length)return null;
@@ -492,11 +496,14 @@ function toRecog(mg,pick,r,ctx){
     leftover(others.filter(p=>!fp.includes(p)));
     return out;
   }
-  // a note: head(s), maybe a stem, maybe flags
-  let heads=pickHeads(r.heads,others.length?others:ps,ctx.chord);const headP=[],flagP=[],rest=[];
-  const hy=heads.length?heads.reduce((a,h)=>a+h.y,0)/heads.length:(R.bbox(others.flatMap(p=>p.pts)).cy||0);
+  // a note: head(s), maybe a stem, maybe flags. Ledger lines the grouping swept in with it (short and flat, above or
+  // below the stave; often gone over twice) go back to the rules, which count them for the pitch
+  const top=mg.st?mg.st.top:null,ledg=top==null?[]:others.filter(p=>p.bb.w>=.8&&p.bb.h<=.4&&p.bb.h<=.4*p.bb.w&&(p.bb.cy<top-.6||p.bb.cy>top+4.6));
+  const oth=ledg.length<others.length?others.filter(p=>!ledg.includes(p)):others;if(oth===others)ledg.length=0;
+  let heads=pickHeads(r.heads,oth.length?oth:ps,ctx.chord);const headP=[],flagP=[],rest=[];
+  const hy=heads.length?heads.reduce((a,h)=>a+h.y,0)/heads.length:(R.bbox(oth.flatMap(p=>p.pts)).cy||0);
   const free=stem?(Math.abs(stem.bb.y0-hy)>Math.abs(stem.bb.y1-hy)?stem.bb.y0:stem.bb.y1):0;
-  for(const p of others){
+  for(const p of oth){
     const dh=heads.length?Math.min(...heads.map(h=>near(h.x,h.y,p.bb))):0,df=stem&&flags?near(stem.bb.cx,free,p.bb):1e9;
     if(stem&&flagPiece(p,free)&&df<dh)flagP.push(p);else if(dh<=.5)headP.push(p);
     // a short extra flag on the stem's free half (the model is sure of the note and its flags)
@@ -504,6 +511,12 @@ function toRecog(mg,pick,r,ctx){
     else rest.push(p);
   }
   if(!headP.length)return null;
+  // tremolo slashes across the stem's free half (short, thin, slanted strokes the stem passes through; often gone over
+  // twice, so thin rather than straight): a mark, not heads or a beam for the rules (a written tremolo is not part of
+  // the figure's rhythm)
+  const trem=stem?rest.filter(p=>{const L=Math.hypot(p.bb.w,p.bb.h),a=Math.atan2(p.bb.h,p.bb.w)*180/Math.PI;
+    return L>=.45&&L<=1.9&&a>=8&&a<=60&&thinness(p.pts)<.25&&p.bb.x0<stem.bb.cx&&p.bb.x1>stem.bb.cx&&Math.abs(p.bb.cy-free)<Math.abs(p.bb.cy-hy)}):[];
+  if(trem.length){for(const p of trem)rest.splice(rest.indexOf(p),1);out.push(mk(trem,{label:'mark',prob,model:{}}))}
   // a beam the grouping swept into this note (a short beam over two close stems) is not a flag: the rules read it
   let sf=flags;if(flagP.some(beamish)){rest.push(...flagP);flagP.length=0;sf=0}
   // one head: across from the middle of its ink, as the rules place it (stems and chords are joined by x), at the
@@ -514,6 +527,7 @@ function toRecog(mg,pick,r,ctx){
   if(stem)out.push(mk([stem],{label:'vline',prob,model:{stemFlags:flagP.length?0:sf}}));
   if(flagP.length)out.push(mk(flagP,{label:'curve',prob,model:{flags:sf}})); // all the flags as one group: the model's count
   leftover(rest);
+  for(const p of ledg)out.push(mk([p],{label:'hline',prob:.8}));
   return out;
 }
 
@@ -524,11 +538,56 @@ async function analyse(net,S,L,exp){
   for(const g of mgs){const cx=(g.bbox.x0+g.bbox.x1)/2,cy=(g.bbox.y0+g.bbox.y1)/2,f=R.staffOf(L,cx,cy);
     if(!f||f.d>6||cx<f.sy.prefix-.2)continue; // ignored by the reader anyway (clef/key/time area, far away)
     g.st=f;const k=f.si+':'+f.s;if(!byStave.has(k))byStave.set(k,[]);byStave.get(k).push(g)}
-  for(const[k,gs]of byStave){const t0=now(),top=gs[0].st.top;
-    const res=applyStaffContext(await classifyBatch(net,gs),gs,{top,bottom:top+4},net.labels);
-    gs.forEach((g,i)=>{g.r=res[i]});timing.push({stave:k,groups:gs.length,ms:+(now()-t0).toFixed(1)})}
-  return{mgs,timing,groupMs,n:S.length};
+  let out=mgs;
+  for(const[k,gs]of byStave){const t0=now(),top=gs[0].st.top,staff={top,bottom:top+4};
+    const raw=await classifyBatch(net,gs),res=applyStaffContext(raw.map(cloneR),gs,staff,net.labels);
+    gs.forEach((g,i)=>{g.r=res[i];g.raw=raw[i]});
+    const fixed=await repair(net,gs,staff);
+    if(fixed!==gs){const keep=new Set(gs);out=out.filter(g=>!keep.has(g)).concat(fixed)}
+    timing.push({stave:k,groups:fixed.length,ms:+(now()-t0).toFixed(1)})}
+  out.sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  return{mgs:out,timing,groupMs,n:S.length};
 }
+const cloneR=r=>Object.assign({},r,{probs:r.probs.slice(),top3:r.top3.slice()});
+/* group repair: a group the grouping got wrong (two notes swept together, a note with its accidental or a neighbour's
+   dot) reads as a poor match for any one symbol. Such a group (top-1 below SPLIT_TRY, 2–8 strokes) is tried in two
+   parts, cut left to right between its strokes, or with one small speck taken out; the parts replace it when they
+   explain the ink better than the whole: log p(part 1) + log p(part 2) + SPLIT_COST > log p(whole). Parts are tried
+   again (three notes swept together), at most SPLIT_ROUNDS times. A part is never read as a stacked time signature (that
+   class is itself two symbols together: two hollow heads cut from their stem look like one). */
+const SPLIT_TRY=.9,SPLIT_COST=Math.log(.9),SPLIT_ROUNDS=2;
+function subGroup(g,idx){const k=idx.map(i=>g.strokeIdx.indexOf(i)),st=k.map(j=>g.strokes[j]);let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const p of st)for(const q of p){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
+  return{strokeIdx:idx,strokes:st,bbox:{x0,y0,x1,y1},kind:idx.length===1?'single':'group',st:g.st}}
+function splitsOf(g){
+  const n=g.strokeIdx.length;if(n<2||n>8)return[];
+  const info=g.strokeIdx.map((si,j)=>{const p=g.strokes[j];let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const q of p){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}return{si,cx:(x0+x1)/2,w:x1-x0,h:y1-y0}});
+  const byX=info.slice().sort((a,b)=>a.cx-b.cx),out=[],seen=new Set();
+  const push=(a,b)=>{const key=a.map(x=>x.si).sort((p,q)=>p-q).join(',');if(seen.has(key))return;seen.add(key);out.push([a.map(x=>x.si),b.map(x=>x.si)])};
+  for(let c=1;c<n;c++)push(byX.slice(0,c),byX.slice(c));
+  for(const t of info)if(Math.max(t.w,t.h)<.5)push([t],info.filter(x=>x!==t));
+  return out;
+}
+async function repair(net,gs,staff){
+  let cur=gs;const ts=net.labels.classes.indexOf('timesig_stack'),part=r=>{let b=0;r.probs.forEach((p,i)=>{if(i!==ts&&p>b)b=p});return Math.max(b,1e-9)};
+  for(let round=0;round<SPLIT_ROUNDS;round++){
+    const cand=[];
+    for(const g of cur)if(g.r&&g.r.prob<SPLIT_TRY)for(const [a,b] of splitsOf(g))cand.push({g,A:subGroup(g,a),B:subGroup(g,b)});
+    if(!cand.length)break;
+    const parts=cand.flatMap(c=>[c.A,c.B]),raw=await classifyBatch(net,parts);
+    // the stave context for the parts, as if each part stood among the other groups
+    const all=cur.concat(parts),ctx=applyStaffContext(cur.map(g=>cloneR(g.raw)).concat(raw.map(cloneR)),all,staff,net.labels).slice(cur.length);
+    cand.forEach((c,i)=>{c.A.r=ctx[2*i];c.A.raw=raw[2*i];c.B.r=ctx[2*i+1];c.B.raw=raw[2*i+1];c.gain=Math.log(part(c.A.r))+Math.log(part(c.B.r))+SPLIT_COST-Math.log(c.g.r.prob)});
+    const best=new Map();for(const c of cand)if(c.gain>0&&(!best.has(c.g)||c.gain>best.get(c.g).gain))best.set(c.g,c);
+    if(!best.size)break;
+    cur=cur.flatMap(g=>best.has(g)?[best.get(g).A,best.get(g).B]:[g]);
+  }
+  return cur;
+}
+// a short dash (under 1.3 staff spaces across) touching the end of a stem-like stroke of another group
+function dashHead(g,all){const b=g.bbox;if(b.x1-b.x0>=1.3)return false;
+  return all.some(o=>o!==g&&o.strokes.some(st=>{let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const q of st){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
+    if(y1-y0<1.5||x1-x0>.6)return false;const cx=(x0+x1)/2;return cx>=b.x0-.4&&cx<=b.x1+.4&&Math.min(Math.abs(y0-(b.y0+b.y1)/2),Math.abs(y1-(b.y0+b.y1)/2))<=.7}))}
 function build(plan,exp){
   const out=[],stats={model:0,rules:0,parts:[]},cache={};
   for(const g of plan.mgs){
@@ -537,9 +596,13 @@ function build(plan,exp){
       if(pick)gs=toRecog(g,pick,g.r,ex);
       // the model is sure it is none of the music symbols (a word, "tr", 8va, a bracket): a mark, not a note for the rules
       if(!gs&&(g.r.label==='other'||g.r.label==='text')&&g.r.prob>=.85)gs=toRecog(g,{label:'other',prob:g.r.prob},g.r,ex);
-      // sure it is a tie or slur: a curve (the rules would make a small one a hollow head)
-      else if(!gs&&g.r.label==='tie_slur'&&g.r.prob>=.9){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'longcurve',prob:g.r.prob,model:{}})]}
-      stats.parts.push({label:g.r.label,prob:+g.r.prob.toFixed(3),used:gs?pick.label:null})}
+      // sure it is a tie or slur: a curve (the rules would make a small one a hollow head). Not when it is short and at
+      // a stem's end: that is a notehead written as one quick dash
+      else if(!gs&&g.r.label==='tie_slur'&&g.r.prob>=.9&&!dashHead(g,plan.mgs)){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'longcurve',prob:g.r.prob,model:{}})]}
+      // a ledger line (short and flat; often gone over twice, so not straight end to end): a line for the rules' ledger
+      // count, not a curve
+      else if(!gs&&g.r.label==='ledger_line'&&g.r.prob>=.5&&g.bbox.y1-g.bbox.y0<=.45&&g.bbox.x1-g.bbox.x0>=.7){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'hline',prob:g.r.prob})]}
+      stats.parts.push({label:g.r.label,prob:+g.r.prob.toFixed(3),used:gs?(pick?pick.label:gs[0]._cls.label):null})}
     if(gs){stats.model++;out.push(...gs)}else{stats.rules++;out.push(...ruled(g.strokes,g.strokeIdx))}
   }
   out.forEach((g,i)=>{g.i=i});out.sort((a,b)=>a.ord-b.ord||a.i-b.i);
@@ -675,7 +738,7 @@ async function classifyCareful(net,groups){
     return Object.assign({},r0,{probs,top3,label:top3[0].label,prob:top3[0].prob})});
 }
 const api={readInk,readSig,classifyCareful:(g)=>classifyCareful(NET,g),load,init,_reset(){NET=LOADING=FAILED=last=GROUPING=null},grouping:()=>!!GROUPING,status:()=>NET?'ready':FAILED?'failed':LOADING?'loading':'idle',get last(){return last},rev:MODEL_REV,
-  _:{render,groupStrokes,classifyBatch,applyStaffContext,expectedOf,choose,toRecog,KIND,build,analyse}};
+  _:{render,groupStrokes,classifyBatch,applyStaffContext,expectedOf,choose,toRecog,KIND,build,analyse,repair}};
 M.symnet=api;
 if(typeof self!=='undefined')self.MusicSymNet=api;
 })(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});

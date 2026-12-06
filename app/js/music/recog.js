@@ -223,10 +223,10 @@ function read(strokes,L,exp,opts){
       // a stem shared by a chord: every head along it
       for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem&&(h===best.h||!vlines.some(o=>o!==v&&o.st&&o.st.si===v.st.si&&Math.abs(o.bb.cx-h.x)<Math.abs(sx-h.x)-.1&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=1)))h.stem=v;}
   }
-  // a chord's heads all sit at one end of its stem: a "head" at the other (free) end is part of a beam, a flag, a
+  // a chord's heads all sit at one end of its stem: a "head" at the other (free) end, at its tip, is part of a beam, a flag, a
   // tremolo slash or a tuplet bracket, so it stops being a head and can be read as what it is
   for(let i=heads.length-1;i>=0;i--){const h=heads[i],v=h.stem;if(!v||v.synthetic)continue;const free=v.up?v.bb.y0:v.bb.y1,root=v.up?v.bb.y1:v.bb.y0;
-    if(Math.abs(h.y-free)<Math.abs(h.y-root)&&Math.abs(v.bb.y1-v.bb.y0)>=1.6&&heads.some(o=>o!==h&&o.stem===v&&Math.abs(o.y-root)<Math.abs(o.y-free))&&(h.g.heads||[1]).length<=1){
+    if(Math.abs(h.y-free)<Math.abs(h.y-root)&&Math.abs(h.y-free)<1.2&&Math.abs(v.bb.y1-v.bb.y0)>=1.6&&heads.some(o=>o!==h&&o.stem===v&&Math.abs(o.y-root)<Math.abs(o.y-free))&&(h.g.heads||[1]).length<=1){
       heads.splice(i,1);h.g.used=false;h.g.label='curve'}}
   // far above or below the stave, with no stem and a doubtful read: a letter ("tr"), not a note
   for(let i=heads.length-1;i>=0;i--){const h=heads[i],t=h.st.top;if(!h.stem&&(((h.g.prob??1)<.6&&(h.y<t-2.6||h.y>t+6.6))||h.y<t-4||h.y>t+8)&&(h.g.heads||[1]).length<=1){heads.splice(i,1);h.g.used=true;h.g.label='mark'}}
@@ -274,6 +274,14 @@ function read(strokes,L,exp,opts){
     for(const h of heads)if(!h.stem&&h.st.si===g.st.si&&h.x>=g.bb.x0-.6&&h.x<=g.bb.x1+.6&&Math.abs(by(h.x)-h.y)>=1.5&&Math.abs(by(h.x)-h.y)<=5){
       const up=by(h.x)<h.y;h.stem={beams:1,flags:0,up,end:by(h.x),bb:{cx:h.x,y0:Math.min(h.y,by(h.x)),y1:Math.max(h.y,by(h.x))},synthetic:true}}}
   for(const h of heads)if(h.stem){h.beams=h.stem.beams||0;h.flags=h.stem.flags||0}
+  // grace notes (acciaccature): a flagged, unbeamed note whose stem a short thin slash crosses (reaching both sides of
+  // the stem, clear of its free end, where a flag starts), with a note just after it. An ornament, not part of the figure's rhythm: dropped
+  for(const v of stems){if(!(v.flags>=1)||v.beams||v.joined)continue;const cx=v.bb.cx;
+    const own=heads.filter(h=>h.stem===v);if(!own.length||own.length>1)continue;
+    if(!heads.some(h=>h.st.si===v.st.si&&h.x>cx+.5&&h.x<cx+4.5&&h.stem!==v))continue;
+    const slash=live.find(g=>g!==v&&g!==own[0].g&&g.label!=='mark'&&g.pieces.some(p=>{const L=Math.hypot(p.bb.w,p.bb.h);
+      return L>=.45&&L<=1.7&&p.bb.x0<cx-.1&&p.bb.x1>cx+.1&&p.bb.cy>v.bb.y0+.2&&p.bb.cy<v.bb.y1-.2&&(v.up?p.bb.y0>v.end+.25:p.bb.y1<v.end-.25)&&thinOf(p.pts)<.25&&p.bb.h<=1.3}));
+    if(!slash)continue;slash.used=true;slash.label='mark';for(const h of own){heads.splice(heads.indexOf(h),1);h.g.used=true;h.g.label='mark'}}
   // dots: just right of a head (rhythm), or above/below it (staccato)
   for(const g of live){if(g.used||g.label!=='dot')continue;
     let best=null;for(const h of heads){if(h.st.si!==g.st.si||h.st.s!==g.st.s)continue;const dx=g.bb.cx-h.x,dy=g.bb.cy-h.y;
@@ -366,7 +374,7 @@ function read(strokes,L,exp,opts){
     if(sy.extra||streamed[s]){for(const e of evs){e.s=s;e.si=si}stream[s].push({si,sy,evs,bl});continue}
     const inner=bl.filter(x=>x<sy.x1-1.5&&(evs.length?x<evs[evs.length-1].x+.01||true:true));
     let assign;
-    if(hint==='a')assign=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]};
+    if(hint==='a'){const pad=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]},m=rebar(evs,evs.map(pad),sy,exp);assign=e=>m.get(e)}
     else if(inner.filter(x=>evs.length&&x<evs[evs.length-1].x).length===sysBars.length-1){const cuts=inner.filter(x=>x<evs[evs.length-1].x);assign=e=>sysBars[cuts.filter(x=>x<e.x).length]}
     else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=M.barTicksAt(exp,sysBars[b])-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
     for(const e of evs){const b=assign(e);e.b=b;e.s=s;e.si=si;detected.push(e)}
@@ -410,6 +418,27 @@ function read(strokes,L,exp,opts){
   if(own)for(const o of overlay){const k=own.map([o.x,o.y])[2];const q=own.unmap([o.x,o.y],k);o.x=q[0];o.y=q[1]}
   return{fig,detected,notes,overlay,groups};
 }
+// how thin a piece of ink is across its main direction (0 = a line, 1 = round); a line gone over twice is still thin
+function thinOf(P){let mx=0,my=0;for(const q of P){mx+=q[0];my+=q[1]}mx/=P.length;my/=P.length;let a=0,b=0,c=0;
+  for(const q of P){const dx=q[0]-mx,dy=q[1]-my;a+=dx*dx;b+=dy*dy;c+=dx*dy}const t=(a+b)/2,d=Math.sqrt(Math.max(0,t*t-(a*b-c*c)));
+  return t+d>0?Math.sqrt(Math.max(0,t-d)/(t+d)):1}
+/* bars by the pad, kept consistent with the time signature: handwriting runs on past a drawn barline (big writing in a
+   small bar), so when a bar holds more than its time and the next one less (or the other way), up to two events next to
+   the barline (written within 6 staff spaces of it) move across, if that brings both bars nearer their length by at
+   least a semiquaver. evs: one stave's events in x order; base: the pad's bar for each. Returns Map(event -> bar) */
+function rebar(evs,base,sy,exp){
+  const bar=base.slice(),out=new Map(),T=e=>ticks(e.ev);
+  const bars=[...new Set(bar)].sort((a,b)=>a-b);
+  for(let k=0;k+1<bars.length;k++){const b0=bars[k],b1=bars[k+1],xb=(sy.bars.find(z=>z.b===b1)||{}).x0;if(xb==null)continue;
+    const i0=evs.map((e,i)=>i).filter(i=>bar[i]===b0),i1=evs.map((e,i)=>i).filter(i=>bar[i]===b1);
+    const c0=M.barTicksAt(exp,b0),c1=M.barTicksAt(exp,b1),sum=ix=>ix.reduce((a,i)=>a+T(evs[i]),0);
+    const cost=(a,b)=>Math.abs(sum(a)-c0)+Math.abs(sum(b)-c1);let best={c:cost(i0,i1)-4,a:i0,b:i1};
+    for(let n=1;n<=2;n++){
+      if(n<i0.length){const mv=i0.slice(-n);if(mv.every(i=>Math.abs(evs[i].x-xb)<=6)){const a=i0.slice(0,-n),b=mv.concat(i1),c=cost(a,b);if(c<best.c)best={c,a,b}}}
+      if(n<i1.length){const mv=i1.slice(0,n);if(mv.every(i=>Math.abs(evs[i].x-xb)<=6)){const a=i0.concat(mv),b=i1.slice(n),c=cost(a,b);if(c<best.c)best={c,a,b}}}}
+    for(const i of best.a)bar[i]=b0;for(const i of best.b)bar[i]=b1}
+  evs.forEach((e,i)=>out.set(e,bar[i]));return out;
+}
 function pairY(e,side){const p=e.g.pts,l=p.reduce((a,q)=>q[0]<a[0]?q:a),r=p.reduce((a,q)=>q[0]>a[0]?q:a);return side==='l'?l[1]:r[1]}
 // how far the ink strays from the straight line between its two ends (a slanted beam is thin along its line)
 function thinAlong(g){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p.reduce((q,v)=>v[0]<q[0]?v:q),b=p.reduce((q,v)=>v[0]>q[0]?v:q),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
@@ -437,6 +466,9 @@ function settle(n,exE,clef,key,state){
   let alter=k in state?state[k]:(keyMap(key)[p.step]||0);
   if(n.acc===1||n.acc===-1||n.acc===0)alter=n.acc;
   else if(n.acc==='?'&&target)alter=target.alter|0; // an accidental is clearly written but hard to read: take the expected one
+  // a double sharp or double flat is expected and a sharp or flat is read: the same sign, doubled (the classifier has no
+  // double-flat class, and a hurried double sharp reads as a sharp)
+  if(target&&(n.acc===1||n.acc===-1)&&(target.alter|0)===2*n.acc)alter=target.alter;
   if(n.acc!=null&&n.acc!=='?')state[k]=alter;
   return{step:p.step,oct:p.oct,alter,tie:!!(target&&target.tie)};
 }

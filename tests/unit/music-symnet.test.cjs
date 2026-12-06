@@ -155,3 +155,20 @@ withModel('stave lines only and blank paper still work with the model',async()=>
   for(const sv of sys.staves)for(let i=0;i<5;i++)own.push([[px-2,sv.top+dy+i*k],[sys.x1*k,sv.top+dy+i*k+.05]]);
   const rc=await sym.readInk(own,L,f,{hint:'c'});assert.equal(rc.model.model,true);assert.ok(M.match(f,rc.fig).pct>=90);
 });
+
+test('group repair: a group that reads poorly as one symbol is split when its parts read clearly; a clear group is kept',async()=>{
+  // a stand-in classifier: wide ink (two notes swept together) is a poor read, narrow ink a sure crotchet
+  const C=LABELS.classes,q=C.indexOf('quarter_note'),e8=C.indexOf('eighth_note');
+  const ort={Tensor:class{constructor(t,d,sh){this.data=d;this.dims=sh}}};
+  const session={run:async({feat})=>{const n=feat.dims[0],lg=new Float32Array(n*C.length),heat=new Float32Array(n*32*32);
+    for(let k=0;k<n;k++){const w=Math.exp(feat.data[2*k])-.1;if(w>2){lg[k*C.length+e8]=1;lg[k*C.length+q]=.6}else lg[k*C.length+q]=8}
+    return{logits:{data:lg},heat:{data:heat}}}};
+  const net={ort,session,labels:LABELS},note=x=>[[x,2],[x+.6,2.2],[x+.6,0],[x+.62,-1]];
+  const mk=(idx,strokes)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of strokes)for(const [a,b] of p){x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b)}return{strokeIdx:idx,strokes,bbox:{x0,y0,x1,y1},kind:'group',st:{s:0,si:0,top:0}}};
+  const pair=mk([0,1],[note(10),note(11.8)]),one=mk([2],[note(20)]),gs=[pair,one],staff={top:0,bottom:4};
+  const raw=await sym._.classifyBatch(net,gs),ctx=sym._.applyStaffContext(raw.map(r=>Object.assign({},r,{probs:r.probs.slice(),top3:r.top3.slice()})),gs,staff,LABELS);
+  gs.forEach((g,i)=>{g.r=ctx[i];g.raw=raw[i]});
+  const out=await sym._.repair(net,gs,staff);
+  assert.equal(out.length,3);assert.ok(out.includes(one));
+  assert.deepEqual(out.filter(g=>g!==one).map(g=>g.strokeIdx).sort(),[[0],[1]]);
+});

@@ -72,7 +72,7 @@ function toFigure(score,opt){
   for(const part of score.parts){
     if(!want.includes(part.id))continue;
     const ms=kids(part._node,'measure');
-    let div=1;const clefs={};let k0=0,t0=[4,4];
+    let div=1;const clefs={},cur={},chg={};let k0=0,t0=[4,4];
     // per staff: raw notes [{bar, onset, ticks, rest, pitch, type, dots, tie, voice, chord, dyn…}]
     const raw={};const dirs={};
     for(let mi=0;mi<Math.min(ms.length,to);mi++){
@@ -82,7 +82,11 @@ function toFigure(score,opt){
           div=num(el,'divisions',div);
           const k=kid(el,'key');if(k&&kid(k,'fifths')&&(!inRange||mi+1===from||!gotKey))k0=num(k,'fifths',0);
           const t=kid(el,'time');if(t&&kid(t,'beats'))t0=[parseInt(txt(t,'beats'))||4,num(t,'beat-type',4)];
-          for(const c of kids(el,'clef'))if(!inRange||mi+1===from||!clefs[+(c.attrs.number||1)])clefs[+(c.attrs.number||1)]=clefOf(c);
+          for(const c of kids(el,'clef')){const n=+(c.attrs.number||1),cl=clefOf(c);
+            // a clef change inside the chosen bars (not the clef the first chosen bar starts with): kept as a change,
+            // so notes after it are read in the new clef
+            if(inRange&&(mi+1>from||pos>0)&&clefs[n]){if(cl!==(cur[n]||clefs[n]))(chg[n]=chg[n]||[]).push({bar:mi,t:Math.round(pos*16/div),clef:cl});cur[n]=cl}
+            else{clefs[n]=cl;cur[n]=cl}}
         }else if(el.name==='backup')pos-=num(el,'duration',0);
         else if(el.name==='forward')pos+=num(el,'duration',0);
         else if(el.name==='direction'&&inRange){
@@ -118,7 +122,7 @@ function toFigure(score,opt){
       const list=(raw[s]||[]);
       const voices=[...new Set(list.map(n=>n.voice))].sort((a,b)=>(parseInt(a)||0)-(parseInt(b)||0));
       const v=voices[0];
-      const bars=[];
+      const bars=[];let pend=null;
       for(let b=from-1;b<to;b++){
         const notes=list.filter(n=>n.bar===b&&n.voice===v);
         // group chords by onset
@@ -144,6 +148,9 @@ function toFigure(score,opt){
           else if(d.wedge==='crescendo')target.hp='<';else if(d.wedge==='diminuendo')target.hp='>';
           else if(d.wedge==='stop'){const before=evs.filter(e=>e._t!=null&&e._t<=d.t).pop()||target;before.hpEnd=true}
         }
+        // clef changes onto the event at or after them (one at the end of a bar: the next bar's first event)
+        if(pend&&evs.length){evs[0].clef=pend;pend=null}
+        for(const c of (chg[s]||[]).filter(c=>c.bar===b)){const target=evs.find(e=>e._t!=null?e._t>=c.t:false)||(c.t<=0?evs[0]:null);if(target)target.clef=c.clef;else pend=c.clef}
         evs.forEach(e=>delete e._t);
         bars.push(evs);
       }
