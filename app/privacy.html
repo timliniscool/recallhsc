@@ -9,39 +9,40 @@
 <meta name="description" content="What RecallHSC stores, where, and how to turn it off or delete it.">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <style>
-:root{--ink:#0b1324;--ink2:#334155;--muted:#5f6e82;--line:#dbe7f3;--sky:#0284c7;--bg:#f4f9ff;--card:#fff}
+:root{--bg:#fff;--side:#f5f7f9;--ink:#0e1720;--ink2:#2f3d4b;--muted:#536170;--line:#e5e9ed;--accent:#036597;--soft:#e9f5fd;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1419;--side:#0b0f13;--ink:#e8eef3;--ink2:#c6d1db;--muted:#9eacb9;--line:#232c35;--accent:#7dd3fc;--soft:#10283a;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
-a{color:var(--sky)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
-.brand{font-weight:700;font-size:18px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}.brand b{color:var(--sky)}
-.back{font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 26px 18px;box-shadow:0 20px 60px rgba(14,116,190,.08)}
-h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
-.date{color:var(--muted);font-size:14px;margin:0 0 18px}
-h2{font-size:18px;margin:26px 0 6px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;height:52px;padding:0 16px;background:var(--side);border-bottom:1px solid var(--line)}
+main{max-width:720px;margin:0 auto;padding:40px 20px 64px}
+a{color:var(--accent)}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:-.015em;color:var(--ink);text-decoration:none}.brand b{color:var(--accent)}
+.brand img{width:22px;height:22px;border-radius:6px}
+.back{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;text-decoration:none}
+h1{font-size:32px;line-height:1.15;letter-spacing:-.03em;margin:0 0 6px}
+.date{color:var(--muted);font-size:14px;margin:0 0 24px}
+h2{font-size:18px;letter-spacing:-.015em;margin:32px 0 6px;padding-top:24px;border-top:1px solid var(--line)}
 p,li{color:var(--ink2)}
 ul{padding-left:20px}
-.summary{background:#eef7ff;border:1px solid #cfe6fb;border-radius:14px;padding:12px 16px;margin:6px 0 4px}
-.summary li{margin:3px 0}
-table{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--ink);font-weight:600}
-.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
+.summary{border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;background:var(--soft);padding:12px 16px;margin:6px 0 4px}
+.summary ul{margin:0}.summary li{margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:40px}
 </style>
 </head>
 <body>
+<header class="bar"><a class="brand" href="./"><img src="icons/icon.svg" alt="" width="22" height="22">Recall<b>HSC</b></a><a class="back" href="./">Back to RecallHSC</a></header>
 <main>
-<div class="top"><a class="brand" href="./">Recall<b>HSC</b></a><a class="back" href="./">← Back to RecallHSC</a></div>
-<article class="card">
+<article>
 <h1>Privacy policy</h1>
-<p class="date">Last updated 2 December 2026</p>
+<p class="date">Last updated 28 November 2026</p>
 
 <div class="summary"><ul>
 <li><b>Your essays stay on your device</b> unless you sign in and turn on cloud sync.</li>
 <li><b>No cookies, no ads, no selling data.</b> Usage stats are anonymous and can be turned off.</li>
-<li><b>Handwriting is read on your device.</b> Writing samples are only shared to improve the reader if you turn that on.</li>
+<li><b>Handwriting is read on your device.</b> Writing samples are also shared to improve the reader, unless you turn it off.</li>
 <li>Reporting a marking mistake is up to you, and sends only what's needed to check it.</li>
 <li>You can delete everything stored online from <b>Settings</b> at any time.</li>
 </ul></div>
@@ -61,16 +62,16 @@ th{color:var(--ink);font-weight:600}
 <p>Only your account can read your data: the database enforces this for every row. You can stop syncing, delete your online data, or delete your account in <b>Settings → Cloud sync</b>. Deleting your account removes everything stored online. Essays on your device are kept.</p>
 
 <h2>Handwriting</h2>
-<p>On tablets you can write your answers by hand (it's on by default there; on computers and phones it's off until you switch it on). The handwriting reader runs entirely on your device. Its model (about 107 MB) is downloaded from this site the first time you write by hand, never if you only type, and then works offline. Reading your writing doesn't send it anywhere.</p>
-<p><b>Writing samples (only if you turn them on).</b> To make the reader better at real handwriting, you can choose to share samples of your handwriting. This is <b>off</b> unless you switch on <b>Settings → App → Share handwriting samples</b> (after a few checks, a small switch under the result also offers it). You can turn it off again at any time. Nothing is sent otherwise, and nothing is collected while you type. For each check, a sample contains:</p>
+<p>The handwriting reader runs entirely on your device. Its model is downloaded once from this site and then works offline. Reading your writing doesn't send it anywhere.</p>
+<p><b>Writing samples.</b> To make the reader better at real handwriting, RecallHSC collects samples of handwriting. This is on by default for everyone using handwriting and you can turn it off at any time in <b>Settings → App → Share handwriting samples</b>. For each check, a sample contains:</p>
 <table>
 <tr><th>Included</th><th>Not included</th></tr>
-<tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (tablet, phone or computer, or iPad)</td><td>Your name or email (if you're signed in, samples are linked to your account only so they can be deleted with it; if you're not, they're anonymous)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
+<tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (e.g. iPad)</td><td>Your name or email (if you're signed in, samples are linked to your account only so they can be deleted with it; if you're not, they're anonymous)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
 </table>
-<p>Samples are private: only the RecallHSC developer can see them, and they're used only to test and improve handwriting reading. If you're signed in, they're deleted when you delete your account, or open an issue on GitHub to have them removed without deleting it. Samples sent while signed out aren't linked to anyone, so they can't be found or removed individually.</p>
+<p>Samples are private: only the RecallHSC developer can see them, and they're used only to test and improve handwriting reading. If you're signed in, they're deleted when you delete your account, or open an issue on GitHub to have them removed without deleting it. Samples sent while signed out aren't linked to anyone, so they can't be found or removed individually: switch sharing off first if you'd rather not send any.</p>
 
 <h2>Reporting a marking mistake</h2>
-<p>If you think a check was marked wrongly, <b>⚑ Report marking</b> under the result lets you tell us. A report contains the expected words, your answer, the marking mode, the kind of step, your optional note, and for handwriting, pictures of the written lines. It doesn't include your name or email. If you're signed in, the report is linked to your account so it's deleted with it. Reports are private, seen only by the RecallHSC developer, and used only to improve the marking.</p>
+<p>If you think a check was marked wrongly, <b>Report marking</b> under the result lets you tell us. A report contains the expected words, your answer, the marking mode, the kind of step, your optional note, and for handwriting, pictures of the written lines. It doesn't include your name or email. If you're signed in, the report is linked to your account so it's deleted with it. Reports are private, seen only by the RecallHSC developer, and used only to improve the marking.</p>
 
 <h2>Anonymous usage statistics</h2>
 <p>We count page visits and which features are used (for example "upload" or "game mode") with <a href="https://www.goatcounter.com/">GoatCounter</a>. It uses no cookies and stores nothing on your device. It never receives your essays or anything you type or write. You can turn it off in <b>Settings → App → Anonymous usage stats</b>. It's also off if your browser sends Do Not Track or Global Privacy Control.</p>
@@ -79,8 +80,7 @@ th{color:var(--ink);font-weight:600}
 <ul>
 <li><b>GitHub Pages</b> hosts the site. Like any web host, it may log basic request details such as IP addresses.</li>
 <li><b>Google Fonts</b> provides the typefaces.</li>
-<li><b>Supabase</b> stores cloud sync data (only if you sign in).</li>
-<li><b>GoatCounter</b> counts anonymous visits (unless turned off).</li>
+<li><b>Supabase</b> stores cloud sync data (only if you sign in).</li><li><b>GoatCounter</b> counts anonymous visits (unless turned off).</li>
 </ul>
 
 <h2>Students under 18</h2>

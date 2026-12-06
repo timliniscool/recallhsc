@@ -12,7 +12,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='64789e38acfe';
+const ASSET_HASH='7dae1332c1d6';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -26,7 +26,8 @@ const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
   'js/workers/worker-manager.js','js/workers/compute.worker.js',
-  'js/app.js','js/pet.js','js/game.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
+  'css/app.css','css/views.css','css/arcade.css',
+  'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/fx.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -48,8 +49,7 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    // (and this site's older handwriting models)
-    for(const k of await caches.keys())if(((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL)||/^recallhsc-model-r\d/.test(k))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -70,7 +70,9 @@ self.addEventListener('fetch',e=>{
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
-  // the music site (/recallhsc/music/) has its own service worker and pages
+  // the classic design (/recallhsc/legacy/) has its own service worker and files too
+  if(url.pathname===scope.pathname+'legacy'||url.pathname.startsWith(scope.pathname+'legacy/'))return;
+  // the music trial (/beta/music/) has its own service worker
   if(url.pathname===scope.pathname+'music'||url.pathname.startsWith(scope.pathname+'music/'))return;
   if(url.pathname.startsWith(scope.pathname+'models/')||url.pathname.startsWith(scope.pathname+'js/vendor/transformers/')){e.respondWith(cacheFirst(req,MODEL));return}
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}

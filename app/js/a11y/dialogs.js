@@ -8,6 +8,8 @@
 'use strict';
 const FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const stack=[];
+// was the last input a key (show the focus ring) or a pointer (don't)?
+let lastKey=false;addEventListener('keydown',()=>{lastKey=true},true);addEventListener('pointerdown',()=>{lastKey=false},true);
 const visible=el=>!!(el.offsetWidth||el.offsetHeight||el.getClientRects().length);
 function label(modal,i){
   const sheet=modal.querySelector('.sheet')||modal;
@@ -19,7 +21,7 @@ function label(modal,i){
 function background(on){
   // everything that isn't an open modal (or the live regions) is made inert while a dialog is open
   for(const el of document.body.children){
-    if(el.classList.contains('modal')||el.id==='sr'||el.id==='srAlert'||el.tagName==='SCRIPT')continue;
+    if(el.classList.contains('modal')||el.id==='sr'||el.id==='srAlert'||el.id==='intro'||el.tagName==='SCRIPT')continue; // the intro stays tappable (a tap skips it) over a first-visit dialog
     if(on){if(!el.inert){el.inert=true;el.dataset.dlgInert='1'}}
     else if(el.dataset.dlgInert){el.inert=false;delete el.dataset.dlgInert}
   }
@@ -29,12 +31,15 @@ function open(modal){
   stack.push({modal,opener:document.activeElement});
   background(true);
   stack.forEach(e=>{e.modal.inert=e.modal!==modal});
-  requestAnimationFrame(()=>{
+  // focus moves in straight away (keys pressed right after opening go to the window), and again a frame later in case
+  // the window's own code filled it in after opening
+  const into=()=>{
     if(modal.hidden||modal.contains(document.activeElement))return;
     const sheet=modal.querySelector('.sheet')||modal;
     const target=sheet.querySelector('[autofocus]')||[...sheet.querySelectorAll(FOCUSABLE)].find(visible)||sheet;
-    target.focus({preventScroll:true});
-  });
+    target.focus({preventScroll:true,focusVisible:lastKey});
+  };
+  into();requestAnimationFrame(into);
 }
 function close(modal){
   const i=stack.findIndex(e=>e.modal===modal);if(i<0)return;

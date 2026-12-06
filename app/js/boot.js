@@ -1,12 +1,30 @@
-/* RecallHSC start-up: views, first paint */
-/* ---------- views ---------- */
-function setView(v){
+/* RecallHSC start-up: views, history, first paint */
+/* ---------- views: Memorise (the essay), Stats, Rubric guide ----------
+   Each view is a history entry (#stats, #guide), so the browser's Back button and the iPad's back swipe go back to
+   the essay instead of leaving the app. Opening a view that's already showing adds nothing. */
+const VIEWS=['mem','guide','stats'];
+const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return VIEWS.includes(v)&&v!=='mem'?v:null};
+function setView(v,opt){
+if(!VIEWS.includes(v))v='mem';
+const was=SET.view;
 SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
-document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.view===v));
-if(v==='guide')renderGuide();else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
+for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
+if(self.Shell)Shell.sync();
+if(self.FX)FX.view(v,was); // the new page wipes in from the control that was tapped (js/fx.js)
+if(!(opt&&opt.history===false)){
+  const want=v==='mem'?'':'#'+v;
+  try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
 }
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setView(t.dataset.view));
+if(v==='guide')renderGuide();
+else if(v==='stats'){if(self.Shell)Shell.statsShown();}
+else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
+if(was!==v)scrollTo(0,0);
+}
+addEventListener('popstate',e=>{
+  const v=(e.state&&e.state.view)||viewOfHash(location.hash)||'mem';
+  if(v!==SET.view)setView(v,{history:false});
+});
 
 if(document.fonts)document.fonts.ready.then(()=>placeCaret());
 window.addEventListener('resize',()=>placeCaret());
@@ -21,7 +39,10 @@ renderSwitcher();
 applyPanels();
 applyChoice();
 loadTask();
-setView(SET.view);
+// a link to #stats or #guide opens that view; otherwise the last one used (recorded without adding history)
+setView(viewOfHash(location.hash)||SET.view,{replace:true});
+// shown once every script has run (handwriting, sync… come after this file), so nothing changes after the first frame
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('booting'),{once:true});else document.documentElement.classList.remove('booting');
 if(!ls.get('seen'))showHowto();
 else if(!S.started&&!hasProgress()&&SET.view==='mem')openModal();
 else if(!S.started&&hasProgress()){S.started=true;save()}

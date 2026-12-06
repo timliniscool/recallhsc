@@ -17,7 +17,7 @@
                                                                   (stops at once when a check arrives)
      {type:'check', id, expected, lines:[{key, blob, width}]}     read the page against the expected answer
    Messages out:
-     {type:'progress', loaded, total} | {type:'ready', device}
+     {type:'progress', loaded, total, files} | {type:'ready', device}   (bytes over the whole one-off download)
      {type:'line', id, i, text, ok}   (ok: the line matched the expected words)
      {type:'result', id, texts, oks, ms} | {type:'error', id, message} */
 import {env, AutoProcessor, AutoTokenizer, VisionEncoderDecoderModel, RawImage, Tensor, LogitsProcessor} from '../vendor/transformers/transformers.min.js';
@@ -58,8 +58,37 @@ env.useBrowserCache=true;
 env.backends.onnx.wasm.wasmPaths=new URL('../vendor/transformers/',import.meta.url).href; // our own copy, not a CDN
 env.backends.onnx.wasm.numThreads=1; // GitHub Pages can't enable cross-origin isolation, so no threads
 
+/* Download progress over the whole one-off download, in bytes, always with a total:
+   - every download goes through one counting fetch (the library's model and tokenizer files via env.fetch, and ONNX
+     Runtime's .wasm via the worker's own fetch), so the runtime counts too, not just the model files;
+   - the total is known up front from the files in models/ and js/vendor/transformers/ (servers and the cache don't
+     always send a length), so the percentage never jumps backwards as each new file starts. */
+const SIZES={'encoder_model_quantized.onnx':23091403,'encoder_model_fp16.onnx':43959826,'decoder_model_merged_quantized.onnx':40332561,
+  'tokenizer.json':4750907,'ort-wasm-simd-threaded.wasm':14264838,'ort-wasm-simd-threaded.jsep.wasm':28352885,'ort-wasm-simd-threaded.asyncify.wasm':26861777};
+const got=new Map();let plan=[],lastReport=0;
+const planFor=gpu=>['encoder_model_'+(gpu?'fp16':'quantized')+'.onnx','decoder_model_merged_quantized.onnx','tokenizer.json'];
+function report(force){
+  const now=Date.now();if(!force&&now-lastReport<120)return;lastReport=now;
+  const names=new Set([...plan,...got.keys()]);
+  if(![...got.keys()].some(n=>n.endsWith('.wasm')))names.add('ort-wasm-simd-threaded.wasm'); // until the runtime starts downloading
+  let L=0,T=0;for(const n of names){const g=got.get(n)||[0,0],size=SIZES[n]||g[1]||g[0];T+=size;L+=Math.min(size,g[0])}
+  postMessage({type:'progress',loaded:L,total:T,files:got.size});
+}
+const plainFetch=self.fetch.bind(self);
+async function countingFetch(input,init){
+  const r=await plainFetch(input,init);
+  try{
+    const url=typeof input==='string'?input:input instanceof URL?input.href:input.url,name=url.split('?')[0].split('/').pop();
+    if(r.status!==200||!r.body||!/\.(onnx|wasm|json)$/.test(name))return r; // a 206 is the library's 1-byte probe
+    const total=SIZES[name]||+r.headers.get('content-length')||0;let n=0;got.set(name,[0,total]);report(true);
+    const counter=new TransformStream({transform(c,ctl){n+=c.byteLength;got.set(name,[n,total]);report();ctl.enqueue(c)},flush(){report(true)}});
+    return new Response(r.body.pipeThrough(counter),{status:r.status,statusText:r.statusText,headers:r.headers});
+  }catch(_){return r}
+}
+self.fetch=countingFetch;env.fetch=countingFetch;
+
 let M=null,device='wasm',forceWasm=false;
-const files=new Map();
+
 const cache=new Map(); // line key -> encoder output (newest last; capped)
 let queue=Promise.resolve(); // one model, one job at a time
 
@@ -67,13 +96,13 @@ async function hasWebGPU(){try{return !!(self.navigator&&navigator.gpu&&await na
 function load(){
   if(M)return M;
   M=(async()=>{
-    device=!forceWasm&&await hasWebGPU()?'webgpu':'wasm';
-    const progress_callback=p=>{if(p.status==='progress'&&p.file){files.set(p.file,[p.loaded||0,p.total||0]);let l=0,t=0;for(const[a,b] of files.values()){l+=a;t+=b}postMessage({type:'progress',loaded:l,total:t})}};
+    device=!forceWasm&&await hasWebGPU()?'webgpu':'wasm';plan=planFor(device==='webgpu');
+    const progress_callback=()=>{}; // progress comes from the counting fetch above (all files, a known total)
     // image encoder on the GPU when there is one (one big pass per line); the word-by-word reader always on the CPU
     // (each word is a tiny step, and a GPU round trip per word is slower than just doing it)
     const make=gpu=>VisionEncoderDecoderModel.from_pretrained(MODEL,{device:gpu?{encoder_model:'webgpu',decoder_model_merged:'wasm'}:'wasm',dtype:{encoder_model:gpu?'fp16':'q8',decoder_model_merged:'q8'},progress_callback});
     const gpuOrTimeout=()=>Promise.race([make(true),new Promise((_,no)=>setTimeout(()=>no(new Error('gpu start timed out')),25000))]);
-    let model;try{model=device==='webgpu'?await gpuOrTimeout():await make(false)}catch(e){if(device==='wasm')throw e;device='wasm';model=await make(false)} // no usable (or a hanging) GPU: CPU
+    let model;try{model=device==='webgpu'?await gpuOrTimeout():await make(false)}catch(e){if(device==='wasm')throw e;device='wasm';plan=planFor(false);model=await make(false)} // no usable (or a hanging) GPU: CPU
     if(!model.forward_params.includes('encoder_outputs'))model.forward_params.push('encoder_outputs'); // so generate() reuses a cached encoding
     const [proc,tok]=await Promise.all([AutoProcessor.from_pretrained(MODEL),AutoTokenizer.from_pretrained(MODEL)]);
     return {model,proc,tok};

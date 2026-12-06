@@ -2,7 +2,8 @@
 /* Handwriting: on by default on tablets, off (with a switch) on computers and phones. Most tests run as an iPad:
    iPadOS Safari reports a Mac, here with a touch screen and no hover (a tablet by the device rule).
    The on-device reader (a 60–85 MB model) can't run in CI, so a stand-in worker answers like the real one:
-   it "reads" the expected answer back (or a given wrong answer), line by line. */
+   it "reads" the expected answer back (or a given wrong answer), line by line.
+   This is the beta: writing samples are shared by default (opt-in on the main site), and Focus is on by default. */
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 
@@ -61,7 +62,7 @@ test('tablet: on by default, a big sheet in the card with the tools on top; noth
 });
 
 test('normal mode only, focus-style: game mode and the stats panels are off while handwriting',async({page})=>{
-  await fakeReader(page);await openApp(page);
+  await fakeReader(page);await openApp(page,{raw:{betaFocus:'0'}}); // the beta's Focus default switched off, to see the layout change
   await page.evaluate(()=>setGame(true));
   await page.evaluate(()=>HW.setOn(true));
   // focus layout while handwriting, without changing the saved Focus setting
@@ -71,10 +72,10 @@ test('normal mode only, focus-style: game mode and the stats panels are off whil
   await page.locator('#hwType').click(); // back to typing
   await expect(page.locator('#hwPad')).toBeHidden();
   await expect(page.locator('#typebox')).toBeVisible();
-  expect(await page.evaluate(()=>document.body.classList.contains('focus'))).toBe(false); // the panels come back
+  expect(await page.evaluate(()=>[document.body.classList.contains('focus'),localStorage.getItem('essayRecall2.betaFocus')])).toEqual([false,'0']); // the panels come back; the setting never changed
 });
 
-test('eraser removes whole strokes; paper button shows the other style; Clear asks first',async({page})=>{
+test('eraser removes whole strokes; the paper button says which paper it is and switches; Clear asks first',async({page})=>{
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   await stroke(page,'pen',0,40);await stroke(page,'pen',2,40);
@@ -84,9 +85,11 @@ test('eraser removes whole strokes; paper button shows the other style; Clear as
   await stroke(page,'pen',0,40); // drag the eraser over the first stroke: it goes, whole
   expect(await nStrokes(page)).toBe(1);
   await page.locator('#hwErase').click();
-  await expect(page.locator('#hwPaper')).toHaveText(/Blank/);
-  await page.locator('#hwPaper').click();
   await expect(page.locator('#hwPaper')).toHaveText(/Lined/);
+  await page.locator('#hwPaper').click();
+  await expect(page.locator('#hwPaper')).toHaveText(/Blank/);
+  expect(await page.evaluate(()=>document.getElementById('hwSheet').classList.contains('lined'))).toBe(false);
+  await page.locator('#hwPaper').click();
   await page.locator('#hwClear').click();
   await expect(page.locator('#cfModal')).toBeVisible();
   await page.locator('#cfNo').click();
@@ -99,12 +102,12 @@ test('Check: finished lines are prepared while writing; the reading shows line b
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
   await stroke(page,'pen',0);await stroke(page,'pen',1);
-  await page.waitForTimeout(800);
-  expect(await page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread'))).toBe(true); // line 1 read (or, saving power, prepared) in the background
+  await expect.poll(()=>page.evaluate(()=>__hwMsgs.some(t=>t==='encode'||t==='preread')),{timeout:8000}).toBe(true); // line 1 read (or, saving power, prepared) in the background
   await page.locator('#hwDone').click();
   await page.waitForFunction(()=>phase==='ok'||phase==='review');
-  await expect(page.locator('#foot .hwstats')).toContainText('wpm');
-  await expect(page.locator('#foot .hwstats')).toContainText('strokes/s');
+  await expect(page.locator('#foot .hwstats')).toContainText('words a minute');
+  await expect(page.locator('#foot .hwstats')).toContainText('passed by hand');
+  expect(await page.evaluate(()=>document.querySelector('#foot').textContent.includes('s/word'))).toBe(false); // typing figures don't belong here
   await expect(page.locator('#hwPad')).toBeVisible();   // the ink stays…
   await expect(page.locator('#typebox')).toBeVisible(); // …with the marked answer under it
   expect(await nStrokes(page)).toBe(2);
@@ -145,14 +148,54 @@ test('endless paper: writing near the bottom adds more lines, and the page (not 
   expect(await page.evaluate(()=>{const s=document.getElementById('hwSheet');return[s.scrollHeight<=s.clientHeight+2,s.offsetHeight>=document.getElementById('hwPage').offsetHeight,document.documentElement.scrollHeight>innerHeight]})).toEqual([true,true,true]);
 });
 
-test('first-time download shows a progress bar across the top',async({page})=>{
-  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
-    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
+test('the reader\'s progress card: stage, an always-visible %, MB, one-off; never backwards; above everything, clear of the header',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.__send=null;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')window.__send=d=>w.onmessage&&w.onmessage({data:d})}};return w}});
   await openApp(page);
   await page.evaluate(()=>HW.setOn(true));
-  await expect(page.locator('#hwLoad')).toBeVisible();
-  await expect(page.locator('#hwLoad')).toContainText('30%');
-  const b=await page.locator('#hwLoad').boundingBox();expect(b.y).toBe(0);
+  await page.waitForFunction(()=>window.__send);
+  await page.evaluate(()=>__send({type:'progress',loaded:47185920,total:112197632,files:2})); // 45 of 107 MB
+  const card=page.locator('#hwLoad');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.hwl-stage')).toHaveText('Downloading the handwriting reader');
+  await expect(card.locator('.hwl-pct')).toHaveText('42%');
+  await expect(card.locator('.hwl-sub')).toContainText('45 of 107 MB');
+  await expect(card.locator('.hwl-sub')).toContainText('works offline');
+  await page.evaluate(()=>__send({type:'progress',loaded:30000000,total:112197632})); // a smaller number (a new file starting) never sends it back
+  await expect(card.locator('.hwl-pct')).toHaveText('42%');
+  await page.evaluate(()=>__send({type:'progress',loaded:112197632,total:112197632}));
+  await expect(card.locator('.hwl-stage')).toHaveText('Getting it ready…');
+  await expect(card.locator('.hwl-pct')).toHaveText('100%');
+  const b=await card.boundingBox(),vh=page.viewportSize().height,top=await page.locator('.top').boundingBox();
+  expect(b.y).toBeGreaterThan(top.y+top.height);expect(b.y+b.height).toBeLessThanOrEqual(vh);
+  expect(await page.evaluate(()=>+getComputedStyle(document.getElementById('hwLoad')).zIndex)).toBeGreaterThan(100); // never behind the sheet
+  await page.evaluate(()=>__send({type:'ready',device:'wasm'}));
+  await expect(card).toBeHidden();
+});
+// regression: the card used to depend on a 'downloaded before' flag shared with the main site (one origin), while each
+// site keeps its own copy of the model, so the beta downloaded with no % at all after the main site had
+test('the card shows the download even when the main site already downloaded its own copy',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:10e6,total:100e6}}),20)}};return w}});
+  await openApp(page,{raw:{'hwModelCached.r8':'1'}});
+  await page.evaluate(()=>HW.setOn(true));
+  await expect(page.locator('#hwLoad .hwl-pct')).toHaveText('10%');
+});
+// while Check reads the page, the same card says which line it's on
+test('reading your writing: the card follows the lines, then goes',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){const send=(d,t)=>setTimeout(()=>w.onmessage&&w.onmessage({data:d}),t);
+      if(m.type==='load')send({type:'ready',device:'wasm'},5);
+      if(m.type==='check'){m.lines.forEach((_,i)=>send({type:'line',id:m.id,i,text:m.expected,ok:null},300+i*300));send({type:'result',id:m.id,texts:m.lines.map(()=>m.expected),oks:m.lines.map(()=>true),ms:9,device:'wasm'},300+m.lines.length*300)}}};return w}});
+  await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(100);
+  await stroke(page,'pen',0);await stroke(page,'pen',2);
+  await page.locator('#hwDone').click();
+  await expect(page.locator('#hwLoad.read')).toBeVisible();
+  await expect(page.locator('#hwLoad .hwl-stage')).toContainText(/Reading your writing… line \d of \d|Checking against your essay/);
+  await expect(page.locator('#hwLoad .hwl-sub')).toContainText('Nothing is uploaded');
+  await page.waitForFunction(()=>phase==='ok'||phase==='review'||phase==='fail');
+  await expect(page.locator('#hwLoad')).toBeHidden();
 });
 
 test('handwriting counts towards progress, but only its own statistics change (typing stats untouched)',async({page})=>{
@@ -214,14 +257,12 @@ test('after marking, the pen turns into a red marking pen whose ink is never rea
   expect(await page.evaluate(()=>HW._lines().length)).toBe(1); // only the black writing counts
 });
 
-test('reports from handwriting include pictures of the lines; samples (once switched on) go signed in or out, and stop when switched off',async({page})=>{
+test('reports from handwriting include pictures of the lines; samples (on by default on the beta) go signed in or out, and stop when switched off',async({page})=>{
   const posts=[];
   await page.route('**/rest/v1/feedback',async route=>{posts.push({...JSON.parse(route.request().postData()),_auth:route.request().headers().authorization});await route.fulfill({status:201,body:''})});
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>null;HW.setOn(true)}); // signed out
-  // opt-in on the main site: switched on in Settings
-  await page.evaluate(()=>openSettings('app'));await page.locator('#hwSampleRow').click();await page.keyboard.press('Escape');
-  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('on');
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe(null); // nothing chosen: the beta's default (on)
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForFunction(()=>HW._lastReport()&&HW._lastReport().images.length===1);
   // signed out: the sample is still sent, anonymously (with the public key, so no account is attached)
@@ -238,46 +279,34 @@ test('reports from handwriting include pictures of the lines; samples (once swit
   await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
   expect(posts.filter(p=>p.kind==='hw_sample')[1]._auth).toBe('Bearer token');
   expect(posts.find(p=>p.kind==='hw_sample').app_version).toMatch(/^(beta|main) · reader r\d+$/);
-  // switched off in Settings: none
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','off');retry()});
+  // switched off in Settings (App > Privacy): none
+  await page.evaluate(()=>openSettings('app'));await expect(page.locator('#sHwSamples')).toBeChecked();
+  await page.locator('#hwSampleRow').click();await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('off');
+  await page.evaluate(()=>retry());
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForTimeout(800);
   expect(posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
 });
 
-test('samples are opt-in: none is uploaded by default; after a few passes one line offers the switch',async({page})=>{
+test('beta: samples are on by default (Settings shows it), no invitation line, and an explicit "on" from the main site is kept',async({page})=>{
   const posts=[];
   await page.route('**/rest/v1/feedback',async route=>{posts.push(JSON.parse(route.request().postData()));await route.fulfill({status:201,body:''})});
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>'token';HW.setOn(true)});
   await page.evaluate(()=>openSettings('app'));
-  await expect(page.locator('#sHwSamples')).not.toBeChecked();
+  await expect(page.locator('#sHwSamples')).toBeChecked();
   await page.keyboard.press('Escape');
   for(let i=0;i<3;i++){
     await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();
     await page.waitForFunction(n=>S.hw&&S.hw.att===n,i+1);
-    await expect(page.locator('#hwAsk')).toHaveCount(i<2?0:1); // the invitation only after three passed checks
+    await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(i+1); // one sample per check, by default
   }
-  await page.waitForTimeout(800);
-  expect(posts.filter(p=>p.kind==='hw_sample')).toEqual([]); // nothing sent by default
-  await page.locator('#hwAsk label').click(); // "Share my handwriting samples to improve the reader"
-  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('on');
-  await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();
-  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(1);
-  await expect(page.locator('#hwAsk')).toHaveCount(0); // answered: never asked again
-});
-
-test('Pencil markup on the sentence being memorised fades away after a few seconds',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:21,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);for(let i=1;i<10;i++)ev('pointermove',20+i*10);ev('pointerup',120)});
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  expect(await page.evaluate(()=>HW._strokes().length)).toBe(0); // not part of the answer
-  await page.waitForTimeout(3000);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1); // lasts a little longer now
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
+  await expect(page.locator('#hwAsk')).toHaveCount(0); // the main site's invitation never shows on the beta
+  // a student who switched sharing on (e.g. on the main site; one origin) stays on here
+  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','on');retry()});
+  await stroke(page,'pen',0);await page.locator('#hwDone').click();
+  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(4);
 });
 
 test('hint while handwriting reads what is written so far, then shows the word after it',async({page})=>{
@@ -300,24 +329,18 @@ test("the hint's reading keeps every letter (whitespace is tidied, not the lette
   expect(want).toMatch(/s/);expect(read).toBe(want);
 });
 
-test('the download bar shows only the first time; later loads are silent',async({page})=>{
-  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
-    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'progress',loaded:30,total:100}}),10)}};return w}});
+test('already downloaded: a quick start shows nothing; a slow start says it is getting ready, with a %',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.__ready=null;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    const w={onmessage:null,terminate(){},postMessage(m){if(m.type==='load')window.__ready=()=>w.onmessage&&w.onmessage({data:{type:'ready',device:'wasm'}})}};return w}});
   await openApp(page);
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwModelCached.r8','1');HW.setOn(true)});
-  await page.waitForTimeout(400);
+  await page.evaluate(()=>HW.setOn(true));
+  await page.waitForTimeout(500);
+  await expect(page.locator('#hwLoad')).toBeHidden();                       // no bytes arriving and not slow yet: nothing
+  await expect(page.locator('#hwLoad.prepare')).toBeVisible({timeout:4000});  // slow: say so
+  await expect(page.locator('#hwLoad .hwl-stage')).toHaveText('Getting the handwriting reader ready…');
+  await expect(page.locator('#hwLoad .hwl-pct')).toHaveText(/^[0-9]+%$/);
+  await page.evaluate(()=>__ready());
   await expect(page.locator('#hwLoad')).toBeHidden();
-});
-
-test('starting to write the answer clears the markup on the sentence',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:22,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);ev('pointermove',80);ev('pointerup',80)});
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  await stroke(page,'pen',0);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(0);
 });
 
 test('a cloud sync or another tab never wipes what is written on the sheet',async({page})=>{
@@ -395,32 +418,6 @@ test('handwriting says write, not type: recall titles switch with the mode',asyn
   await expect(page.locator('#prompt')).toContainText(/Type the /);
 });
 
-test('the blue markup pen never covers the writing sheet, and a markup stroke always fades',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>{const q=buildQueue(S.g),i=q.findIndex(t=>t.type!=='build');if(i>=0){S.ti=i;loadTask()}HW.setOn(true)});
-  await page.waitForTimeout(400);
-  // the markup layer stops above the paper, so ink started at the very top of the sheet is ink, not markup
-  const geo=await page.evaluate(()=>{const m=document.querySelector('.hwmarkup').getBoundingClientRect(),sh=document.getElementById('hwSheet').getBoundingClientRect();return{mb:m.bottom,st:sh.top}});
-  expect(geo.mb).toBeLessThanOrEqual(geo.st);
-  // a stroke whose pen-up never reaches the canvas (as can happen in Safari) still ends and fades away
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:31,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);ev('pointermove',60);ev('pointermove',120)}); // no pointerup
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
-  // a pen-up delivered to another element ends the stroke too
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(el,n,x)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:32,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev(mk,'pointerdown',20);ev(mk,'pointermove',90);ev(document.body,'pointerup',90)});
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
-  // the paper is only for the answer: a pen-down at its very top is ink, even if it lands inside the markup layer's box
-  const n=await page.evaluate(()=>{const sh=document.getElementById('hwSheet').getBoundingClientRect(),cv=document.getElementById('hwCanvas');
-    const ev=(n,x)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:33,clientX:sh.left+x,clientY:sh.top+3,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',80);ev('pointermove',140);ev('pointerup',140);return[HW._marks().length,HW._strokes().length]});
-  expect(n).toEqual([0,1]);
-});
-
-
 test('the paper fills the screen under the pinned toolbar in portrait and landscape, with the same line spacing in both',async({page})=>{
   await fakeReader(page);
   const fits=async()=>page.evaluate(async()=>{await new Promise(r=>setTimeout(r,400));HW._fitHeight();
@@ -458,4 +455,21 @@ test('finished lines are read in the background while writing (unless the iPad i
   await page.evaluate(()=>HW._pre());
   await expect.poll(()=>page.evaluate(()=>__hwMsgs.filter(t=>t==='encode').length)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>__hwMsgs.filter(t=>t==='preread').length)).toBe(1);
+});
+
+test('no markup pen: the Pencil on the sentence draws nothing; a stroke begun just above the paper writes on it',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
+  expect(await page.locator('.hwmarkup').count()).toBe(0);
+  // on the sentence: nothing
+  await page.evaluate(()=>{const p=document.getElementById('prompt').getBoundingClientRect();
+    const ev=(n,x)=>document.elementFromPoint(p.left+x,p.top+4).dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:21,clientX:p.left+x,clientY:p.top+4,pressure:.5,bubbles:true,cancelable:true}));
+    ev('pointerdown',20);ev('pointermove',80);ev('pointerup',80)});
+  expect(await page.evaluate(()=>HW._strokes().length)).toBe(0);
+  // just above the top of the paper: ink on the paper (at its top edge)
+  const pts=await page.evaluate(()=>{const sh=document.getElementById('hwSheet').getBoundingClientRect(),cv=document.getElementById('hwCanvas');
+    const ev=(el,n,x,y)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:33,clientX:sh.left+x,clientY:y,pressure:.5,buttons:1,bubbles:true,cancelable:true}));
+    ev(document.body,'pointerdown',80,sh.top-20);ev(cv,'pointermove',140,sh.top+10);ev(cv,'pointerup',140,sh.top+10);
+    return HW._strokes().map(s=>s.pts.length)});
+  expect(pts.length).toBe(1);
 });

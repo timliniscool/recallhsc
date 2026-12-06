@@ -1,5 +1,5 @@
 'use strict';
-/* Handwriting on the main site: who gets it by default (tablets yes; phones and computers no, with a switch), that the
+/* Handwriting (beta, as on the main site): who gets it by default (tablets yes; phones and computers no, with a switch), that the
    student's own choice wins and is remembered, palm rejection, and that typing-only students never download the
    handwriting model or its runtime. */
 const {test,expect}=require('@playwright/test');
@@ -51,17 +51,24 @@ test.describe('the device rule',()=>{
   });
 });
 
-test('desktop: off by default, with a working switch in the Panels menu (Modes), the ⋯ menu and Settings, and back off',async({browser})=>{
+test('desktop: off by default, with a working switch in the mode switcher, the ⋯ menu, Settings and the palette, and back off',async({browser})=>{
   const {ctx,page}=await open(browser,{userAgent:UA.windows,viewport:{width:1366,height:768}});
   await expect(page.locator('#hwOffer')).toBeHidden(); // no popup on computers
-  await page.locator('#btnPanels').click();
+  await page.locator('#modeBtn').click();
   await expect(page.locator('#mHwT')).not.toBeChecked();
   await page.locator('label:has(#mHwT)').click();
   await expect(page.locator('#hwPad')).toBeVisible();
   await expect(page.locator('#mHwT')).toBeChecked();
+  await expect(page.locator('#modeMenu')).toBeVisible(); // a switch: the menu stays open
   await page.locator('label:has(#mHwT)').click();
   await expect(page.locator('#hwPad')).toBeHidden();
-  await page.mouse.click(5,700); // close the menu
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modeMenu')).toBeHidden();
+  // the palette (Ctrl K) has it too
+  await page.keyboard.press('Control+k');await page.locator('#cmdkInput').fill('write by hand');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#hwPad')).toBeVisible();
+  await page.evaluate(()=>HW.setOn(false));
   // the ⋯ menu (narrow windows) has the same switch
   await page.setViewportSize({width:600,height:900});
   await page.locator('#btnMore').click();
@@ -76,8 +83,8 @@ test('desktop: off by default, with a working switch in the Panels menu (Modes),
   await expect(page.locator('#mHw')).toHaveText('Switch to typing');
   await page.locator('#mHw').click();
   await expect(page.locator('#typebox')).toBeVisible();
-  // Settings: the same switch
-  await page.evaluate(()=>openSettings('app'));
+  // Settings > Study: the same switch, next to "Answer by"
+  await page.evaluate(()=>openSettings('study'));
   await expect(page.locator('#hwRow')).toBeVisible();
   await expect(page.locator('#sHw')).toBeEnabled();
   await expect(page.locator('#sHw')).not.toBeChecked();
@@ -104,11 +111,11 @@ test("the student's own choice wins over the default and is remembered (both way
   await ctx.close();
 });
 
-test('phone: typing, and no handwriting entry in the ⋯ menu',async({browser})=>{
+test('phone: typing, and no handwriting entry in the ⋯ menu or the mode switcher',async({browser})=>{
   const {ctx,page}=await open(browser,{userAgent:UA.iphone,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
   expect(await state(page)).toEqual(['phone',false]);
   await expect(page.locator('#hwOffer')).toBeHidden();
-  expect(await page.evaluate(()=>$('mHw').hidden)).toBe(true);
+  expect(await page.evaluate(()=>[$('mHw').hidden,document.querySelector('.mhw').hidden])).toEqual([true,true]);
   await ctx.close();
 });
 
@@ -207,4 +214,33 @@ test.describe('typing-only students download nothing extra',()=>{
     await expect.poll(()=>urls.filter(u=>heavy.test(u)).length,{timeout:20000}).toBeGreaterThan(0);
     await ctx.close();
   });
+});
+
+/* Regression: live beta (revision 2 with the old iPad-only code) looked as if it had no handwriting on an iPad. It
+   was off unless switched on, its only invitation (the popup) is suppressed by the 'essayRecall2.hwOffer' key that
+   the main site shares on the same origin, and its switch was buried in Settings > App. Now: on by default on a
+   tablet whatever the main site left behind, with the switch in Settings > Study and the mode switcher. */
+test('iPad with keys left by the main site (popup dismissed, pen seen, no choice): the sheet is there, draws, and Check reads it',async({browser})=>{
+  const ctx=await browser.newContext({userAgent:UA.ipadMac,hasTouch:true,viewport:{width:1180,height:820}});const page=await ctx.newPage();
+  await page.addInitScript(()=>{const Real=window.Worker;window.Worker=function(url,opts){if(!String(url).includes('hw.worker'))return new Real(url,opts);
+    const w={onmessage:null,onerror:null,terminate(){},postMessage(m){const send=d=>setTimeout(()=>w.onmessage&&w.onmessage({data:d}),5);
+      if(m.type==='load')send({type:'ready',device:'wasm'});
+      if(m.type==='check'){const t=[m.expected];send({type:'line',id:m.id,i:0,text:m.expected,ok:true});setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'result',id:m.id,texts:t,oks:[true],ms:5,device:'wasm'}}),15)}}};return w}});
+  await openApp(page,{raw:{hwOffer:'no',penSeen:'1',betaInvite:'no'}});
+  await expect(page.locator('#hwPad')).toBeVisible();
+  const sheet=await page.locator('#hwSheet').boundingBox();expect(sheet.height).toBeGreaterThan(300);
+  await expect(page.locator('#hwDone')).toBeVisible();
+  // the switch is where people look: Settings > Study, and the mode switcher
+  await page.locator('#modeBtn').click();await expect(page.locator('#mHwT')).toBeChecked();await page.keyboard.press('Escape');
+  await page.evaluate(()=>openSettings('study'));await expect(page.locator('#hwRow')).toBeVisible();await expect(page.locator('#sHw')).toBeChecked();
+  await page.keyboard.press('Escape');
+  // a pen stroke draws; a finger after the pen doesn't; Check reads and marks it
+  const draw=(type,id,y)=>page.evaluate(([type,id,y])=>{const cv=$('hwCanvas'),r=cv.getBoundingClientRect();
+    const ev=(n,x)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:type,pointerId:id,width:type==='touch'?8:1,height:type==='touch'?8:1,button:n==='pointermove'?-1:0,clientX:r.left+x,clientY:r.top+y,pressure:.5,bubbles:true,cancelable:true}));
+    ev('pointerdown',60);for(let i=1;i<8;i++)ev('pointermove',60+i*20);ev('pointerup',220)},[type,id,y]);
+  await draw('pen',2,60);await draw('touch',3,140);
+  expect(await page.evaluate(()=>HW._strokes().map(s=>s.kind))).toEqual(['pen']);
+  await page.locator('#hwDone').click();
+  await page.waitForFunction(()=>phase==='ok'||phase==='review');
+  await ctx.close();
 });
