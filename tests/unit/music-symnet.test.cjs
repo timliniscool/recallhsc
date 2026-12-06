@@ -172,3 +172,28 @@ test('group repair: a group that reads poorly as one symbol is split when its pa
   assert.equal(out.length,3);assert.ok(out.includes(one));
   assert.deepEqual(out.filter(g=>g!==one).map(g=>g.strokeIdx).sort(),[[0],[1]]);
 });
+
+test('a stem and its beam drawn in one stroke are cut at the corner before grouping; a head and stem in one stroke are not',()=>{
+  const line=(x0,y0,x1,y1,k=12)=>Array.from({length:k+1},(_,i)=>[x0+(x1-x0)*i/k,y0+(y1-y0)*i/k]);
+  const stemBeam=line(10,3,10,0).concat(line(10,0,12,-.3).slice(1));
+  const loop=[];for(let a=0;a<=16;a++){const th=a/16*Math.PI*2;loop.push([10+.5*Math.cos(th),3+.35*Math.sin(th)])}
+  const headStem=loop.concat(line(10.5,3,10.5,0).slice(1));
+  const r=sym._.cutCorners([stemBeam,headStem]);
+  assert.equal(r.S.length,3);assert.deepEqual(r.from,[0,0,1]);
+  const b=r.S.slice(0,2).map(st=>{const xs=st.map(p=>p[0]),ys=st.map(p=>p[1]);return[Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)]});
+  assert.ok(b[0][0]<.3&&b[0][1]>2.5,JSON.stringify(b));assert.ok(b[1][0]>1.8&&b[1][1]<.6,JSON.stringify(b));
+});
+test('tremolo slashes across a stem are found in a group (even when the stem is gone over twice)',()=>{
+  const stem=[[10,4],[10.02,2],[10.01,0],[10.05,1],[10.03,3.9]],slash=y=>[[9.6,y+.3],[10.1,y],[10.5,y-.25]],head=[[9.4,3.8],[10,3.6],[9.5,4.1],[9.9,4]];
+  const g={strokes:[head,stem,slash(1),slash(1.6)],strokeIdx:[0,1,2,3]};
+  assert.deepEqual(sym._.tremOf(g),[2,3]);
+});
+test('unlikely labels: a dynamic inside the stave and a rest whose upright meets a beam are scored by their best likely label',()=>{
+  const C=LABELS.classes,probs=k=>{const p=C.map(()=>.001);p[C.indexOf(k)]=.9;p[C.indexOf('quarter_note')]=.05;return p};
+  const staff={top:0,bottom:4},g=(lab,strokes)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of strokes)for(const [a,b] of p){x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b)}return{strokes,strokeIdx:strokes.map((_,i)=>i),bbox:{x0,y0,x1,y1},r:{label:lab,probs:probs(lab)}}};
+  const inStave=g('dyn_mf',[[[1,1.5],[2,2.5]],[[1.5,1.6],[2.2,2]]]),below=g('dyn_mf',[[[1,5.5],[2,6.5]],[[1.5,5.6],[2.2,6]]]);
+  assert.ok(sym._.unlikely(inStave,[inStave],staff,C));assert.equal(sym._.unlikely(below,[below],staff,C),null);
+  const rest=g('rest_eighth',[[[5,1],[5.6,1.4]],[[5.5,.5],[5.52,3]]]),beam=g('beam',[Array.from({length:41},(_,i)=>[3+i*.1,3.1-i*.005])]);
+  assert.ok(sym._.unlikely(rest,[rest,beam],staff,C));
+  const lone=g('rest_eighth',[[[5,1],[5.6,1.4]],[[5.5,.5],[5.52,3]]]);assert.equal(sym._.unlikely(lone,[lone],staff,C),null);
+});

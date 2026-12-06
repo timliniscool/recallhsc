@@ -475,6 +475,11 @@ function toRecog(mg,pick,r,ctx){
   // one symbol; a long upright swept in with it (a barline the bars of a sharp cross) goes back to the rules
   const one=label=>{const long=ps.filter(p=>isStem(p)&&p.bb.h>=3.4),rest=ps.filter(p=>!long.includes(p));if(!rest.length)return null;
     return[mk(rest,{label,prob,model:{acc:K.acc,rest:K.rest}}),...(long.length?ruled(long.map(p=>p.pts),long.map(p=>p.si)):[])]};
+  // a dynamic, digit or word read INSIDE the stave, small enough to be an accidental: dynamics and words sit above or below
+  // the stave, so it may be a hurried accidental (a double flat read as "mp", a flat as a 6). recog.js takes it as an
+  // accidental only if it stands just left of a head at about the same height
+  if(K.k==='mark'&&mg.st&&/^(dyn_|digit_|other|text)/.test(pick.label)){const b=mg.bbox,cy=(b.y0+b.y1)/2,t=mg.st.top;
+    if(cy>t-.3&&cy<t+4.3&&b.x1-b.x0<=2.2&&b.y1-b.y0<=3.2){const o=one('mark');if(o)o[0]._cls.model.accLike=true;return o}}
   if(K.k==='dot'||K.k==='acc'||K.k==='rest'||K.k==='mark'||K.k==='flag')return one(RECOG_LABEL[K.k]);
   // a head and stem drawn in one go: cut the straight upright run out of the stroke so it can be the stem
   if((K.stem||K.k==='stem')&&!ps.some(isStem))splitStem(ps);
@@ -501,6 +506,13 @@ function toRecog(mg,pick,r,ctx){
   const top=mg.st?mg.st.top:null,ledg=top==null?[]:others.filter(p=>p.bb.w>=.8&&p.bb.h<=.4&&p.bb.h<=.4*p.bb.w&&(p.bb.cy<top-.6||p.bb.cy>top+4.6));
   const oth=ledg.length<others.length?others.filter(p=>!ledg.includes(p)):others;if(oth===others)ledg.length=0;
   let heads=pickHeads(r.heads,oth.length?oth:ps,ctx.chord);const headP=[],flagP=[],rest=[];
+  // no peak on the ink beside the stem, but one at an end of the stem itself: the head drawn in the same stroke as its
+  // stem (cut out below)
+  if(!heads.length&&stem&&oth.length&&prob>=.8)heads=pickHeads(r.heads,ps,1).filter(h=>Math.abs(h.x-stem.bb.cx)<=.9&&Math.min(Math.abs(h.y-stem.bb.y0),Math.abs(h.y-stem.bb.y1))<=.8);
+  // a chord's heads share the root end of the stem: a heat-map peak at the free end (nearer it than the root, within
+  // 1.2) is a beam or flag swept into the group, not a second head. The root is the end nearer the strongest peak
+  if(stem&&heads.length>1){const e0=stem.bb.y0,e1=stem.bb.y1,root=Math.abs(heads[0].y-e0)<=Math.abs(heads[0].y-e1)?e0:e1,fr=root===e0?e1:e0;
+    heads=heads.filter((h,k)=>!k||!(Math.abs(h.y-fr)<Math.abs(h.y-root)&&Math.abs(h.y-fr)<1.2))}
   const hy=heads.length?heads.reduce((a,h)=>a+h.y,0)/heads.length:(R.bbox(oth.flatMap(p=>p.pts)).cy||0);
   const free=stem?(Math.abs(stem.bb.y0-hy)>Math.abs(stem.bb.y1-hy)?stem.bb.y0:stem.bb.y1):0;
   for(const p of oth){
@@ -510,6 +522,11 @@ function toRecog(mg,pick,r,ctx){
     else if(stem&&flags&&prob>=.9&&p.bb.cx>=stem.bb.cx-.3&&p.bb.x0<=stem.bb.cx+1&&Math.abs(p.bb.cy-free)<Math.abs(p.bb.cy-hy))flagP.push(p);
     else rest.push(p);
   }
+  // the head drawn in the same stroke as its stem (a quick loop at the top, then straight down): the upright run took the
+  // head's ink with it. The model is sure of the note and its peak sits at one end of the stem: that end of the stroke is the head
+  if(!headP.length&&stem&&heads.length&&prob>=.8){const h=heads[0];
+    if(Math.abs(h.x-stem.bb.cx)<=.9&&Math.min(Math.abs(h.y-stem.bb.y0),Math.abs(h.y-stem.bb.y1))<=.8){const hp=stem.pts.filter(q=>Math.hypot(q[0]-h.x,q[1]-h.y)<=.55);
+      if(hp.length>=2)headP.push({pts:hp,bb:R.bbox(hp),len:plen(hp),si:stem.si})}}
   if(!headP.length)return null;
   // tremolo slashes across the stem's free half (short, thin, slanted strokes the stem passes through; often gone over
   // twice, so thin rather than straight): a mark, not heads or a beam for the rules (a written tremolo is not part of
@@ -533,7 +550,19 @@ function toRecog(mg,pick,r,ctx){
 
 /* ---------- reading with the model ---------- */
 // classify every group, one batch per stave. Returns the plan read() turns into recog groups.
-async function analyse(net,S,L,exp){
+// a stem and its beam drawn in one go (straight up or down, then straight across, or the other way): cut at the corner,
+// so the grouping sees a stem and a beam as if the pen had been lifted (else the beam ties the next note into the group).
+// Returns the strokes and, for each, the index of the stroke it came from
+function cutCorners(S){const out=[],from=[];
+  const V=p=>p.bb.h>=1.5&&p.bb.w<=.6&&R.straightness(p.pts)>.85,F=p=>p.bb.w>=1.2&&p.bb.h<=.7*p.bb.w&&R.straightness(p.pts)>.85;
+  S.forEach((st,i)=>{const ps=st.length>=8?R.segment(st).map(q=>({pts:q,bb:R.bbox(q)})):null;
+    if(!ps||ps.length<2){out.push(st);from.push(i);return}
+    let cur=ps[0].pts.slice();for(let k=1;k<ps.length;k++){const a=ps[k-1],b=ps[k];
+      if((V(a)&&F(b))||(F(a)&&V(b))){out.push(cur);from.push(i);cur=b.pts.slice()}else cur=cur.concat(b.pts.slice(1))}
+    out.push(cur);from.push(i)});
+  return{S:out,from}}
+async function analyse(net,S0,L,exp){
+  const cc=cutCorners(S0),S=cc.S;
   const tg=now(),mgs=groupStrokes(S,undefined,L.systems.flatMap(sy=>sy.staves.map(st=>st.top))),groupMs=+(now()-tg).toFixed(1),byStave=new Map(),timing=[];
   for(const g of mgs){const cx=(g.bbox.x0+g.bbox.x1)/2,cy=(g.bbox.y0+g.bbox.y1)/2,f=R.staffOf(L,cx,cy);
     if(!f||f.d>6||cx<f.sy.prefix-.2)continue; // ignored by the reader anyway (clef/key/time area, far away)
@@ -546,7 +575,8 @@ async function analyse(net,S,L,exp){
     if(fixed!==gs){const keep=new Set(gs);out=out.filter(g=>!keep.has(g)).concat(fixed)}
     timing.push({stave:k,groups:fixed.length,ms:+(now()-t0).toFixed(1)})}
   out.sort((a,b)=>a.bbox.x0-b.bbox.x0);
-  return{mgs:out,timing,groupMs,n:S.length};
+  for(const g of out)g.origIdx=[...new Set(g.strokeIdx.map(j=>cc.from[j]))];
+  return{mgs:out,timing,groupMs,n:S.length,from:cc.from};
 }
 const cloneR=r=>Object.assign({},r,{probs:r.probs.slice(),top3:r.top3.slice()});
 /* group repair: a group the grouping got wrong (two notes swept together, a note with its accidental or a neighbour's
@@ -568,16 +598,37 @@ function splitsOf(g){
   for(const t of info)if(Math.max(t.w,t.h)<.5)push([t],info.filter(x=>x!==t));
   return out;
 }
+// a label the group's place makes unlikely: a dynamic inside the stave (dynamics go below it), or a rest one of whose
+// upright strokes ends where a beam starts or stops (rests are never beamed: a note merged with its neighbours).
+// Such a group is tried in parts even when the classifier is sure, and the whole is scored by its best likely label
+function unlikely(g,gs,staff,C){const b=g.bbox,cy=(b.y0+b.y1)/2,l=g.r.label;
+  if(/^dyn_/.test(l))return cy>staff.top+.3&&cy<staff.bottom-.3?(i=>/^dyn_/.test(C[i])):null;
+  if(/^rest_/.test(l)&&g.strokeIdx.length>1){const ups=g.strokes.map(st=>R.bbox(st)).filter(q=>q.h>=1.6&&q.w<=.6);
+    const beams=gs.filter(o=>o!==g&&o.r&&/^beam/.test(o.r.label));
+    // the beam meets the upright within a staff space of either end
+    if(ups.some(q=>beams.some(o=>o.strokes.some(st=>st.some(p=>p[0]>=q.x0-.3&&p[0]<=q.x1+.3&&((p[1]>=q.y0-.5&&p[1]<=q.y0+1)||(p[1]>=q.y1-1&&p[1]<=q.y1+.5)))))))return i=>/^rest_/.test(C[i])}
+  return null}
 async function repair(net,gs,staff){
+  const C=net.labels.classes;
+  for(const g of gs){g.unl=null;if(g.r){const bad=unlikely(g,gs,staff,C);if(bad){let p=0;g.r.probs.forEach((q,i)=>{if(!bad(i)&&q>p)p=q});g.unl=Math.max(p,1e-6)}}}
   let cur=gs;const ts=net.labels.classes.indexOf('timesig_stack'),part=r=>{let b=0;r.probs.forEach((p,i)=>{if(i!==ts&&p>b)b=p});return Math.max(b,1e-9)};
+  // a part's classification depends only on its strokes: each set of strokes is classified once per read (the second
+  // round tries the groups the first round kept again, with the same cuts)
+  const seen=new Map(),key=g=>g.strokeIdx.slice().sort((p,q)=>p-q).join(',');
+  for(const g of gs)if(g.raw)seen.set(key(g),g.raw);
   for(let round=0;round<SPLIT_ROUNDS;round++){
     const cand=[];
-    for(const g of cur)if(g.r&&g.r.prob<SPLIT_TRY)for(const [a,b] of splitsOf(g))cand.push({g,A:subGroup(g,a),B:subGroup(g,b)});
+    // (not a word, dynamic, hairpin or ornament wholly above or below the stave: splitting it cannot give a note, and
+    // skipping it saves classifier time)
+    for(const g of cur)if(g.r&&(g.r.prob<SPLIT_TRY||g.unl)&&!((g.bbox.y0>staff.bottom+.6||g.bbox.y1<staff.top-.6)&&/^(dyn_|text|other|cresc|dim|fermata|accent|tie|digit)/.test(g.r.label)))for(const [a,b] of splitsOf(g))cand.push({g,A:subGroup(g,a),B:subGroup(g,b)});
     if(!cand.length)break;
-    const parts=cand.flatMap(c=>[c.A,c.B]),raw=await classifyBatch(net,parts);
+    const parts=cand.flatMap(c=>[c.A,c.B]),todo=[],tk=[];
+    for(const p of parts){const k=key(p);if(!seen.has(k)&&!tk.includes(k)){tk.push(k);todo.push(p)}}
+    (await classifyBatch(net,todo)).forEach((r,i)=>seen.set(tk[i],r));
+    const raw=parts.map(p=>cloneR(seen.get(key(p))));
     // the stave context for the parts, as if each part stood among the other groups
     const all=cur.concat(parts),ctx=applyStaffContext(cur.map(g=>cloneR(g.raw)).concat(raw.map(cloneR)),all,staff,net.labels).slice(cur.length);
-    cand.forEach((c,i)=>{c.A.r=ctx[2*i];c.A.raw=raw[2*i];c.B.r=ctx[2*i+1];c.B.raw=raw[2*i+1];c.gain=Math.log(part(c.A.r))+Math.log(part(c.B.r))+SPLIT_COST-Math.log(c.g.r.prob)});
+    cand.forEach((c,i)=>{c.A.r=ctx[2*i];c.A.raw=raw[2*i];c.B.r=ctx[2*i+1];c.B.raw=raw[2*i+1];c.gain=Math.log(part(c.A.r))+Math.log(part(c.B.r))+SPLIT_COST-Math.log(c.g.unl||c.g.r.prob)});
     const best=new Map();for(const c of cand)if(c.gain>0&&(!best.has(c.g)||c.gain>best.get(c.g).gain))best.set(c.g,c);
     if(!best.size)break;
     cur=cur.flatMap(g=>best.has(g)?[best.get(g).A,best.get(g).B]:[g]);
@@ -588,11 +639,21 @@ async function repair(net,gs,staff){
 function dashHead(g,all){const b=g.bbox;if(b.x1-b.x0>=1.3)return false;
   return all.some(o=>o!==g&&o.strokes.some(st=>{let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const q of st){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
     if(y1-y0<1.5||x1-x0>.6)return false;const cx=(x0+x1)/2;return cx>=b.x0-.4&&cx<=b.x1+.4&&Math.min(Math.abs(y0-(b.y0+b.y1)/2),Math.abs(y1-(b.y0+b.y1)/2))<=.7}))}
+// the strokes of a group (their positions in it) that are tremolo slashes: short, thin, slanted, crossing the interior of a
+// tall narrow stroke of the same group (a stem, even one gone over twice)
+function tremOf(g){const B=g.strokes.map(st=>R.bbox(st)),tall=B.filter(b=>b.h>=2.5&&b.w<=.6),out=[];if(!tall.length)return out;
+  g.strokes.forEach((st,k)=>{const b=B[k];if(tall.includes(b))return;const L=Math.hypot(b.w,b.h),a=Math.atan2(b.h,b.w)*180/Math.PI;
+    if(L>=.45&&L<=1.9&&a>=8&&a<=60&&thinness(st)<.25&&tall.some(t=>b.x0<t.cx-.15&&b.x1>t.cx+.15&&b.cy>t.y0+.3&&b.cy<t.y1-.3))out.push(k)});
+  return out}
 function build(plan,exp){
   const out=[],stats={model:0,rules:0,parts:[]},cache={};
   for(const g of plan.mgs){
     let gs=null;
-    if(g.r){const s=g.st.s,ex=cache[s]||(cache[s]=expectedOf(exp,s)),pick=choose(g.r,ex.E);
+    if(g.r){const s=g.st.s,ex=cache[s]||(cache[s]=expectedOf(exp,s));let pick=choose(g.r,ex.E);
+      // an unsure stemless "head" just left of a sure stemmed note, at about its head's height, that could be an
+      // accidental: the accidental (it stands where the note's accidental goes; a head there would crowd the note)
+      if(pick&&/^notehead_/.test(pick.label)&&g.r.prob<SURE){const acc=g.r.top3.find(c=>/^(sharp|flat|natural)$/.test(c.label)&&c.prob>=.2),b=g.bbox,cy=(b.y0+b.y1)/2;
+        if(acc&&plan.mgs.some(o=>o!==g&&o.r&&o.r.prob>=.9&&/^(quarter|half|eighth|sixteenth)_note$/.test(o.r.label)&&o.r.heads.length&&o.bbox.x0>=b.x1-.6&&o.bbox.x0<=b.x1+1.2&&o.r.heads.some(h=>h.x>b.x1-.2&&h.x<b.x1+1.6&&Math.abs(h.y-cy)<=1)))pick=acc}
       if(pick)gs=toRecog(g,pick,g.r,ex);
       // the model is sure it is none of the music symbols (a word, "tr", 8va, a bracket): a mark, not a note for the rules
       if(!gs&&(g.r.label==='other'||g.r.label==='text')&&g.r.prob>=.85)gs=toRecog(g,{label:'other',prob:g.r.prob},g.r,ex);
@@ -601,9 +662,18 @@ function build(plan,exp){
       else if(!gs&&g.r.label==='tie_slur'&&g.r.prob>=.9&&!dashHead(g,plan.mgs)){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'longcurve',prob:g.r.prob,model:{}})]}
       // a ledger line (short and flat; often gone over twice, so not straight end to end): a line for the rules' ledger
       // count, not a curve
+      // sure it is a barline (it spans the stave, no head at its ends) but slanted or wobbly: an upright line for the
+      // rules' barlines, not a rest or a head
+      else if(!gs&&g.r.label==='barline'&&g.r.prob>=.8&&g.strokeIdx.length===1){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'vline',prob:g.r.prob})]}
       else if(!gs&&g.r.label==='ledger_line'&&g.r.prob>=.5&&g.bbox.y1-g.bbox.y0<=.45&&g.bbox.x1-g.bbox.x0>=.7){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'hline',prob:g.r.prob})]}
       stats.parts.push({label:g.r.label,prob:+g.r.prob.toFixed(3),used:gs?(pick?pick.label:gs[0]._cls.label):null})}
-    if(gs){stats.model++;out.push(...gs)}else{stats.rules++;out.push(...ruled(g.strokes,g.strokeIdx))}
+    if(gs){stats.model++;out.push(...gs)}
+    else{stats.rules++;const tr=tremOf(g);
+      // left to the rules, with tremolo slashes across a stem: the slashes are a mark, the rest is read without them
+      if(tr.length&&tr.length<g.strokeIdx.length){const keep=g.strokeIdx.filter((_,k)=>!tr.includes(k));
+        out.push(...ruled(keep.map(i=>g.strokes[g.strokeIdx.indexOf(i)]),keep));
+        out.push(mk(tr.flatMap(k=>R.segment(g.strokes[k]).map(q=>({pts:q,bb:R.bbox(q),len:plen(q),si:g.strokeIdx[k]}))),{label:'mark',prob:.6,model:{}}))}
+      else out.push(...ruled(g.strokes,g.strokeIdx))}
   }
   out.forEach((g,i)=>{g.i=i});out.sort((a,b)=>a.ord-b.ord||a.i-b.i);
   return{groups:out,stats};
@@ -738,7 +808,7 @@ async function classifyCareful(net,groups){
     return Object.assign({},r0,{probs,top3,label:top3[0].label,prob:top3[0].prob})});
 }
 const api={readInk,readSig,classifyCareful:(g)=>classifyCareful(NET,g),load,init,_reset(){NET=LOADING=FAILED=last=GROUPING=null},grouping:()=>!!GROUPING,status:()=>NET?'ready':FAILED?'failed':LOADING?'loading':'idle',get last(){return last},rev:MODEL_REV,
-  _:{render,groupStrokes,classifyBatch,applyStaffContext,expectedOf,choose,toRecog,KIND,build,analyse,repair}};
+  _:{render,groupStrokes,classifyBatch,applyStaffContext,expectedOf,choose,toRecog,KIND,build,analyse,repair,cutCorners,tremOf,unlikely}};
 M.symnet=api;
 if(typeof self!=='undefined')self.MusicSymNet=api;
 })(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});

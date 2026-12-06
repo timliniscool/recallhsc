@@ -91,3 +91,42 @@ test('a grace note (a slashed quaver just before a note) is not read as a note o
   const r=M.readInk(s.concat([head,stem,slash]),L,f,{hint:'a'}),m=M.match(f,r.fig);
   assert.equal(m.pct,100,JSON.stringify(r.fig.staves[0].bars));
 });
+
+// hand-drawn pieces for the tests below (staff spaces; y grows downwards)
+const headAt=(x,y)=>{const q=[];for(let a=0;a<9;a++)q.push([x+(a%2?.45:-.45),y-.3+a*.075]);return q};
+const lineP=(x0,y0,x1,y1,k=10)=>Array.from({length:k+1},(_,i)=>[x0+(x1-x0)*i/k,y0+(y1-y0)*i/k]);
+const yOf=(f,L,step,oct)=>L.systems[0].staves[0].top+4-M.posOf(n(step,oct),'treble')/2;
+test('two close notes, each on its own stem, are two notes, not a chord',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('q',[n('F',5)]),ev('q',[n('E',5)])]]}]});
+  const L=M.padLayout(f).L,x=L.systems[0].bars[0].x0+4,yF=yOf(f,L,'F',5),yE=yOf(f,L,'E',5);
+  // stems down on the left of the heads; the second note only 1 staff space right of the first
+  const s=[headAt(x,yF),lineP(x-.5,yF+.1,x-.5,yF+3.2),headAt(x+1,yE),lineP(x+.55,yE+.1,x+.55,yE+3.2)];
+  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).pct,100,JSON.stringify(r.fig.staves[0].bars));
+});
+test('a beam drawn a little short of the second stem still beams both quavers',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('8',[n('B',4)]),ev('8',[n('C',5)]),ev('q',[n('D',5)])]]}]});
+  const L=M.padLayout(f).L,x=L.systems[0].bars[0].x0+3,yB=yOf(f,L,'B',4),yC=yOf(f,L,'C',5),yD=yOf(f,L,'D',5);
+  const s=[headAt(x,yB),lineP(x+.45,yB-.1,x+.45,yB-3.2),headAt(x+2,yC),lineP(x+2.45,yC-.1,x+2.45,yB-3.2),lineP(x+.45,yB-3.2,x+1.95,yB-3.2),
+    headAt(x+5,yD),lineP(x+5.45,yD-.1,x+5.45,yD-3.2)];
+  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).pct,100,JSON.stringify(r.fig.staves[0].bars));
+});
+test('two beams drawn in one go (across, back and across a step lower) make semiquavers',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('16',[n('B',4)]),ev('16',[n('C',5)]),ev('8',null),ev('q',[n('D',5)])]]}]});
+  const L=M.padLayout(f).L,x=L.systems[0].bars[0].x0+3,yB=yOf(f,L,'B',4),yC=yOf(f,L,'C',5),yD=yOf(f,L,'D',5),top=L.systems[0].staves[0].top,te=yB-3.2;
+  const z=lineP(x+.45,te,x+2.45,te).concat(lineP(x+2.45,te,x+.5,te+.6).slice(1),lineP(x+.5,te+.6,x+2.45,te+.6).slice(1));
+  const rest=[[x+3.8,top+1.5],[x+4.2,top+1.6],[x+4.5,top+1.3],[x+3.9,top+3.1]];
+  const s=[headAt(x,yB),lineP(x+.45,yB-.1,x+.45,te),headAt(x+2,yC),lineP(x+2.45,yC-.1,x+2.45,te),z,rest,headAt(x+6,yD),lineP(x+6.45,yD-.1,x+6.45,yD-3.2)];
+  const r=M.readInk(s,L,f,{hint:'a'});const bar=r.fig.staves[0].bars[0];
+  assert.deepEqual(bar.filter(e=>!e.rest).slice(0,2).map(e=>e.dur),['16','16'],JSON.stringify(bar));
+});
+test('a classifier-read accidental goes to the head it stands just before, even overlapping it, not the next one',()=>{
+  const f=M.normalise({key:0,time:[2,4],bars:1,staves:[{name:'',clef:'treble',bars:[[ev('q',[n('F',5,1)]),ev('q',[n('G',5)])]]}]});
+  const L=M.padLayout(f).L,x=L.systems[0].bars[0].x0+4,yF=yOf(f,L,'F',5),yG=yOf(f,L,'G',5);
+  // the sharp drawn high, reaching past its head's left edge (just above it); the next note 1.7 staff spaces on
+  const sharp=[lineP(x-.6,yF-1.82,x-.6,yF-.42,6),lineP(x-.2,yF-1.85,x-.2,yF-.45,6),lineP(x-.85,yF-1.6,x+.05,yF-1.7,4),lineP(x-.85,yF-.9,x+.05,yF-1,4)];
+  const s=[headAt(x,yF),lineP(x+.45,yF-.1,x+.45,yF-3.2),...sharp,headAt(x+1.7,yG),lineP(x+2.15,yG-.1,x+2.15,yG-3.2)];
+  const prev=M._recog.getClassifier();
+  M.setClassifier({classify:g=>g.bb.x1<=x+.1&&g.bb.h>1?{label:'acc',prob:.9,model:{acc:1}}:null});
+  let r;try{r=M.readInk(s,L,f,{hint:'a'})}finally{M.setClassifier(prev)}
+  assert.equal(M.match(f,r.fig).pct,100,JSON.stringify(r.fig.staves[0].bars));
+});

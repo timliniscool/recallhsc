@@ -221,7 +221,8 @@ function read(strokes,L,exp,opts){
       if(d>1.0&&!bridge)continue;const sc=(bridge?1:d)+dx*.3+(1-(h.g.prob??1))*.8;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop,bridge}}
     if(best){v.used=true;v.stem=true;if(best.bridge){best.bridge.used=true;if(!best.h.stem)best.h.stem=v;if(best.up)v.bb=Object.assign({},v.bb,{y1:Math.max(v.bb.y1,best.h.y)});else v.bb=Object.assign({},v.bb,{y0:Math.min(v.bb.y0,best.h.y)})}v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
       // a stem shared by a chord: every head along it
-      for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem&&(h===best.h||!vlines.some(o=>o!==v&&o.st&&o.st.si===v.st.si&&Math.abs(o.bb.cx-h.x)<Math.abs(sx-h.x)-.1&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=1)))h.stem=v;}
+      // (not a head by the root that another stem about as near starts from: two close notes, each on its own stem)
+      for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem&&(h===best.h||!vlines.some(o=>o!==v&&o.st&&o.st.si===v.st.si&&(Math.abs(o.bb.cx-h.x)<Math.abs(sx-h.x)-.1||(Math.abs(o.bb.cx-h.x)<=Math.abs(sx-h.x)+.15&&Math.abs(o.bb.cx-sx)>=.5&&Math.abs(h.y-v.end)>Math.abs(h.y-(best.up?v.bb.y1:v.bb.y0))&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=.6))&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=1)))h.stem=v;}
   }
   // a chord's heads all sit at one end of its stem: a "head" at the other (free) end, at its tip, is part of a beam, a flag, a
   // tremolo slash or a tuplet bracket, so it stops being a head and can be read as what it is
@@ -249,11 +250,21 @@ function read(strokes,L,exp,opts){
       if(retrace){g.used=true;g.beam=true;continue}
       // a beam drawn in pieces that overlap at one stem: that stem has this beam once
       const once=s=>live.some(o=>o!==g&&o.hits&&o.hits.includes(s)&&hit.filter(t=>o.hits.includes(t)).length===1&&Math.abs(yAt(g,s.bb.cx)-yAt(o,s.bb.cx))<.3);
-      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;g.hits=hit;for(const s of hit){if(!once(s))s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
+      // one stem reached and a short straight line that stops just short of the next stem's end: a beam drawn a little short
+      if(hit.length===1&&g.bb.w<=1.8&&thinAlong(g)<=.2){const s0=hit[0],far=Math.abs(s0.bb.cx-g.bb.x0)<Math.abs(s0.bb.cx-g.bb.x1)?g.bb.x1:g.bb.x0,dir=Math.sign(far-s0.bb.cx);
+        const s2=stems.find(t=>t!==s0&&t.st.si===s0.st.si&&t.up===s0.up&&(t.bb.cx-far)*dir>-.2&&(t.bb.cx-far)*dir<=.6&&Math.abs(yAt(g,far)-t.end)<=.6);if(s2)hit.push(s2)}
+      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;g.hits=hit;const k=beamLevels(g);
+        // a piece of the same stroke at a height this stem already has a beam at (within .3: the way back of a zigzag) adds none
+        for(const s of hit){const y=yAt(g,s.bb.cx),lv=s.levels||(s.levels=[]);const si=g.pieces.length===1?g.pieces[0].si:null;if(once(s)||(si!=null&&lv.some(v=>v.si===si&&Math.abs(v.y-y)<.3)))continue;lv.push({y,si});s.beams=(s.beams||0)+k;if(hit.length>=2)s.joined=true}
+        for(const s of hit)if(hit.length>=2)s.joined=true;continue}
       if(hit.length===1&&g.label!=='head-filled')g.frag=hit; // a piece of a beam drawn in parts: decided once the groups are known
     }
     if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
       const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
+      // a short straight line from this stem's end that stops just short of the next stem's end (within .6 across and
+      // up or down) is a beam drawn a little short, not a flag: both notes are beamed
+      const s2=s&&!(g.model&&g.model.flags)&&g.bb.w>=.6&&thinAlong(g)<=.2?stems.find(t=>t!==s&&t.st.si===s.st.si&&t.up===s.up&&t.bb.cx>g.bb.x1-.2&&t.bb.cx-g.bb.x1<=.6&&Math.abs(yAt(g,g.bb.x1)-t.end)<=.6):null;
+      if(s2){g.used=true;g.beam=true;g.hits=[s,s2];for(const t of g.hits){t.beams=(t.beams||0)+1;t.joined=true}continue}
       if(s){g.used=true;s.flags=(s.flags||0)+(g.model&&g.model.flags?g.model.flags:(g.bb.h>2.5?2:1));continue}
     }
   }
@@ -288,9 +299,17 @@ function read(strokes,L,exp,opts){
       if(dx>.45&&dx<2.6&&Math.abs(dy)<=.9){const sc=dx+Math.abs(dy);if(!best||sc<best.sc)best={h,sc,k:'dot'}}
       else if(Math.abs(dx)<.9&&Math.abs(dy)>.5&&Math.abs(dy)<2.4){const sc=Math.abs(dy)+3;if(!best||sc<best.sc)best={h,sc,k:'stacc'}}}
     if(best){g.used=true;if(best.k==='dot')best.h.dots++;else best.h.art='staccato'}}
+  // accidentals the classifier read: each to the head it best stands before (just under a staff space left of the head's
+  // middle, at its height). A hurried sign often overlaps its own head, so it may reach past the head's left edge
+  for(const g of live){if(g.used||g.label!=='acc'||!g.model||!g.st)continue;let best=null;
+    for(const h of heads){if(h.st.si!==g.st.si)continue;const dx=h.x-g.bb.cx,dy=g.bb.cy-h.y;
+      if(dx<.15||g.bb.x1>h.x+.3||g.bb.x1<h.x-h.w/2-1.7||Math.abs(dy)>2.2||g.bb.h>3.8)continue;const sc=1.5*Math.abs(dx-.9)+Math.abs(dy);if(!best||sc<best.sc)best={h,sc}}
+    if(best&&best.h.acc==null){best.h.acc=g.model.acc;best.h.accBox=g.bb;g.used=true}}
   // accidentals: what's left just left of a head
-  for(const h of heads){
-    const zone=live.filter(g=>!g.used&&g.st&&g.st.si===h.st.si&&g.label!=='zigzag'&&g.label!=='block'&&g.label!=='rest'&&g.label!=='mark'&&g.bb.x1<=h.x-h.w/2+.35&&g.bb.x1>=h.x-h.w/2-1.7&&g.bb.cy>=h.y-2.2&&g.bb.cy<=h.y+2.2&&g.bb.h<=3.8);
+  for(const h of heads){if(h.acc!=null)continue;
+    // (a mark the classifier flags as maybe an accidental counts only right beside the head, at its height)
+    const accLike=g=>g.label==='mark'&&g.model&&g.model.accLike&&g.bb.x1>=h.x-h.w/2-1.2&&Math.abs(g.bb.cy-h.y)<=1.3;
+    const zone=live.filter(g=>!g.used&&g.st&&g.st.si===h.st.si&&g.label!=='zigzag'&&g.label!=='block'&&g.label!=='rest'&&(g.label!=='mark'||accLike(g))&&g.bb.x1<=h.x-h.w/2+.35&&g.bb.x1>=h.x-h.w/2-1.7&&g.bb.cy>=h.y-2.2&&g.bb.cy<=h.y+2.2&&g.bb.h<=3.8);
     if(!zone.length)continue;
     // only the nearest cluster (the bars of one accidental)
     zone.sort((a,b)=>b.bb.x1-a.bb.x1);const cl=[zone[0]];let grew=true;while(grew){grew=false;for(const z of zone)if(!cl.includes(z)&&cl.some(c=>inter(c.bb,z.bb,.35))){cl.push(z);grew=true}}
@@ -439,6 +458,12 @@ function rebar(evs,base,sy,exp){
     for(const i of best.a)bar[i]=b0;for(const i of best.b)bar[i]=b1}
   evs.forEach((e,i)=>out.set(e,bar[i]));return out;
 }
+// two beams drawn in one go (across, back and across again, or across and back, a step apart): the passes of one
+// piece of ink that each run most of its width, at two heights at least .35 apart. Gone over twice at one height: one beam
+function beamLevels(g){if(g.pieces.length!==1)return 1;const P=g.pieces[0].pts,passes=[];let cur=[P[0]],dir=0;
+  for(let i=1;i<P.length;i++){const d=P[i][0]-P[i-1][0];if(Math.abs(d)<.03){cur.push(P[i]);continue}const sg=Math.sign(d);if(dir&&sg!==dir){passes.push(cur);cur=[P[i-1]]}dir=sg;cur.push(P[i])}
+  passes.push(cur);const long=passes.filter(q=>{const b=bbox(q);return b.w>=.55*g.bb.w});if(long.length<2)return 1;
+  const my=q=>q.reduce((a,v)=>a+v[1],0)/q.length,ys=long.map(my);return Math.max(...ys)-Math.min(...ys)>=.35?2:1}
 function pairY(e,side){const p=e.g.pts,l=p.reduce((a,q)=>q[0]<a[0]?q:a),r=p.reduce((a,q)=>q[0]>a[0]?q:a);return side==='l'?l[1]:r[1]}
 // how far the ink strays from the straight line between its two ends (a slanted beam is thin along its line)
 function thinAlong(g){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p.reduce((q,v)=>v[0]<q[0]?v:q),b=p.reduce((q,v)=>v[0]>q[0]?v:q),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
