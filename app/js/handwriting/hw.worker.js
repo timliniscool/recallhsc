@@ -53,9 +53,13 @@ function similar(a,b){
   return 1-D[n][m]/Math.max(n,m);
 }
 env.allowLocalModels=!ORIGINAL;env.allowRemoteModels=ORIGINAL;
-env.localModelPath=new URL('../../models/',import.meta.url).pathname; // a path, not a full URL: the library only checks local files given as a path
+// SHARED_ROOT: the beta (/beta/) and the classic design (/legacy/) don't carry their own copy of the model and runtime;
+// they load the main site's (one copy on the server keeps the Pages deploy small; .github/workflows/pages.yml leaves
+// them out of those two sites). The main site itself, and local test servers, use their own.
+const SITE_ROOT=new URL('../../',import.meta.url),SHARED_ROOT=/\/(beta|legacy)\/$/.test(SITE_ROOT.pathname)?new URL('../',SITE_ROOT):SITE_ROOT;
+env.localModelPath=new URL('models/',SHARED_ROOT).pathname; // a path, not a full URL: the library only checks local files given as a path
 env.useBrowserCache=true;
-env.backends.onnx.wasm.wasmPaths=new URL('../vendor/transformers/',import.meta.url).href; // our own copy, not a CDN
+env.backends.onnx.wasm.wasmPaths=new URL('js/vendor/transformers/',SHARED_ROOT).href; // our own copy, not a CDN
 env.backends.onnx.wasm.numThreads=1; // GitHub Pages can't enable cross-origin isolation, so no threads
 
 let M=null,device='wasm',forceWasm=false;

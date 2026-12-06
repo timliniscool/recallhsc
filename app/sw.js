@@ -12,7 +12,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='476e149980d9';
+const ASSET_HASH='d83e5bca06fc';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -60,12 +60,16 @@ self.addEventListener('message',e=>{
 });
 
 const scope=new URL(self.registration.scope);
+// the beta and the classic design load the main site's handwriting model and runtime (see hw.worker.js): cache-first
+// here too, in this site's own model cache, so handwriting keeps working offline
+const SHARED_ROOT=/\/(beta|legacy)\/$/.test(scope.pathname)?new URL('../',scope).pathname:scope.pathname;
 self.addEventListener('fetch',e=>{
   const req=e.request;
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.href.startsWith(FONT_CSS)){e.respondWith(staleWhileRevalidate(req,FONTS));return}
   if(url.href.startsWith(FONT_FILES)){e.respondWith(cacheFirst(req,FONTS));return}
+  if(SHARED_ROOT!==scope.pathname&&url.origin===scope.origin&&(url.pathname.startsWith(SHARED_ROOT+'models/')||url.pathname.startsWith(SHARED_ROOT+'js/vendor/transformers/'))){e.respondWith(cacheFirst(req,MODEL));return}
   if(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return; // outside our scope: browser handles it
   // the beta site has its own service worker and files: /recallhsc/beta and /recallhsc/beta/… go to the network
   // (without the slash, GitHub Pages redirects to /beta/)
