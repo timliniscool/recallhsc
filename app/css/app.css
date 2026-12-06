@@ -1055,12 +1055,22 @@ body.fx-full .rk.fx-mark{background:linear-gradient(var(--accent-soft),var(--acc
 .gnav button{transition:background-color .3s cubic-bezier(.2,.8,.2,1),color .3s,transform .3s cubic-bezier(.2,.8,.2,1)}
 body.fx-full:is(.gfx-high,.gfx-medium) .gnav button.on{transform:translateX(4px)}
 @media (max-width:900px){body.fx-full .gnav button.on{transform:none}}
-.fx-light{position:fixed;left:0;top:0;width:560px;height:560px;margin:-280px 0 0 -280px;z-index:0;pointer-events:none;border-radius:50%;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 13%,transparent),transparent);transition:opacity .5s;will-change:transform}
-:root.dark .fx-light{background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 16%,transparent),transparent)}
-.fx-light.dim{opacity:0}
 .fx-gbar{position:fixed;left:0;top:0;right:0;height:2px;z-index:60;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
-body:not(.fx-full) :is(.fx-light,.fx-gbar){display:none}
+body:not(.fx-full) :is(.fx-gbar,.fx-ring,.fx-burst,.fx-pill){display:none}
+/* High: a small sheen inside the card or button under the pointer (js/fx2.js sets --mx/--my) */
+body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%)}
+:root.dark body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 13%,transparent),transparent 70%)}
+.fx-ring{position:fixed;z-index:70;pointer-events:none;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--accent) 70%,transparent);opacity:0}
+.fx-burst{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden}
+.fx-burst>i{position:absolute;border-radius:50%;background:var(--accent);opacity:0}
+.fx-burst>i.alt{background:color-mix(in srgb,var(--accent) 20%,#f59e0b)}
+/* a choice's highlight sliding to the new option */
+.seg.fx-pilled{position:relative}
+.seg.fx-pilled>button{position:relative;z-index:1}
+.seg.fx-pilled>button.on{background:none!important;box-shadow:none!important}
+.fx-pill{position:absolute;z-index:0;pointer-events:none;transform-origin:0 50%}
+/* the theme spreading out from the click */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 /* closing: a copy of the dialog plays the way out (js/fx2.js); it never takes taps or replays its opening */
 .fx-ghost{pointer-events:none!important;z-index:49}
 .fx-ghost,.fx-ghost *{animation:none!important;transition:none!important}

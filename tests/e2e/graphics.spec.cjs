@@ -1,7 +1,7 @@
 'use strict';
 /* Settings > Display > Graphics (Match device / High / Medium / Low), kept on each device; a description under every
    option; display settings never synced; the extra effects (js/fx2.js) on computers: rolling numbers, the Rubric guide
-   revealing, the cursor light. */
+   revealing, the sheen and click rings, sliding choices, the theme reveal, sparks for a paragraph learnt. */
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 const SP=require('../../app/js/sync/sync.js').SYNC_PREFS;
@@ -28,17 +28,44 @@ test('Graphics: four choices with a description of the chosen one; kept in its o
   expect(missing).toEqual([]);
 });
 
-test('High: the Rubric guide rises in, keywords get a marker sweep, the cursor light follows; Low: none of it',async({page})=>{
+test('High: the Rubric guide rises in, keywords get a marker sweep; a sheen and a click ring on buttons, no page-wide light; Low: none of it',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.evaluate(()=>setView('guide'));
   await expect.poll(()=>page.evaluate(()=>document.querySelectorAll('#gmain h1 .fx-w').length)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>document.querySelectorAll('#gmain .fx-mark').length+document.querySelectorAll('#gmain .fx-wait').length)).toBeGreaterThan(0);
-  await page.mouse.move(600,400);await page.mouse.move(640,420);
-  await expect(page.locator('.fx-light')).toHaveCount(1);
-  await page.evaluate(()=>setGfx('low'));
-  await page.mouse.move(700,420);
+  const nav=page.locator('.nav.tab[data-view="stats"]'),bb=await nav.boundingBox();
+  await page.mouse.move(bb.x+10,bb.y+bb.height/2);await page.mouse.move(bb.x+24,bb.y+bb.height/2);
+  await expect(nav).toHaveClass(/fx-spot/);
   await expect(page.locator('.fx-light')).toHaveCount(0);
+  await page.mouse.down();
+  await expect(page.locator('.fx-ring')).toHaveCount(1);
+  await page.mouse.up();
+  await page.evaluate(()=>setView('mem'));
+  await page.evaluate(()=>setGfx('low'));
+  await page.mouse.move(bb.x+30,bb.y+bb.height/2);
+  await expect(page.locator('.fx-spot')).toHaveCount(0);
+  await page.mouse.down();await page.mouse.up();
+  await expect(page.locator('.fx-ring')).toHaveCount(0);
   expect(await page.evaluate(()=>FX2.level())).toBe('off');
+});
+
+test('Medium: a choice\'s highlight slides across, the theme spreads from the click, and sparks fly for a paragraph learnt',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await page.evaluate(()=>setGfx('medium'));
+  await page.evaluate(()=>{document.getElementById('setModal').hidden=false;document.getElementById('tab-display').click()});
+  await page.locator('#sReduce [data-v="off"]').click();
+  await expect(page.locator('#sReduce .fx-pill')).toHaveCount(1);
+  await expect(page.locator('#sReduce .fx-pill')).toHaveCount(0,{timeout:2000});
+  const vt=await page.evaluate(()=>!!document.startViewTransition);
+  await page.locator('#sTheme [data-v="dark"]').click();
+  await expect.poll(()=>page.evaluate(()=>document.body.classList.contains('dark'))).toBe(true);
+  if(vt)expect(await page.evaluate(()=>SET.theme)).toBe('dark');
+  await page.evaluate(()=>{document.getElementById('setModal').hidden=true});
+  // a paragraph learnt straight after answering: sparks; the same change long after any key: none
+  await page.evaluate(()=>setView('stats'));
+  const n=await page.evaluate(async()=>{const pd=document.getElementById('paraDone');pd.textContent='1 of 5';await new Promise(r=>setTimeout(r,50));
+    dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));pd.textContent='2 of 5';await new Promise(r=>setTimeout(r,400));return document.querySelectorAll('.fx-burst>i').length});
+  expect(n).toBeGreaterThan(8);
 });
 
 test('numbers roll to their new value',async({page})=>{

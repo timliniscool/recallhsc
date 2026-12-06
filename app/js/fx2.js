@@ -4,12 +4,15 @@
      rise     a page's title and section headings rise in word by word, from behind a mask
      cascade  a Settings section's rows come in one after another
      wave     a sentence just learnt sends a wave along the progress strip
+     theme    a new theme spreads out in a circle from the click; a choice's highlight slides to the new option
+     sparks   a paragraph learnt sends sparks off the progress ring (a bigger burst at 100%)
    High only (computers with a mouse or trackpad):
      magnet   primary buttons and the navigation lean towards the pointer, then spring back
-     light    a soft light follows the pointer across the page (behind everything, like the background ripples)
+     sheen    a small soft light inside the card or button under the pointer (nothing spreads across the page)
+     rings    a ring spreads from each click on a button or card; nav labels decode when the pointer reaches them
      tilt     cards tilt a little under the pointer
    Reduced motion and Low graphics turn all of it off. Everything is transform/opacity on a few elements, run by the
-   Web Animations API, and nothing listens while you type. Test hooks: FX2.level(), .fx-rise, .fx-light. */
+   Web Animations API, and nothing listens while you type. Test hooks: FX2.level(), FX2.burst(), .fx-rise, .fx-spot, .fx-ring, .fx-pill. */
 (function(){
 'use strict';
 const body=document.body,$=id=>document.getElementById(id);
@@ -199,7 +202,51 @@ if(strip)new MutationObserver(()=>{
   all.forEach((i,k)=>{const d=Math.abs(k-c);if(!d||d>10)return;anim(i,[{transform:'scaleY(1)'},{transform:'scaleY('+(2.1-d*.1).toFixed(2)+')'},{transform:'scaleY(1)'}],{duration:520,delay:120+d*38,fill:'none'})});
 }).observe(strip,{childList:true});
 
-/* ---------- High: magnet, light, tilt (mouse and trackpad only) ---------- */
+/* ---------- Medium and High: theme reveal, sliding option highlight, a burst for each paragraph learnt ---------- */
+// a new theme spreads out in a circle from where you clicked (where the browser has view transitions)
+const th=$('sTheme');
+if(th)th.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!on()||!b||b.classList.contains('on')||!document.startViewTransition||e._fx3||typeof th.onclick!=='function')return;
+  e.stopImmediatePropagation();const x=e.clientX||innerWidth/2,y=e.clientY||innerHeight/2,h=th.onclick;
+  const r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  let vt;try{vt=document.startViewTransition(()=>{e._fx3=1;h.call(th,e)})}catch(_){h.call(th,e);return}
+  vt.ready.then(()=>{try{document.documentElement.animate({clipPath:['circle(0px at '+x+'px '+y+'px)','circle('+r+'px at '+x+'px '+y+'px)']},{duration:700,easing:'cubic-bezier(.65,0,.35,1)',pseudoElement:'::view-transition-new(root)'})}catch(_){}}).catch(()=>{});
+},true);
+// the highlight of a choice slides across to the new option instead of jumping
+const segOld=new WeakMap();
+document.addEventListener('pointerdown',e=>{const sg=e.target.closest&&e.target.closest('.seg');if(sg){const o=sg.querySelector('button.on');segOld.set(sg,o?o.getBoundingClientRect():null)}},true);
+document.addEventListener('click',e=>{
+  const sg=e.target.closest&&e.target.closest('.seg');if(!sg||!on())return;const from=segOld.get(sg);segOld.delete(sg);if(!from)return;
+  requestAnimationFrame(()=>{const n=sg.querySelector('button.on');if(!n)return;const to=n.getBoundingClientRect();if(Math.abs(to.left-from.left)<2&&Math.abs(to.top-from.top)<2)return;
+    const sr=sg.getBoundingClientRect(),cs=getComputedStyle(n),p=document.createElement('i');p.className='fx-pill';p.setAttribute('aria-hidden','true');
+    Object.assign(p.style,{left:(to.left-sr.left)+'px',top:(to.top-sr.top)+'px',width:to.width+'px',height:to.height+'px',background:cs.backgroundColor,boxShadow:cs.boxShadow,borderRadius:cs.borderRadius});
+    sg.classList.add('fx-pilled');sg.prepend(p);
+    const sp=self.FX&&FX.spring?FX.spring(0,1,{zeta:.62,ms:480}):[0,1],dx=from.left-to.left,dy=from.top-to.top,sx=from.width/to.width;
+    const an=anim(p,sp.map(k=>({transform:'translate('+(dx*(1-k)).toFixed(2)+'px,'+(dy*(1-k)).toFixed(2)+'px) scaleX('+(sx+(1-sx)*k).toFixed(4)+')'})),{duration:480,easing:'linear',fill:'none'});
+    const done=()=>{p.remove();if(!sg.querySelector('.fx-pill'))sg.classList.remove('fx-pilled')};if(an)an.onfinish=done;setTimeout(done,600)});
+});
+// sparks fly from the progress ring when a paragraph is learnt (only straight after you answer, never on loading or
+// switching essays), and a bigger burst at 100%
+let lastAct=0;addEventListener('keydown',()=>{lastAct=performance.now()},true);addEventListener('pointerup',()=>{lastAct=performance.now()},true);
+function burst(el,n,big){
+  if(!on()||!el)return;const r=el.getBoundingClientRect();if(!r.width)return;const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const box=document.createElement('div');box.className='fx-burst';box.setAttribute('aria-hidden','true');body.appendChild(box);
+  for(let i=0;i<n;i++){const d=document.createElement('i'),ang=(i/n)*Math.PI*2+Math.random()*.5,dist=(big?90:56)+Math.random()*(big?90:40),sz=3+Math.random()*(big?5:3);
+    d.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+sz.toFixed(1)+'px;height:'+sz.toFixed(1)+'px'+(i%3===1?';border-radius:1px':'');if(i%4===3)d.classList.add('alt');box.appendChild(d);
+    const tx=Math.cos(ang)*dist,ty=Math.sin(ang)*dist;
+    anim(d,[{transform:'translate(-50%,-50%) scale(0)',opacity:1},{transform:'translate(calc(-50% + '+(tx*.7).toFixed(1)+'px),calc(-50% + '+(ty*.7).toFixed(1)+'px)) scale(1.2) rotate(90deg)',opacity:1,offset:.45},{transform:'translate(calc(-50% + '+tx.toFixed(1)+'px),calc(-50% + '+(ty+24).toFixed(1)+'px)) scale(.4) rotate(200deg)',opacity:0}],{duration:(big?1100:800)+Math.random()*250,easing:'cubic-bezier(.15,.7,.3,1)',fill:'forwards'})}
+  anim(el,[{transform:'scale(1)'},{transform:'scale(1.14)'},{transform:'scale(1)'}],{duration:520,fill:'none'});
+  setTimeout(()=>box.remove(),1500);
+}
+const pd=$('paraDone'),rp=$('ringPct');let pdv=null,pdOf=null;
+const pdRead=()=>{const m=/^(\d+) of (\d+)/.exec(pd.textContent||'');return m?[+m[1],+m[2]]:null};
+if(pd){const v=pdRead();if(v){pdv=v[0];pdOf=v[1]}
+  new MutationObserver(()=>{const v=pdRead();if(!v)return;const was=pdv,of=pdOf;pdv=v[0];pdOf=v[1];
+    if(was==null||of!==v[1]||v[0]!==was+1||performance.now()-lastAct>4000)return;
+    const all=v[0]===v[1];setTimeout(()=>burst(rp,all?34:16,all),260);
+  }).observe(pd,{childList:true,characterData:true,subtree:true})}
+
+/* ---------- High: magnet, sheen, tilt, click rings, labels that decode on hover (mouse and trackpad only) ---------- */
 const MAG='.btn.primary,.nav,.ibtn,.sbig';
 let magEl=null;
 function magOff(el){if(!el)return;const t=el._mag||[0,0];el._mag=null;
@@ -209,13 +256,13 @@ function magOff(el){if(!el)return;const t=el._mag||[0,0];el._mag=null;
 const TILT='.sbig,.facts>div,.mode,.mopt';
 let tiltEl=null;
 function tiltOff(el){if(!el)return;el.style.transform='';el.style.transition='transform .45s '+EASE;setTimeout(()=>{if(el!==tiltEl)el.style.transition=''},460)}
-let light=null,lx=-999,ly=-999,lraf=0;
-function lightOn(){if(light)return;light=document.createElement('div');light.className='fx-light';light.setAttribute('aria-hidden','true');const bg=$('bg');(bg&&bg.parentNode?bg.after(light):body.prepend(light))}
-function lightOff(){if(light){light.remove();light=null}}
+// sheen: a small soft light inside the card or button under the pointer only (it never spreads across the page)
+const SPOT='.sbig,.facts>div,.mode,.mopt,.btn,.nav,.mitem';
+let spotEl=null;
+const spotOff=el=>{if(el)el.classList.remove('fx-spot')};
 addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse'||!FINE.matches)return;
-  if(!high()){if(light)lightOff();if(magEl){magOff(magEl);magEl=null}if(tiltEl){tiltOff(tiltEl);tiltEl=null}return}
-  lightOn();light.classList.remove('dim');lx=e.clientX;ly=e.clientY;if(!lraf)lraf=requestAnimationFrame(()=>{lraf=0;if(light)light.style.transform=`translate(${lx}px,${ly}px)`});
+  if(!high()){if(magEl){magOff(magEl);magEl=null}if(tiltEl){tiltOff(tiltEl);tiltEl=null}if(spotEl){spotOff(spotEl);spotEl=null}return}
   const m=e.target.closest&&e.target.closest(MAG);
   if(m!==magEl){magOff(magEl);magEl=m}
   if(m&&!m.disabled){const r=m.getBoundingClientRect(),k=m.classList.contains('sbig')?.06:.22,max=m.classList.contains('sbig')?3:7;
@@ -224,12 +271,26 @@ addEventListener('pointermove',e=>{
   const t=e.target.closest&&e.target.closest(TILT);
   if(t!==tiltEl){tiltOff(tiltEl);tiltEl=t}
   if(t){const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;t.style.transition='transform .12s linear';
-    t.style.transform=`perspective(700px) rotateX(${(-y*5).toFixed(2)}deg) rotateY(${(x*6).toFixed(2)}deg)`}
+    t.style.transform='perspective(700px) rotateX('+(-y*5).toFixed(2)+'deg) rotateY('+(x*6).toFixed(2)+'deg)'}
+  const sp=e.target.closest&&e.target.closest(SPOT);
+  if(sp!==spotEl){spotOff(spotEl);spotEl=sp}
+  if(sp&&!sp.disabled){const r=sp.getBoundingClientRect();sp.style.setProperty('--mx',(e.clientX-r.left).toFixed(0)+'px');sp.style.setProperty('--my',(e.clientY-r.top).toFixed(0)+'px');sp.classList.add('fx-spot')}
 },{passive:true});
-document.addEventListener('pointerleave',()=>{lightOff();magOff(magEl);magEl=null;tiltOff(tiltEl);tiltEl=null});
-// typing hides the light (nothing should move near the words while you recall them)
-addEventListener('keydown',()=>{if(light)light.classList.add('dim')},true);
-addEventListener('pointerdown',()=>{if(light)light.classList.remove('dim')},true);
+document.addEventListener('pointerleave',()=>{magOff(magEl);magEl=null;tiltOff(tiltEl);tiltEl=null;spotOff(spotEl);spotEl=null});
+// a ring spreads from the click on buttons and cards
+const RING='.btn,.sbig,.mopt,.mode,.nav,.ibtn,.mitem,.seg>button';
+addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||!high())return;const t=e.target.closest&&e.target.closest(RING);if(!t||t.disabled)return;
+  const r=t.getBoundingClientRect(),d=document.createElement('i');d.className='fx-ring';d.setAttribute('aria-hidden','true');
+  const sz=Math.max(r.width,r.height)*1.1;d.style.cssText='left:'+e.clientX+'px;top:'+e.clientY+'px;width:'+sz.toFixed(0)+'px;height:'+sz.toFixed(0)+'px';body.appendChild(d);
+  const a=anim(d,[{transform:'translate(-50%,-50%) scale(.1)',opacity:.55},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:560,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'});
+  const done=()=>d.remove();if(a)a.onfinish=done;setTimeout(done,700);
+},{capture:true,passive:true});
+// the navigation and the guide's section links decode when the pointer reaches them
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse'||!high())return;const n=e.target.closest&&e.target.closest('.nav .nl,.gnav button');if(!n||n.contains(e.relatedTarget))return;
+  const now=performance.now();if(n._scrT&&now-n._scrT<900)return;n._scrT=now;scramble(n,0);
+});
 
-self.FX2={level,rise,cascade};
+self.FX2={level,rise,cascade,burst};
 })();
