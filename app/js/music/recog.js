@@ -203,7 +203,7 @@ function read(strokes,L,exp,opts){
   for(const g of live)if(g.label==='head-filled'||g.label==='head-hollow'){for(const h of g.heads||[{x:g.bb.cx,y:g.bb.cy}])heads.push({x:h.x,y:h.y,w:g.bb.w,h:g.bb.h,filled:g.label==='head-filled',g,st:g.st,stem:null,flags:0,beams:0,dots:0,acc:null,art:null});g.used=true}
 
   // a stem written with a wobble or a hook in the same stroke reads as a zigzag: one that rises from a head is a stem
-  if(!opts.headsOnly)for(const g of live)if(g.label==='zigzag'&&!g.used&&g.bb.h>=1.5&&g.bb.w<=1.2&&heads.some(h=>h.st.si===g.st.si&&Math.abs(h.x-g.bb.cx)<=h.w/2+.6&&Math.min(Math.abs(h.y-g.bb.y0),Math.abs(h.y-g.bb.y1))<=.8))g.label='vline';
+  if(!opts.headsOnly)for(const g of live)if((g.label==='zigzag'||(g.label==='curve'&&g.bb.w<=.6))&&!g.used&&g.bb.h>=1.5&&g.bb.w<=1.2&&heads.some(h=>h.st.si===g.st.si&&Math.abs(h.x-g.bb.cx)<=h.w/2+.6&&Math.min(Math.abs(h.y-g.bb.y0),Math.abs(h.y-g.bb.y1))<=.8))g.label='vline';
   // stems: vertical lines with a head at one end
   const vlines=live.filter(g=>g.label==='vline');
   for(const v of vlines){
@@ -223,6 +223,10 @@ function read(strokes,L,exp,opts){
       heads.splice(i,1);h.g.used=false;h.g.label='curve'}}
   // far above or below the stave, with no stem and a doubtful read: a letter ("tr"), not a note
   for(let i=heads.length-1;i>=0;i--){const h=heads[i],t=h.st.top;if(!h.stem&&(((h.g.prob??1)<.6&&(h.y<t-2.6||h.y>t+6.6))||h.y<t-4||h.y>t+8)&&(h.g.heads||[1]).length<=1){heads.splice(i,1);h.g.used=true;h.g.label='mark'}}
+  // a doubtful stemless "head" at the end of a long curve is the hooked end of that slur
+  for(let i=heads.length-1;i>=0;i--){const h=heads[i];if(h.stem||(h.g.prob??1)>=.5||(h.g.heads||[1]).length>1)continue;
+    if(live.some(v=>v!==h.g&&v.bb.h>=1.5&&v.bb.w<=.8&&Math.abs(v.bb.cx-h.x)<=h.w/2+.8&&Math.min(Math.abs(v.bb.y0-h.y),Math.abs(v.bb.y1-h.y))<=1))continue; // a stem-like stroke reaches it: a note
+    if(live.some(c=>(c.label==='curve'||c.label==='longcurve')&&c!==h.g&&c.bb.w>=3&&c.st&&c.st.si===h.st.si&&Math.min(Math.abs(c.bb.x1-h.x),Math.abs(c.bb.x0-h.x))<=1&&h.g.bb.x1>=c.bb.x0-.3&&h.g.bb.x0<=c.bb.x1+.3&&h.g.bb.y1>=c.bb.y0-.3&&h.g.bb.y0<=c.bb.y1+.3)){heads.splice(i,1);h.g.used=true;h.g.label='mark'}}
   const stems=vlines.filter(v=>v.stem);
   for(const s of stems)if(s.model&&s.model.stemFlags)s.flags=s.model.stemFlags; // a stem the classifier read with its flag(s)
   // beams: lines (or flat scribbles) that reach the free ends of stems; flags: curves from a free end
@@ -297,10 +301,12 @@ function read(strokes,L,exp,opts){
   // with the classifier, rests are what it reads as rests: a leftover curve is a slur or bracket piece, not a rest
   const byModel=live.some(g=>g.model);
   for(const g of live){if(g.used||!g.st)continue;const t=g.st.top,inStave=g.bb.cy>t-.6&&g.bb.cy<t+4.6;if(!inStave)continue;
+    // half of a time signature written mid-passage (a digit stacked over or under it): not a rest
+    if(live.some(o=>o!==g&&o.label==='mark'&&o.st&&o.st.si===g.st.si&&o.st.s===g.st.s&&Math.min(o.bb.x1,g.bb.x1)-Math.max(o.bb.x0,g.bb.x0)>=.5*Math.min(o.bb.w,g.bb.w)&&(o.bb.y0>=g.bb.y1-.3||o.bb.y1<=g.bb.y0+.3)&&Math.max(o.bb.y0-g.bb.y1,g.bb.y0-o.bb.y1)<1.2&&o.bb.cy>t-.6&&o.bb.cy<t+4.6))continue;
     let r=null;
     if(g.model){if(g.label==='rest'){const d=g.model.rest;r={dur:d==='wh'?(g.bb.cy<t+1.55?'w':'h'):d}}} // classifier-read groups: only its rests
     else if(g.label==='block')r={dur:g.bb.cy<t+1.55?'w':'h'};
-    else if(g.label==='zigzag'||(g.bb.h>=1.9&&g.bb.h<=3.8&&g.bb.w<=1.8&&reversals(g.pts,0)>=2))r={dur:'q'};
+    else if((g.label==='zigzag'&&g.bb.h<=3.8)||(g.bb.h>=1.9&&g.bb.h<=3.8&&g.bb.w<=1.8&&reversals(g.pts,0)>=2))r={dur:'q'};
     else if(!byModel&&(g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h>=.9&&g.bb.h<=3&&g.bb.w<=1.8){const hooks=g.pieces.filter(p=>Math.max(p.bb.w,p.bb.h)<.8).length;r={dur:hooks>=2||g.bb.h>2.2?'16':'8'}}
     if(r){g.used=true;rests.push({x:g.bb.cx,y:g.bb.cy,dur:r.dur,dots:0,st:g.st,rest:true,g})}}
   for(const r of rests)for(const g of live)if(!g.used&&g.label==='dot'&&g.st&&g.st.si===r.st.si&&g.bb.cx-r.x>.4&&g.bb.cx-r.x<2.2&&Math.abs(g.bb.cy-r.y)<1.5){g.used=true;r.dots++}
