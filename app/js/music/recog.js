@@ -196,8 +196,12 @@ function read(strokes,L,exp,opts){
 
   // heads (a long head-like blob can be two heads of a second stacked: keep it simple: one head per blob)
   const heads=[];
+  // a speck just right of a head, with no stem of its own, is that note's dot (fast heads can be small too, so it must be tiny)
+  if(!opts.headsOnly)for(const g of live)if((g.label==='head-filled'||g.label==='head-hollow')&&!(g.heads&&g.heads.length>1)&&Math.max(g.bb.w,g.bb.h)<.25&&!live.some(v=>v.label==='vline'&&Math.abs(v.bb.cx-g.bb.cx)<.7&&g.bb.cy>=v.bb.y0-1&&g.bb.cy<=v.bb.y1+1)&&live.some(o=>o!==g&&(o.label==='head-filled'||o.label==='head-hollow')&&g.bb.cx-o.bb.cx>.45&&g.bb.cx-o.bb.cx<2.6&&Math.abs(g.bb.cy-o.bb.cy)<=.9))g.label='dot';
   for(const g of live)if(g.label==='head-filled'||g.label==='head-hollow'){for(const h of g.heads||[{x:g.bb.cx,y:g.bb.cy}])heads.push({x:h.x,y:h.y,w:g.bb.w,h:g.bb.h,filled:g.label==='head-filled',g,st:g.st,stem:null,flags:0,beams:0,dots:0,acc:null,art:null});g.used=true}
 
+  // a stem written with a wobble or a hook in the same stroke reads as a zigzag: one that rises from a head is a stem
+  if(!opts.headsOnly)for(const g of live)if(g.label==='zigzag'&&!g.used&&g.bb.h>=1.5&&g.bb.w<=1.2&&heads.some(h=>h.st.si===g.st.si&&Math.abs(h.x-g.bb.cx)<=h.w/2+.6&&Math.min(Math.abs(h.y-g.bb.y0),Math.abs(h.y-g.bb.y1))<=.8))g.label='vline';
   // stems: vertical lines with a head at one end
   const vlines=live.filter(g=>g.label==='vline');
   for(const v of vlines){
@@ -208,7 +212,7 @@ function read(strokes,L,exp,opts){
       if(d>1.0)continue;const sc=d+dx*.3+(1-(h.g.prob??1))*.8;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
     if(best){v.used=true;v.stem=true;v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
       // a stem shared by a chord: every head along it
-      for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem)h.stem=v;}
+      for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem&&(h===best.h||!vlines.some(o=>o!==v&&o.st&&o.st.si===v.st.si&&Math.abs(o.bb.cx-h.x)<Math.abs(sx-h.x)-.1&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=1)))h.stem=v;}
   }
   // a chord's heads all sit at one end of its stem: a "head" at the other (free) end is part of a beam, a flag, a
   // tremolo slash or a tuplet bracket, so it stops being a head and can be read as what it is
@@ -226,14 +230,26 @@ function read(strokes,L,exp,opts){
     if(g.label==='hline'||flatBlob){
       // down among the dynamics (a hairpin, a long slur) a line must meet the stem ends closely to be a beam
       const near=g.st&&g.bb.cy>g.st.top+4.4?.9:1.9;
-      const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=near&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
-      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;g.hits=hit;for(const s of hit){s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
+      const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=near&&(s.up?yAt(g,s.bb.cx)<=Math.max(s.end+1.2,s.bb.y1-1.5):yAt(g,s.bb.cx)>=Math.min(s.end-1.2,s.bb.y0+1.5))); // a stem may poke past its beam
+      // a beam gone over twice (retraced): the second line lies on the first, so it is the same beam
+      const T=.25,retrace=hit.length>=1&&live.some(o=>o!==g&&o.hits&&(()=>{const sh=hit.filter(s=>o.hits.includes(s));return sh.length>=Math.min(2,hit.length)&&sh.reduce((a,s)=>a+Math.abs(yAt(g,s.bb.cx)-yAt(o,s.bb.cx)),0)/sh.length<T})());
+      if(retrace){g.used=true;g.beam=true;continue}
+      // a beam drawn in pieces that overlap at one stem: that stem has this beam once
+      const once=s=>live.some(o=>o!==g&&o.hits&&o.hits.includes(s)&&hit.filter(t=>o.hits.includes(t)).length===1&&Math.abs(yAt(g,s.bb.cx)-yAt(o,s.bb.cx))<.3);
+      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;g.hits=hit;for(const s of hit){if(!once(s))s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
+      if(hit.length===1&&g.label!=='head-filled')g.frag=hit; // a piece of a beam drawn in parts: decided once the groups are known
     }
     if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
       const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
       if(s){g.used=true;s.flags=(s.flags||0)+(g.bb.h>2.5?2:1);continue}
     }
   }
+  // a beam drawn in pieces: a piece from one stem of a beamed group that ends at (or near) the next stem beams both
+  for(const g of live){if(!g.frag||g.used)continue;const s0=g.frag[0];if(!s0.joined)continue;
+    const more=stems.filter(s=>s!==s0&&s.joined&&s.st.si===s0.st.si&&Math.min(Math.abs(s.bb.cx-g.bb.x0),Math.abs(s.bb.cx-g.bb.x1))<=1.1&&Math.abs(yAt(g,s.bb.cx)-s.end)<=1.9&&live.some(o=>o.hits&&o.hits.includes(s)&&o.hits.includes(s0)));
+    // only up to the number of beams the group already has elsewhere (a tuplet bracket under plain quavers adds none)
+    const grp=stems.filter(s=>s.joined&&live.some(o=>o.hits&&o.hits.length>=2&&o.hits.includes(s)&&o.hits.includes(s0))),top=Math.max(...grp.map(s=>s.beams||0)),add=[s0,...more].filter(s=>(s.beams||0)<top);
+    if(more.length&&add.length){g.used=true;g.beam=true;g.hits=[s0,...more];for(const s of add)s.beams=(s.beams||0)+1}}
   // a second beam drawn a little short of the group's first or last stem: it still reaches that stem, when another beam
   // joins that stem to the ones this beam reaches
   for(const g of live){if(!g.hits||g.hits.length<2)continue; // a one-stem beamlet (dotted rhythms) stays as drawn

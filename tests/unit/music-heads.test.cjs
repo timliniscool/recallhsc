@@ -51,3 +51,17 @@ test('high beamed notes above the stave are read as notes',()=>{
   const r=M.readInk(s,L,f,{hint:'a'}),m=M.match(f,r.fig);
   assert.equal(m.counts.ok,4,JSON.stringify(r.fig.staves[0].bars));
 });
+// a beam gone over twice is one beam; a second beam drawn in two pieces still beams every note it joins
+const fig8=()=>M.normalise({id:'q',title:'t',time:'6/8',key:0,staves:[{name:'Violin I',clef:'treble',bars:[[0,1].map(()=>({dur:'8',notes:[{step:'C',oct:5,alter:0}]}))]}]});
+test('a retraced beam is still one beam (quavers, not semiquavers)',()=>{
+  const f=fig8(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5,s=[];
+  for(let i=0;i<2;i++){s.push(...blob(x+i*2,top+1.5,1,.8,-.5));s.push([[x+i*2+.45,top+1.4],[x+i*2+.45,top-2]])}
+  s.push([[x+.45,top-2],[x+2.45,top-2]],[[x+.4,top-1.9],[x+2.5,top-2.05]]);
+  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).counts.ok,2,JSON.stringify(r.fig.staves[0].bars));
+});
+test('a second beam drawn in two pieces makes all four semiquavers',()=>{
+  const f=fig16(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5,s=[];
+  for(let i=0;i<4;i++){s.push(...blob(x+i*2,top+1.5,1,.8,-.5));s.push([[x+i*2+.45,top+1.4],[x+i*2+.45,top-2]])}
+  s.push([[x+.45,top-2],[x+6.45,top-2]],[[x+.45,top-1.4],[x+4.45,top-1.4]],[[x+4.6,top-1.4],[x+6.4,top-1.4]]);
+  const r=M.readInk(s,L,f,{hint:'a'});assert.equal(M.match(f,r.fig).counts.ok,4,JSON.stringify(r.fig.staves[0].bars));
+});
