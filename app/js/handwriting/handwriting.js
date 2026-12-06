@@ -447,12 +447,17 @@ let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
 const SAMPLES='essayRecall2.hwSamples';
 const SAMPLES_DEFAULT=true; // on unless switched off (Settings > App > Privacy)
-const samplesOn=()=>{const v=get(SAMPLES);return v==='on'||(SAMPLES_DEFAULT&&v!=='off')};
+// COLLECTING: handwriting samples are no longer collected (6 Dec 2026: the reader reads well enough now, and the
+// samples already sent were exported and deleted). Nothing is sent, the setting is hidden and the invitation never shows.
+// Marking reports (Report marking) are separate and still sent.
+const COLLECTING=false;
+const samplesOn=()=>{if(!COLLECTING)return false;const v=get(SAMPLES);return v==='on'||(SAMPLES_DEFAULT&&v!=='off')};
 function setSamples(v){put(SAMPLES,v?'on':'off');put(ASKED,'1');const ss=$('sHwSamples');if(ss)ss.checked=v}
 /* After a few passed handwriting checks, one unobtrusive line under the result invites the student to share samples.
    Shown until they answer (either way) or dismiss it; never once they've decided. */
 const ASKED='essayRecall2.hwSampleAsk',ASK_AFTER=3;
 function askSamples(f,passes){
+  if(!COLLECTING)return;
   if(SAMPLES_DEFAULT||get(SAMPLES)!=null||get(ASKED)==='1'||passes<ASK_AFTER||$('hwAsk'))return;
   const a=document.createElement('span');a.className='hwask';a.id='hwAsk';
   a.innerHTML='<label><input type="checkbox" class="sw" id="hwAskSw"> <span>Share my handwriting samples to improve the reader</span></label> <a href="privacy.html" target="_blank" rel="noopener">What’s sent?</a> <button type="button" class="hwaskx" id="hwAskNo" aria-label="Not now"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>';
@@ -531,7 +536,7 @@ try{matchMedia('(any-hover: none)').addEventListener('change',()=>{
   const d=byDefault();if(d!==on){on=d;apply()}})}catch(_){}
 if(mSw)mSw.onchange=()=>setOn(mSw.checked);
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
- const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
+ const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=!COLLECTING;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
 /* The pen on the sentence draws nothing (no markup pen). A pen-down in the band just above the paper, over it, writes
    on the paper: a stroke started a little high (at the top of the sheet) is part of the answer, not lost. */
 const BAND=48; // CSS px above the top of the paper
