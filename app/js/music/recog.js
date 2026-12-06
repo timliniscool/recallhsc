@@ -170,6 +170,20 @@ function read(strokes,L,exp,opts){
   const prefixX=sy=>sy.prefix-.2;
   for(const g of groups){const f=staffOf(L,g.bb.cx,g.bb.cy);g.st=f;if(!f||g.bb.cx<prefixX(f.sy)||f.d>6)g.ignore=true}
   const live=groups.filter(g=>!g.ignore);
+  // a beam drawn in one stroke with a stem at either end: split the upright run off, so the stem is a stem and the
+  // rest can be the beam
+  if(!opts.headsOnly)for(const g of live.slice()){
+    if(!(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag')||g.bb.w<1.4||g.pieces.length>3)continue;
+    const P=g.pts;if(P.length<6||thinAlong(g)<=.9)continue;
+    const run=(from,dir)=>{let x0=P[from][0],x1=x0,y0=P[from][1],y1=y0,k=from;for(let i=from+dir;i>=0&&i<P.length;i+=dir){x0=Math.min(x0,P[i][0]);x1=Math.max(x1,P[i][0]);y0=Math.min(y0,P[i][1]);y1=Math.max(y1,P[i][1]);if(x1-x0>.5)break;k=i}return{k,h:Math.abs(P[k][1]-P[from][1])}};
+    const e=run(P.length-1,-1),st=run(0,1),pick=e.h>=st.h?{a:e.k,b:P.length-1,h:e.h}:{a:0,b:st.k,h:st.h};
+    if(pick.h<1.2)continue;
+    const stemPts=P.slice(pick.a,pick.b+1),restPts=pick.a===0?P.slice(pick.b):P.slice(0,pick.a+1);if(restPts.length<2)continue;
+    const mkG=(pts,label)=>{const pc={pts,bb:bbox(pts),len:plen(pts)};const ng={pieces:[pc],pts,bb:pc.bb,len:pc.len,label,prob:.6,heads:null,used:false};ng.st=g.st;return ng};
+    const sG=mkG(stemPts,'vline'),rG=mkG(restPts,'curve');
+    if(thinAlong(rG)>.9)continue;
+    live.splice(live.indexOf(g),1,sG,rG);
+  }
 
   // heads (a long head-like blob can be two heads of a second stacked: keep it simple: one head per blob)
   const heads=[];
@@ -180,7 +194,7 @@ function read(strokes,L,exp,opts){
   for(const v of vlines){
     const sx=v.bb.cx;let best=null;
     for(const h of heads){if(h.st.si!==v.st.si)continue;
-      const dx=Math.abs(sx-h.x);if(dx>h.w/2+.55)continue;
+      const dx=Math.abs(sx-h.x);if(dx>h.w/2+.85)continue; // handwritten stems often sit a little off the head
       const dBot=Math.abs(v.bb.y1-h.y),dTop=Math.abs(v.bb.y0-h.y);const d=Math.min(dBot,dTop);
       if(d>1.0)continue;const sc=d+dx*.3;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
     if(best){v.used=true;v.stem=true;v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
@@ -192,7 +206,7 @@ function read(strokes,L,exp,opts){
   // beams: lines (or flat scribbles) that reach the free ends of stems; flags: curves from a free end
   for(const g of live){
     if(g.used)continue;
-    const flatBlob=(g.label==='block'||g.label==='curve'||g.label==='longcurve'||g.label==='head-filled')&&g.bb.w>=1.4&&g.bb.h<=Math.max(1.1,g.bb.w*.45);
+    const flatBlob=(g.label==='block'||g.label==='curve'||g.label==='longcurve'||g.label==='head-filled')&&g.bb.w>=1.4&&(g.bb.h<=Math.max(1.1,g.bb.w*.45)||(g.bb.h<=g.bb.w*.75&&thinAlong(g)<=.9));
     if(g.label==='hline'||flatBlob){
       const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=1.9&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
       if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;for(const s of hit)s.beams=(s.beams||0)+1;continue}
@@ -202,6 +216,10 @@ function read(strokes,L,exp,opts){
       if(s){g.used=true;s.flags=(s.flags||0)+(g.bb.h>2.5?2:1);continue}
     }
   }
+  // a beam over a head the stems missed (its stem drawn in the same stroke as the beam): that head is beamed too
+  for(const g of live){if(!g.beam)continue;const by=x=>yAt(g,x);
+    for(const h of heads)if(!h.stem&&h.st.si===g.st.si&&h.x>=g.bb.x0-.6&&h.x<=g.bb.x1+.6&&Math.abs(by(h.x)-h.y)>=1.5&&Math.abs(by(h.x)-h.y)<=5){
+      const up=by(h.x)<h.y;h.stem={beams:1,flags:0,up,end:by(h.x),bb:{cx:h.x,y0:Math.min(h.y,by(h.x)),y1:Math.max(h.y,by(h.x))},synthetic:true}}}
   for(const h of heads)if(h.stem){h.beams=h.stem.beams||0;h.flags=h.stem.flags||0}
   // dots: just right of a head (rhythm), or above/below it (staccato)
   for(const g of live){if(g.used||g.label!=='dot')continue;
@@ -321,6 +339,9 @@ function read(strokes,L,exp,opts){
   return{fig,detected,notes,overlay,groups};
 }
 function pairY(e,side){const p=e.g.pts,l=p.reduce((a,q)=>q[0]<a[0]?q:a),r=p.reduce((a,q)=>q[0]>a[0]?q:a);return side==='l'?l[1]:r[1]}
+// how far the ink strays from the straight line between its two ends (a slanted beam is thin along its line)
+function thinAlong(g){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p.reduce((q,v)=>v[0]<q[0]?v:q),b=p.reduce((q,v)=>v[0]>q[0]?v:q),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+  let m=0;for(const v of p){const d=Math.abs((v[0]-a[0])*dy-(v[1]-a[1])*dx)/L;if(d>m)m=d}return m}
 function yAt(g,x){const p=g.pieces.length===1?g.pieces[0].pts:g.pts;const a=p[0],b=p[p.length-1];if(Math.abs(b[0]-a[0])<.2)return g.bb.cy;const t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(-.2,Math.min(1.2,t))}
 // align detected events with expected ones by order and closeness of pitch: returns Map(detectedIndex -> expectedIndex)
 function guidedAlign(E,D,clefs){

@@ -441,7 +441,8 @@ function mk(pieces,cls){const pts=pieces.flatMap(p=>p.pts);return{pieces,pts,bb:
 // the rules' grouping of some strokes (or pieces), with stroke order kept
 const ruled=(strokes,idx)=>R.defaultGroup(strokes).map(g=>Object.assign(g,{ord:Math.min(...g.pieces.map(p=>idx[p.si]))}));
 const beamish=p=>p.bb.w>=1.5&&p.bb.h<.45*p.bb.w+.8&&R.straightness(p.pts)>.85;
-const isStem=p=>p.bb.h>=1.5&&p.bb.w<=.8&&R.straightness(p.pts)>.85;
+// a stem: tall and straight, or tall and narrow (a stem drawn down and back up over itself isn't 'straight' end to end)
+const isStem=p=>p.bb.h>=1.5&&(p.bb.w<=.5||(p.bb.w<=.8&&R.straightness(p.pts)>.85));
 // heat-map peaks -> notehead centres: only on the head ink, near-duplicates merged, at most the biggest expected chord
 function pickHeads(peaks,ink,most){
   const b=R.bbox(ink.flatMap(p=>p.pts)),hs=[];
@@ -451,6 +452,18 @@ function pickHeads(peaks,ink,most){
     hs.push(p);if(hs.length>=most)break}
   return hs.map(h=>({x:h.x,y:h.y}));
 }
+// the longest run of one piece that goes straight up or down (x within .45, at least 1.6 tall): split it out (in place)
+function splitStem(ps){
+  let best=null;
+  ps.forEach((p,k)=>{const P=p.pts;for(let i=0;i<P.length;i++){let x0=P[i][0],x1=x0,y0=P[i][1],y1=y0;
+    for(let j=i+1;j<P.length;j++){x0=Math.min(x0,P[j][0]);x1=Math.max(x1,P[j][0]);y0=Math.min(y0,P[j][1]);y1=Math.max(y1,P[j][1]);if(x1-x0>.45)break;
+      if(y1-y0>=1.6&&(!best||y1-y0>best.h))best={k,i,j,h:y1-y0}}}});
+  if(!best)return false;
+  const p=ps[best.k],P=p.pts,mkP=pts=>({pts,bb:R.bbox(pts),len:plen(pts),si:p.si});
+  const parts=[P.slice(0,best.i+1),P.slice(best.i,best.j+1),P.slice(best.j)].filter(q=>q.length>1||q===P.slice(best.i,best.j+1));
+  const stemPts=P.slice(best.i,best.j+1),out=[];if(best.i>0)out.push(mkP(P.slice(0,best.i+1)));out.push(mkP(stemPts));if(best.j<P.length-1)out.push(mkP(P.slice(best.j)));
+  ps.splice(best.k,1,...out);return true;
+}
 function toRecog(mg,pick,r,ctx){
   const K=KIND[pick.label];if(!K)return null;
   const prob=pick.prob,ps=piecesOf(mg);if(!ps.length)return null;
@@ -458,6 +471,8 @@ function toRecog(mg,pick,r,ctx){
   const one=label=>{const long=ps.filter(p=>isStem(p)&&p.bb.h>=3.4),rest=ps.filter(p=>!long.includes(p));if(!rest.length)return null;
     return[mk(rest,{label,prob,model:{acc:K.acc,rest:K.rest}}),...(long.length?ruled(long.map(p=>p.pts),long.map(p=>p.si)):[])]};
   if(K.k==='dot'||K.k==='acc'||K.k==='rest'||K.k==='mark'||K.k==='flag')return one(RECOG_LABEL[K.k]);
+  // a head and stem drawn in one go: cut the straight upright run out of the stroke so it can be the stem
+  if((K.stem||K.k==='stem')&&!ps.some(isStem))splitStem(ps);
   const stems=ps.filter(isStem),stem=stems[0]||null,others=ps.filter(p=>p!==stem),flags=K.flags||0;
   // the model sees a stem the geometry doesn't, or the grouping joined two notes (a short beam touching both stems):
   // let the rules read it
