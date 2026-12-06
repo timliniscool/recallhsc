@@ -311,7 +311,8 @@ prompt.innerHTML=`<div class="recall"><div class="ico">${ic(task.drill==='essay'
 }
 }
 function renderTyped(){
-typedEl.textContent=typed;
+// shown with its line breaks (marking ignores them)
+typedEl.textContent=/\n/.test(taAll())?taAll().replace(/[ \t]*\n[ \t]*/g,'\n'):typed;
 typebox.classList.toggle('empty',!typed);
 $('phd').textContent=(task&&task.type==='build'?'Start typing…':'Type from memory…')+(TOUCH_ONLY()&&!document.activeElement.isSameNode(ta)?' (tap here for the keyboard)':'');
 requestAnimationFrame(placeCaret);
@@ -358,6 +359,9 @@ $('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)ret
 let taPre='';
 function taSet(v){taPre='';ta.value=v||''}
 const taAll=()=>taPre+ta.value;
+let enterAt=0; // when Enter last started a new paragraph (a second Enter straight after checks)
+// the answer runs over more than one paragraph (a whole essay, or any range crossing a paragraph break)
+const multiPara=()=>!!(task&&typeof task.a==='number'&&typeof task.b==='number'&&SENTS[task.a]&&SENTS[task.b]&&SENTS[task.a].p!==SENTS[task.b].p);
 function taTrim(){ // move all but the last ~60 characters out of the box, at a space, while the caret is at the end
   const v=ta.value;if(v.length<160||ta.selectionStart!==v.length||ta.selectionEnd!==v.length)return;
   const cut=v.lastIndexOf(' ',v.length-60);if(cut<=0)return;
@@ -374,6 +378,7 @@ ta.addEventListener('keydown',e=>{
   else if((e.metaKey||e.ctrlKey)&&(e.key==='a'||e.key==='A'))taRestore(true);
 });
 ta.addEventListener('input',e=>{
+if(e.inputType!=='insertLineBreak'&&e.inputType!=='insertParagraph')enterAt=0; // typing in between: no double Enter
 if(phase!=='type'){taSet(typed);return}
 const now=performance.now();measureKey(e.timeStamp>0&&e.timeStamp<=now?e.timeStamp:now);
 if(!t0)t0=now;
@@ -432,7 +437,15 @@ if(/^Digit[1-3]$/.test(K)){e.preventDefault();pick($('chRow').children[+K.slice(
 if(e.key==='Backspace'){e.preventDefault();$('chUndo').click();return}
 }
 if(phase==='type'){
-if(e.key==='Enter'){if(e.isComposing||composing)return;e.preventDefault();if(typed.trim())check()}
+if(e.key==='Enter'){if(e.isComposing||composing)return;
+  // Shift+Enter: always a new line. An answer of more than one paragraph: Enter starts a new paragraph, and Enter twice
+  // in a row checks. Otherwise Enter checks.
+  if(e.shiftKey){if(document.activeElement!==ta){e.preventDefault();focusTa()}enterAt=0;return}
+  if(multiPara()){const now=performance.now(),v=ta.value,c=ta.selectionStart;
+    if(enterAt&&now-enterAt<600&&c===ta.selectionEnd&&c>0&&v[c-1]==='\n'){e.preventDefault();enterAt=0;ta.value=v.slice(0,c-1)+v.slice(c);ta.setSelectionRange(c-1,c-1);typed=taAll().replace(/\s*\n\s*/g,' ');renderTyped();if(typed.trim())check();return}
+    if(document.activeElement!==ta){e.preventDefault();focusTa();return}
+    enterAt=now;return} // the box itself puts the line break in
+  e.preventDefault();if(typed.trim())check()}
 else if(ctl&&K==='KeyH'){e.preventDefault();hint()}
 else if(document.activeElement!==ta&&e.key.length===1&&!e.ctrlKey&&!e.metaKey)focusTa();
 }else if(phase==='fail'){
@@ -851,7 +864,7 @@ if(!matchMedia('(pointer:coarse)').matches)document.querySelectorAll('.tb[data-k
 (()=>{
 const K=(...k)=>k.map(x=>`<kbd>${x}</kbd>`).join('');
 const row=(l,k)=>`<div class="krow"><span>${l}</span><span>${k}</span></div>`;
-$('keysPop').innerHTML='<div class="kh">While typing</div>'+row('Check',K('Enter'))+row('Next word',K(CTRL,'H'))+row('Hold: paragraph so far',K(CTRL,'P'))+row('Hold: whole essay',K(CTRL,'O'))+row('Back one step <small>(empty box)</small>',K(CTRL,'Z'))+
+$('keysPop').innerHTML='<div class="kh">While typing</div>'+row('Check',K('Enter'))+row('New line',K('Shift','Enter'))+row('Check a whole essay <small>(Enter alone starts a paragraph)</small>',K('Enter')+' '+K('Enter'))+row('Next word',K(CTRL,'H'))+row('Hold: paragraph so far',K(CTRL,'P'))+row('Hold: whole essay',K(CTRL,'O'))+row('Back one step <small>(empty box)</small>',K(CTRL,'Z'))+
 '<div class="kh">After marking</div>'+row('Continue / retry',K('Enter'))+row('Skip',K('Tab'))+
 '<div class="kh">Anywhere</div>'+row('Jump to essay, mode or setting',K(IS_APPLE?'⌘':'Ctrl','K'))+row('Switch essay',K(IS_APPLE?'⌥':'Alt','1–9'))+row('This list',K(CTRL,'/'));
 })();
