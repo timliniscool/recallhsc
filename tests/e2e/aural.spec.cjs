@@ -215,3 +215,16 @@ test('a tap answer in progress survives switching tabs; settings are kept',async
   await page.evaluate(()=>setView('aural'));
   await expect(page.locator('#auSetSum')).toContainText('Level 4');
 });
+
+test('excerpts: a long excerpt gets 8 playings, a short one 6; the given notes are labelled as the starting notes',async({page})=>{
+  const errors=await open(page,{tab:'lib',set:{play:'six'}});
+  await expect(page.locator('.au-given-h')).toHaveText('Starting notes');
+  const ids=await page.evaluate(()=>{const it=Aural.state.LIB.items.filter(x=>x.music);const bars=x=>x.music.split('|').length;return{long:it.find(x=>bars(x)>=17).id,short:it.find(x=>bars(x)<=8).id}});
+  await page.evaluate(id=>Aural.openLib(id),ids.long);
+  await expect(page.locator('#dsPlayL')).toHaveText('Play · 8 of 8 left');
+  await expect(page.locator('#dsFacts')).toContainText('Long');
+  await page.evaluate(id=>Aural.openLib(id),ids.short);
+  await expect(page.locator('#dsPlayL')).toHaveText('Play · 6 of 6 left');
+  await expect(page.locator('#dsFacts')).toContainText('Short');
+  expect(errors).toEqual([]);
+});

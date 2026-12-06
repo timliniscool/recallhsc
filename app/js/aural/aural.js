@@ -31,6 +31,11 @@ const wait=ms=>sleep(MOCK?Math.max(5,ms/(MOCK.speed||50)):ms);
    pauses are part of the exam recording; the last one is the final writing time). The same paper plays analysis
    excerpts four times (10 s, 30 s, 1 min, 2 min). */
 const EXAM={plays:6,pauses:[10,30,60,60,120,120]};
+// excerpt length by bars: short (up to 8), medium (9–16), long (17 or more). Long excerpts get 8 playings, the rest 6.
+const lenClass=m=>!m?'medium':m.bars<=8?'short':m.bars<=16?'medium':'long';
+const LEN_NAME={short:'Short',medium:'Medium',long:'Long'};
+const playsOf=m=>lenClass(m)==='long'?8:6;
+const pausesOf=m=>playsOf(m)===8?[10,30,60,60,60,60,120,120]:EXAM.pauses;
 
 /* ---------- settings ---------- */
 const DEF={level:2,clef:'treble',keyMax:'auto',modes:'both',tempo:'auto',play:'six',tone:'piano',pulse:false,rec:false,input:null};
@@ -50,7 +55,7 @@ function loadSet(){
 let SET=loadSet();
 const saveSet=()=>store.set('aural.set',SET);
 const genOpts=mode=>({level:SET.level,mode,clef:SET.clef,keyMax:SET.keyMax,modes:SET.modes,tempo:SET.tempo});
-const PLAY_NAMES={exam:'Exam (6 playings, timed pauses)',six:'6 playings',free:'Unlimited'};
+const PLAY_NAMES={exam:'Exam (6 playings, 8 for long excerpts, timed pauses)',six:'6 playings (8 for long)',free:'Unlimited'};
 
 /* ---------- history and library progress ---------- */
 const hist=()=>{const h=store.get('aural.hist');return Array.isArray(h)?h.filter(x=>x&&typeof x.pct==='number'&&['sing','dict','lib'].includes(x.m)):[]};
@@ -139,7 +144,7 @@ function build(){
 </div>
 <details class="au-set" id="auSet"><summary><span class="au-set-t">Settings</span><span class="au-set-sum" id="auSetSum"></span></summary>
 <div class="au-set-b">
-<div class="au-row" data-for="lib dict"><span class="au-l">Playback</span>${seg('play',[['exam','Exam'],['six','6 playings'],['free','Unlimited']])}<p class="au-blurb" id="auPlayBlurb"></p></div>
+<div class="au-row" data-for="lib dict"><span class="au-l">Playback</span>${seg('play',[['exam','Exam'],['six','6 / 8 playings'],['free','Unlimited']])}<p class="au-blurb" id="auPlayBlurb"></p></div>
 <div class="au-row" data-for="sing dict"><span class="au-l">Level</span>${seg('level',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5']])}<p class="au-blurb" id="auBlurb"></p></div>
 <div class="au-row" data-for="sing dict"><span class="au-l">Clef</span>${seg('clef',[['treble','Treble'],['bass','Bass'],['alto','Alto']])}</div>
 <div class="au-row" data-for="sing dict"><span class="au-l">Keys</span>${sel('keyMax',KEYS,'Key range')}${seg('modes',[['both','Major & minor'],['major','Major'],['minor','Minor']])}</div>
@@ -170,7 +175,7 @@ function build(){
 <div class="au-libh" id="dsLibH" hidden></div>
 <p class="au-offline" id="dsOffline" hidden>This excerpt needs the internet: its recording streams each time and isn’t stored on the device. Practice dictation works offline.</p>
 <div class="au-given">
-<div class="au-card au-given-s"><div class="au-score" id="dsGiven"></div></div>
+<div class="au-card au-given-s"><p class="au-given-h">Starting notes</p><div class="au-score" id="dsGiven"></div></div>
 <dl class="au-facts" id="dsFacts"></dl>
 </div>
 <div class="au-steps">
@@ -254,7 +259,7 @@ function paintSet(){
     else el.querySelectorAll('[data-v]').forEach(b=>{const on=b.dataset.v===String(SET[k]);b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on))});
   });
   $('auBlurb').textContent=A.LEVELS[SET.level].blurb;
-  $('auPlayBlurb').textContent={exam:'As in the HSC exam: six playings, each followed by a timed pause (10 s, 30 s, 1 min, 1 min, 2 min, 2 min).',six:'Six playings; you start each one when you’re ready.',free:'Play it as often as you like.'}[SET.play];
+  $('auPlayBlurb').textContent={exam:'As in the HSC exam: six playings (eight for a long excerpt), each followed by a timed pause (10 s, 30 s, then 1 min each, then 2 min, 2 min).',six:'Six playings for short and medium excerpts, eight for long ones; you start each one when you’re ready.',free:'Play it as often as you like.'}[SET.play];
   const tmp=SET.tempo==='auto'?'tempo by level':'♩ = '+SET.tempo;
   $('auSetSum').textContent=TAB==='lib'?PLAY_NAMES[SET.play]:TAB==='sing'?`Level ${SET.level} · ${SET.clef[0].toUpperCase()+SET.clef.slice(1)} clef · ${tmp}`:`${PLAY_NAMES[SET.play]} · Level ${SET.level} · ${SET.clef[0].toUpperCase()+SET.clef.slice(1)} clef · ${tmp}`;
   $('ssPulse').checked=SET.pulse;$('ssRec').checked=SET.rec;
@@ -423,7 +428,7 @@ function renderDict(){
   $('dsRes').innerHTML='';$('dsAns').hidden=!!d.res;$('dsStatus').textContent='';
   paintLibHead();offlineNote();paintFacts();paintPlays();
   const g=givenFig(mel),first=mel.fig.staves[0].bars.flat().find(e=>!e.rest);
-  engrave($('dsGiven'),g,`Given: ${mel.name}, ${timeStr(mel)}${g.staves[0].bars.flat().length&&first?', first note '+M.pitchName(first.notes[0]):''}`,{width:mel.given>3?520:300,maxScale:1.9});
+  engrave($('dsGiven'),g,`Starting notes: ${mel.name}, ${timeStr(mel)}${g.staves[0].bars.flat().length&&first?', first note '+M.pitchName(first.notes[0]):''}`,{width:mel.given>3?520:300,maxScale:1.9});
   if(d.res)showResult(d.res,d.got,d.ink);else answerArea();
 }
 function paintLibHead(){
@@ -444,13 +449,13 @@ function paintFacts(){
   const m=DS.mel;if(!m)return;
   const first=m.fig.staves[0].bars.flat().find(e=>!e.rest),n=first&&first.notes[0],tName=n?n.step+(n.alter===1?'♯':n.alter===-1?'♭':''):'';
   const facts=[['Key',m.name],['Time',timeStr(m)]];
-  if(m.src==='lib'){if(m.entry.tempo)facts.push(['Tempo',m.entry.tempo]);facts.push(['Given',m.given?`first ${m.given>1?m.given+' notes':'note'}`:'no notes'])}
+  if(m.src==='lib'){if(m.entry.tempo)facts.push(['Tempo',m.entry.tempo]);facts.push(['Starting notes',m.given?`the first ${m.given>1?m.given+' notes':'note'} (given)`:'none: just the clef, key and time'])}
   else{facts.push(['Tempo',`${beatSym(m)} = ${tempoOf(m)}`]);if(n)facts.push(['Starts on',`${tName} (${A.degName(m.degrees[0])})`])}
-  facts.push(['Length',m.bars+' bars'+(m.pickup?' + upbeat':'')]);
+  facts.push(['Length',`${LEN_NAME[lenClass(m)]} · ${m.bars} bars${m.pickup?' + upbeat':''} · ${playsOf(m)} playings`]);
   if(m.fig.staves.length>1)facts.push(['Parts',m.fig.staves.length+' (outer voices)']);
   $('dsFacts').innerHTML=facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
 }
-const maxPlays=()=>SET.play==='free'?Infinity:EXAM.plays;
+const maxPlays=()=>SET.play==='free'?Infinity:playsOf(DS&&DS.mel);
 function paintPlays(){
   const d=DS,b=$('dsPlay');if(!b||!d.mel)return;
   const left=Math.max(0,maxPlays()-d.plays);
@@ -458,7 +463,7 @@ function paintPlays(){
   if(d.res)l=d.src==='lib'?'Play the recording':'Play again';
   else if(d.exam)l='Stop the exam';
   else if(SET.play==='exam')l=d.plays?'Exam finished':'Start the exam';
-  else if(SET.play==='six')l=left?`Play · ${left} of 6 left`:'No playings left';
+  else if(SET.play==='six')l=left?`Play · ${left} of ${maxPlays()} left`:'No playings left';
   else l=d.plays?'Play again':'Play';
   $('dsPlayL').textContent=l;
   b.disabled=!d.res&&!d.exam&&((SET.play==='exam'&&d.plays>0)||(SET.play==='six'&&left<=0));
@@ -478,20 +483,21 @@ async function dictPlay(){
   if(d.plays>=maxPlays())return;
   d.plays++;paintPlays();
   const n=d.plays;
-  $('dsStatus').textContent=`Playing ${n}${SET.play==='six'?' of 6':''}${d.src==='gen'?': a bar’s count-in, then the melody':''}.`;
+  $('dsStatus').textContent=`Playing ${n}${SET.play==='six'?' of '+maxPlays():''}${d.src==='gen'?': a bar’s count-in, then the melody':''}.`;
   const ok=await playOnce('dsPlay');
   if(ok&&DS===d&&!d.res)$('dsStatus').textContent=d.plays<maxPlays()?'Write what you remember, then play it again.':'That was the last playing. Finish writing, then Check.';
 }
 const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 async function runExam(){
   const d=DS,run={stop:false};d.exam=run;paintPlays();
-  for(let k=0;k<EXAM.plays;k++){
+  const NP=playsOf(d.mel),PZ=pausesOf(d.mel);
+  for(let k=0;k<NP;k++){
     if(run.stop||DS!==d)return;
-    d.plays=k+1;$('dsStatus').textContent=`Exam: playing ${k+1} of ${EXAM.plays}.`;
+    d.plays=k+1;$('dsStatus').textContent=`Exam: playing ${k+1} of ${NP}.`;
     await playOnce('dsPlay');if(run.stop)return;paintBusy(null);
-    for(let s=EXAM.pauses[k];s>0;s--){
+    for(let s=PZ[k];s>0;s--){
       if(run.stop)return;
-      $('dsStatus').textContent=k<EXAM.plays-1?`Exam: pause after playing ${k+1} of ${EXAM.plays}. Playing ${k+2} in ${mmss(s)}.`:`Exam: final writing time, ${mmss(s)} left.`;
+      $('dsStatus').textContent=k<NP-1?`Exam: pause after playing ${k+1} of ${NP}. Playing ${k+2} in ${mmss(s)}.`:`Exam: final writing time, ${mmss(s)} left.`;
       await wait(1000);
     }
   }
