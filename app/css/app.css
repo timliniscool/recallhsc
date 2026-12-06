@@ -722,7 +722,7 @@ body.reduce .hwl.now i::after{animation:none;width:100%;opacity:.4}
 .hwsheet.erasing #hwCanvas{cursor:cell}
 .hwsheet.redpen{border-color:#e3a39d}
 .hwsheet.erasing{border-color:#e3a39d;box-shadow:0 0 0 2px rgba(179,48,42,.14)}
-.hwmarkup{position:absolute;z-index:4;pointer-events:none}
+
 .hwnote{position:absolute;top:8px;right:12px;z-index:3;max-width:70%;padding:4px 10px;border:1px solid #e6e4de;border-radius:6px;background:rgba(255,255,255,.96);color:#5d5c56;font:500 var(--t2)/1.4 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .hwnote:empty{display:none}
 .hwnote.red{color:#a52a24;background:#fbefed;border-color:#eebbb6}
@@ -1023,3 +1023,19 @@ body.fx-fade :is(.btn,.tb,.ibtn,.tbtn,.xbtn,.ch,.sbig,.mopt,.mitem,.nav,.seg>but
 .cyl-drum.cyl-step .cyl-row.front{animation:fxFadeIn var(--dur-2) var(--ease-out)}
 .cyl-foot{display:flex;margin-bottom:4px}
 body.gamify .cyl-lens{border-radius:0}
+
+/* handwriting on a tablet: the step tools (Back, Paragraph, Essay, Hint, Skip) in a labelled row above the paper,
+   and the paper tools on their own full-width row with their names showing */
+body.hw .center>.where{order:-2}
+body.hw .center>.dock{order:-1;position:static!important;border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}
+body.hw .center>.dock #btnCheck{display:none}
+body.hw #tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0}
+body.hw #tools .tb{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+body.hw #tools .tb .tl{display:inline;font-size:14px}
+body.hw #tools .kbonly{display:none}
+@media (max-width:1000px){
+  html body.hw .card-head{flex-wrap:wrap}
+  html body.hw .card-head .hwbar{flex:1 1 100%;justify-content:flex-start;gap:4px;margin-left:0}
+  html body.hw .hwbar .btn:not(.primary){font-size:14px;gap:6px;padding:0 10px}
+  html body.hw .hwbar #hwDone{margin-left:auto}
+}

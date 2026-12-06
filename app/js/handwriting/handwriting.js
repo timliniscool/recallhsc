@@ -141,9 +141,10 @@ function fit(){
   const w=Math.round(r.width*DPR),h=Math.round(r.height*DPR);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;redraw()}
 }
+const INK='#2a2c31'; // the pen: dark graphite on the paper
 function seg(s){
   const p=s.pts;if(!p.length)return;
-  cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle=cx.fillStyle=s.red?'#dc2626':'#0b1324';
+  cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle=cx.fillStyle=s.red?'#dc2626':INK;
   if(s.red){ // red marking pen: a fine, even ballpoint line for annotating after marking
     if(p.length===1){cx.beginPath();cx.arc(p[0][0]*DPR,p[0][1]*DPR,1.4*DPR,0,7);cx.fill();return}
     cx.lineWidth=1.5*DPR;cx.beginPath();cx.moveTo(p[0][0]*DPR,p[0][1]*DPR);for(let i=1;i<p.length;i++)cx.lineTo(p[i][0]*DPR,p[i][1]*DPR);cx.stroke();return}
@@ -154,7 +155,7 @@ function seg(s){
   }
 }
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);strokes.forEach(seg)}
-const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure>0?e.pressure:.5]};
+const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,Math.max(1,e.clientY-r.top),e.pressure>0?e.pressure:.5]};
 /* Which pointers draw (palm rejection). A pen always draws. Until a pen has been seen IN THIS VISIT, a finger or a
    mouse draws too: laptops, and tablets used without a pen (a pen from an earlier visit may have gone flat, so the
    remembered pen only counts towards the tablet default, never against a finger). Once a pen is seen,
@@ -173,7 +174,7 @@ function draws(e){
   return false;
 }
 function penUI(){sheet.classList.toggle('fingers',!penMode());sw.hidden=!(on||penSeen)} // fingers draw: the canvas mustn't pan
-cv.addEventListener('pointerdown',e=>{
+function penDown(e){
   if(e.pointerType==='touch'){touches.add(e.pointerId);if(touches.size>1&&cur&&cur.kind==='touch'){drop(cur);return}} // a second finger: a gesture
   if(e.pointerType==='pen'&&cur&&cur.kind==='touch')drop(cur); // the pen arrived: what the hand drew wasn't writing
   if(!draws(e)||(busy&&!document.body.classList.contains('hwmarked')))return;
@@ -186,8 +187,8 @@ cv.addEventListener('pointerdown',e=>{
   // after marking, the pen becomes a red marking pen: annotations only, never read or marked
   if(document.body.classList.contains('hwmarked')){cur={id:++sid,pts:[at(e)],red:true,pid:e.pointerId,kind:e.pointerType};strokes.push(cur);seg(cur);return}
   cur={id:++sid,pts:[at(e)],pid:e.pointerId,kind:e.pointerType};strokes.push(cur);seg(cur);say('');clearReading();clearTimeout(preT);
-  if(marks.length||mkCur){marks=[];mkCur=null;mkx.clearRect(0,0,mk.width,mk.height)} // starting the answer clears the markup on the sentence
-});
+}
+cv.addEventListener('pointerdown',penDown);
 cv.addEventListener('pointermove',e=>{
   if(!cur||e.pointerId!==cur.pid||e.pointerType!==cur.kind)return;e.preventDefault();
   if(palm(e)){if(!cur.erase)drop(cur);cur=null;return} // the contact spread out: a palm landing, not a finger writing
@@ -445,7 +446,7 @@ async function read(){
 let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
 const SAMPLES='essayRecall2.hwSamples';
-const SAMPLES_DEFAULT=true; // this is the beta branch: samples are on unless switched off (main: false, opt-in)
+const SAMPLES_DEFAULT=true; // on unless switched off (Settings > App > Privacy)
 const samplesOn=()=>{const v=get(SAMPLES);return v==='on'||(SAMPLES_DEFAULT&&v!=='off')};
 function setSamples(v){put(SAMPLES,v?'on':'off');put(ASKED,'1');const ss=$('sHwSamples');if(ss)ss.checked=v}
 /* After a few passed handwriting checks, one unobtrusive line under the result invites the student to share samples.
@@ -491,8 +492,8 @@ function apply(){
   mItem.textContent=on?'Switch to typing':'Write by hand';mItem.hidden=!on&&deviceClass()==='phone';
   if(mSw){mSw.checked=on;mRow.hidden=mItem.hidden} // the mode switcher's switch: not offered on phones (unless it's on)
   const s=$('sHw');if(s)s.checked=on;
-  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit();mkPlace()})}
-  else{loading(null);mk.remove()}
+  if(on){ruling();fitHeight();grow(); /* sized at once (not a frame later, and even in a background tab) */requestAnimationFrame(()=>{ruling();fitHeight();grow();fit()})}
+  else loading(null);
 }
 // the student's own choice: remembered ('1' or '0') and always wins over the device default
 function setOn(v){
@@ -531,52 +532,19 @@ try{matchMedia('(any-hover: none)').addEventListener('change',()=>{
 if(mSw)mSw.onchange=()=>setOn(mSw.checked);
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
  const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
-/* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that
-   fades away after a few seconds. It never touches the answer and is never read or marked. */
-const MARK_HOLD=5000,MARK_FADE=2500;
-const mk=document.createElement('canvas');mk.className='hwmarkup';mk.setAttribute('aria-hidden','true');
-const mkx=mk.getContext('2d');let marks=[],mkCur=null,mkAnim=0;
-function mkPlace(){
-  if(!on){mk.remove();return}
-  if(promptEl.parentNode&&mk.parentNode!==promptEl.parentNode){promptEl.parentNode.style.position=promptEl.parentNode.style.position||'relative';promptEl.parentNode.insertBefore(mk,promptEl.nextSibling)}
-  const r=promptEl.getBoundingClientRect(),pr=promptEl.parentNode.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
-  // never reach over the writing sheet: a stroke started at the top of the paper must be ink, not blue markup
-  const sr=sheet.getBoundingClientRect();let bottom=r.bottom+8;if(sr.height&&sr.top>r.top)bottom=Math.min(bottom,sr.top-2);
-  const H=Math.max(8,bottom-(r.top-8));
-  Object.assign(mk.style,{left:(r.left-pr.left-8)+'px',top:(r.top-pr.top-8)+'px',width:(r.width+16)+'px',height:H+'px'});
-  const w=Math.round((r.width+16)*d),h=Math.round(H*d);if(mk.width!==w||mk.height!==h){mk.width=w;mk.height=h}
+/* The pen on the sentence draws nothing (no markup pen). A pen-down in the band just above the paper, over it, writes
+   on the paper: a stroke started a little high (at the top of the sheet) is part of the answer, not lost. */
+const BAND=48; // CSS px above the top of the paper
+function nearSheet(e){
+  if(!on||e.pointerType!=='pen'||sheet.hidden)return false;
+  if(e.target&&e.target.closest&&e.target.closest('#hwPad,button,a,input,select,textarea,.tools,.hwbar,label'))return false;
+  const s=sheet.getBoundingClientRect();if(!s.height)return false;
+  return e.clientX>=s.left&&e.clientX<=s.right&&e.clientY<s.top&&e.clientY>=s.top-BAND;
 }
-function mkDraw(){
-  const now=performance.now(),d=mk.width/Math.max(1,mk.getBoundingClientRect().width);
-  mkx.clearRect(0,0,mk.width,mk.height);
-  if(mkCur&&now-(mkCur.last||mkCur.t)>800){mkCur.t=mkCur.last||now;mkCur=null} // pen-up never arrived: treat 0.8 s without movement as the end
-  marks=marks.filter(m=>m===mkCur||now-m.t<MARK_HOLD+MARK_FADE);
-  for(const m of marks){const age=m===mkCur?0:now-m.t,a=age<MARK_HOLD?1:1-(age-MARK_HOLD)/MARK_FADE;
-    mkx.globalAlpha=Math.max(0,a)*.9;mkx.strokeStyle='#2563eb';mkx.lineWidth=2.6*d;mkx.lineCap=mkx.lineJoin='round';
-    mkx.beginPath();m.pts.forEach(([x,y],i)=>i?mkx.lineTo(x*d,y*d):mkx.moveTo(x*d,y*d));mkx.stroke()}
-  mkx.globalAlpha=1;
-  mkAnim=marks.length?requestAnimationFrame(mkDraw):0;
-}
-const mkAt=e=>{const r=mk.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-// The markup layer never takes touches itself: a pen-down counts as markup only over the sentence, and never on or
-// below the top of the paper (which is only for the answer) or on a button.
-function onSentence(e){
-  if(!on||e.pointerType!=='pen'||!mk.parentNode)return false;
-  if(e.target&&e.target.closest&&e.target.closest('#hwPad,button,a,input,select,textarea,.tools,.hwbar'))return false;
-  const r=mk.getBoundingClientRect(),s=sheet.getBoundingClientRect();
-  return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&e.clientY<s.top-2;
-}
-document.addEventListener('pointerdown',e=>{if(!onSentence(e))return;e.preventDefault();
-  mkCur={pts:[mkAt(e)],t:performance.now()};marks.push(mkCur);if(!mkAnim)mkAnim=requestAnimationFrame(mkDraw)},true);
-document.addEventListener('pointermove',e=>{if(!mkCur||e.pointerType!=='pen')return;e.preventDefault();
-  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];for(const ev of evs)mkCur.pts.push(mkAt(ev));mkCur.last=performance.now()},true);
-const mkEnd=e=>{if(mkCur&&e.pointerType==='pen'){mkCur.t=performance.now();mkCur=null}};
-for(const t of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(t,mkEnd,true);
-// the pencil on the sentence marks it up rather than scrolling the page
-document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1&&t.touchType==='stylus'&&onSentence({pointerType:'pen',target:e.target,clientX:t.clientX,clientY:t.clientY}))e.preventDefault()},{passive:false,capture:true});
-new MutationObserver(()=>{if(on)requestAnimationFrame(mkPlace)}).observe(promptEl,{childList:true,subtree:true,characterData:true});
-if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(()=>{mkPlace();fitHeight()})});ro.observe(promptEl);ro.observe(sheet);if(head)ro.observe(head)} // layout changes move the sentence or the paper
-addEventListener('resize',()=>{if(on)requestAnimationFrame(mkPlace)});
+document.addEventListener('pointerdown',e=>{if(nearSheet(e))penDown(e)},true);
+// the pencil there writes rather than scrolling the page
+document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1&&t.touchType==='stylus'&&nearSheet({pointerType:'pen',target:e.target,clientX:t.clientX,clientY:t.clientY}))e.preventDefault()},{passive:false,capture:true});
+if(self.ResizeObserver){const ro=new ResizeObserver(()=>{if(on)requestAnimationFrame(fitHeight)});ro.observe(sheet);if(head)ro.observe(head)}
 /* Hint while handwriting: read what's written so far in the background (finished lines are already prepared, so
    it's quick), then show the next word after where the student is really up to, exactly like typing mode. */
 async function quickRead(){
@@ -594,6 +562,6 @@ if(typeof hint==='function'){
   };
   hint=hwHint;const hb=$('btnHint');if(hb)hb.onclick=hwHint;
 }
-self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_marks:()=>marks,_mkPlace:mkPlace,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,deviceClass,_penMode:penMode,_started:()=>!!W,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
+self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,deviceClass,_penMode:penMode,_started:()=>!!W,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
 setPaper(paper);apply();
 })();

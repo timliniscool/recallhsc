@@ -359,6 +359,9 @@ $('queue').addEventListener('click',e=>{const b=e.target.closest('.q');if(!b)ret
 let taPre='';
 function taSet(v){taPre='';ta.value=v||''}
 const taAll=()=>taPre+ta.value;
+// Settings > Appearance > Classic design: remember the choice and open the classic site (/recallhsc/legacy/)
+{const b=$('btnLegacy'),row=$('legacyRow');if(b&&row){if(/\/(beta|music)(\/|$)/.test(location.pathname))row.hidden=true;
+  else b.onclick=()=>{try{localStorage.setItem('essayRecall2.design','legacy')}catch(e){}location.href='legacy/'}}}
 let enterAt=0; // when Enter last started a new paragraph (a second Enter straight after checks)
 // the answer runs over more than one paragraph (a whole essay, or any range crossing a paragraph break)
 const multiPara=()=>!!(task&&typeof task.a==='number'&&typeof task.b==='number'&&SENTS[task.a]&&SENTS[task.b]&&SENTS[task.a].p!==SENTS[task.b].p);

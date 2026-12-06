@@ -3,6 +3,7 @@
    app.js (applyA11y) keeps these classes in step afterwards. Storage is read defensively: it is untrusted input. */
 (function(){
 'use strict';
+try{if(localStorage.getItem('essayRecall2.design')==='legacy'&&!/[?&]new(=|&|$)/.test(location.search)&&!/\/(beta|music|legacy)(\/|$)/.test(location.pathname)){location.replace('legacy/'+location.search+location.hash);return}}catch(e){}
 var d=document.documentElement,s={};
 d.classList.add('booting');setTimeout(function(){d.classList.remove('booting')},2500); // boot.js lifts it as soon as the page is ready
 try{s=JSON.parse(localStorage.getItem('essayRecall2.settings')||'{}')||{}}catch(e){s={}}

@@ -42,7 +42,7 @@ th{color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.06em;text-tra
 <div class="summary"><ul>
 <li><b>Your essays stay on your device</b> unless you sign in and turn on cloud sync.</li>
 <li><b>No cookies, no ads, no selling data.</b> Usage stats are anonymous and can be turned off.</li>
-<li><b>Handwriting is read on your iPad.</b> In the beta, writing samples are also shared to improve the reader, unless you turn it off.</li>
+<li><b>Handwriting is read on your device.</b> Writing samples are also shared to improve the reader, unless you turn it off.</li>
 <li>Reporting a marking mistake is up to you, and sends only what's needed to check it.</li>
 <li>You can delete everything stored online from <b>Settings</b> at any time.</li>
 </ul></div>
@@ -61,9 +61,9 @@ th{color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.06em;text-tra
 </ul>
 <p>Only your account can read your data: the database enforces this for every row. You can stop syncing, delete your online data, or delete your account in <b>Settings → Cloud sync</b>. Deleting your account removes everything stored online. Essays on your device are kept.</p>
 
-<h2>Handwriting (beta, iPad with Apple Pencil)</h2>
-<p>The handwriting reader runs entirely on your iPad. Its model is downloaded once from Hugging Face and then works offline. Reading your writing doesn't send it anywhere.</p>
-<p><b>Writing samples (beta only).</b> To make the reader better at real handwriting, the beta collects samples of handwriting. This is on by default for everyone using handwriting and you can turn it off at any time in <b>Settings → App → Share handwriting samples</b>. For each check, a sample contains:</p>
+<h2>Handwriting</h2>
+<p>The handwriting reader runs entirely on your device. Its model is downloaded once from this site and then works offline. Reading your writing doesn't send it anywhere.</p>
+<p><b>Writing samples.</b> To make the reader better at real handwriting, RecallHSC collects samples of handwriting. This is on by default for everyone using handwriting and you can turn it off at any time in <b>Settings → App → Share handwriting samples</b>. For each check, a sample contains:</p>
 <table>
 <tr><th>Included</th><th>Not included</th></tr>
 <tr><td>Pictures of each written line (just the ink, no background)<br>What the reader read, and the expected words for that step<br>Whether it matched, the marking mode, and the device type (e.g. iPad)</td><td>Your name or email (if you're signed in, samples are linked to your account only so they can be deleted with it; if you're not, they're anonymous)<br>Anything outside the handwriting sheet<br>Anything from typing mode</td></tr>
@@ -80,9 +80,7 @@ th{color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.06em;text-tra
 <ul>
 <li><b>GitHub Pages</b> hosts the site. Like any web host, it may log basic request details such as IP addresses.</li>
 <li><b>Google Fonts</b> provides the typefaces.</li>
-<li><b>Supabase</b> stores cloud sync data (only if you sign in).</li>
-<li><b>Hugging Face</b> serves the handwriting model download (beta, iPad only).</li>
-<li><b>GoatCounter</b> counts anonymous visits (unless turned off).</li>
+<li><b>Supabase</b> stores cloud sync data (only if you sign in).</li><li><b>GoatCounter</b> counts anonymous visits (unless turned off).</li>
 </ul>
 
 <h2>Students under 18</h2>
