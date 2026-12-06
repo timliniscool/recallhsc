@@ -64,9 +64,9 @@ test('composite notes are split into head, stem and flag by geometry; other symb
   const a=as('sharp',sharp);assert.equal(a.length,1);assert.equal(a[0]._cls.label,'acc');assert.equal(a[0]._cls.model.acc,1);
   assert.equal(as('flat',sharp)[0]._cls.model.acc,-1);assert.equal(as('natural',sharp)[0]._cls.model.acc,0);
   assert.deepEqual([as('rest_quarter',[head])[0]._cls.model.rest,as('rest_eighth',[head])[0]._cls.model.rest,as('rest_whole_half',[head])[0]._cls.model.rest],['q','8','wh']);
-  for(const c of ['dyn_p','treble_clef','digit_3','timesig_stack'])assert.equal(as(c,[head])[0]._cls.label,'mark',c);
+  for(const c of ['dyn_p','treble_clef','digit_3','timesig_stack','other'])assert.equal(as(c,[head])[0]._cls.label,'mark',c);
   assert.equal(as('dot',[[[20,10],[20.05,10.05]]])[0]._cls.label,'dot');
-  for(const c of ['beam','barline','ledger_line','other','text'])assert.equal(as(c,[head]),null,c);
+  for(const c of ['beam','barline','ledger_line','text'])assert.equal(as(c,[head]),null,c);
   assert.ok(L);
 });
 test('choosing a label: unsure -> rules, sure -> top-1, otherwise the expected class in the top 3',()=>{

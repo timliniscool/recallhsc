@@ -396,6 +396,7 @@ const KIND={notehead_filled:{k:'note',filled:1},notehead_hollow:{k:'note'},whole
   rest_whole_half:{k:'rest',rest:'wh'},rest_quarter:{k:'rest',rest:'q'},rest_eighth:{k:'rest',rest:'8'},rest_sixteenth:{k:'rest',rest:'16'}};
 for(const c of ['treble_clef','bass_clef','alto_clef','timesig_common','timesig_cut','timesig_stack','accent','fermata','dyn_p','dyn_pp','dyn_mp','dyn_mf','dyn_f','dyn_ff','dyn_sfz'])KIND[c]={k:'mark'};
 for(let d=0;d<10;d++)KIND['digit_'+d]={k:'mark'};
+KIND.other={k:'mark'}; // text, trills, 8va, brackets: never a note
 // left to the rules: beam, ledger_line, barline, tie_slur, cresc_hairpin, dim_hairpin, text, other
 const RECOG_LABEL={note:'head',stem:'vline',flag:'curve',dot:'dot',acc:'acc',rest:'rest',mark:'mark'};
 
@@ -442,7 +443,7 @@ function mk(pieces,cls){const pts=pieces.flatMap(p=>p.pts);return{pieces,pts,bb:
 const ruled=(strokes,idx)=>R.defaultGroup(strokes).map(g=>Object.assign(g,{ord:Math.min(...g.pieces.map(p=>idx[p.si]))}));
 const beamish=p=>p.bb.w>=1.5&&p.bb.h<.45*p.bb.w+.8&&R.straightness(p.pts)>.85;
 // a stem: tall and straight, or tall and narrow (a stem drawn down and back up over itself isn't 'straight' end to end)
-const isStem=p=>p.bb.h>=1.5&&(p.bb.w<=.5||(p.bb.w<=.8&&R.straightness(p.pts)>.85));
+const isStem=p=>p.stemOk||p.bb.h>=1.5&&(p.bb.w<=.5||(p.bb.w<=.8&&R.straightness(p.pts)>.85));
 // heat-map peaks -> notehead centres: only on the head ink, near-duplicates merged, at most the biggest expected chord
 function pickHeads(peaks,ink,most){
   const b=R.bbox(ink.flatMap(p=>p.pts)),hs=[];
@@ -453,15 +454,15 @@ function pickHeads(peaks,ink,most){
   return hs.map(h=>({x:h.x,y:h.y}));
 }
 // the longest run of one piece that goes straight up or down (x within .45, at least 1.6 tall): split it out (in place)
-function splitStem(ps){
+function splitStem(ps,minH=1.6,xt=.45){
   let best=null;
   ps.forEach((p,k)=>{const P=p.pts;for(let i=0;i<P.length;i++){let x0=P[i][0],x1=x0,y0=P[i][1],y1=y0;
-    for(let j=i+1;j<P.length;j++){x0=Math.min(x0,P[j][0]);x1=Math.max(x1,P[j][0]);y0=Math.min(y0,P[j][1]);y1=Math.max(y1,P[j][1]);if(x1-x0>.45)break;
-      if(y1-y0>=1.6&&(!best||y1-y0>best.h))best={k,i,j,h:y1-y0}}}});
+    for(let j=i+1;j<P.length;j++){x0=Math.min(x0,P[j][0]);x1=Math.max(x1,P[j][0]);y0=Math.min(y0,P[j][1]);y1=Math.max(y1,P[j][1]);if(x1-x0>xt)break;
+      if(y1-y0>=minH&&(!best||y1-y0>best.h))best={k,i,j,h:y1-y0}}}});
   if(!best)return false;
   const p=ps[best.k],P=p.pts,mkP=pts=>({pts,bb:R.bbox(pts),len:plen(pts),si:p.si});
   const parts=[P.slice(0,best.i+1),P.slice(best.i,best.j+1),P.slice(best.j)].filter(q=>q.length>1||q===P.slice(best.i,best.j+1));
-  const stemPts=P.slice(best.i,best.j+1),out=[];if(best.i>0)out.push(mkP(P.slice(0,best.i+1)));out.push(mkP(stemPts));if(best.j<P.length-1)out.push(mkP(P.slice(best.j)));
+  const stemPts=P.slice(best.i,best.j+1),out=[];if(best.i>0)out.push(mkP(P.slice(0,best.i+1)));const sp=mkP(stemPts);if(minH<1.6)sp.stemOk=true;out.push(sp);if(best.j<P.length-1)out.push(mkP(P.slice(best.j)));
   ps.splice(best.k,1,...out);return true;
 }
 function toRecog(mg,pick,r,ctx){
@@ -473,6 +474,8 @@ function toRecog(mg,pick,r,ctx){
   if(K.k==='dot'||K.k==='acc'||K.k==='rest'||K.k==='mark'||K.k==='flag')return one(RECOG_LABEL[K.k]);
   // a head and stem drawn in one go: cut the straight upright run out of the stroke so it can be the stem
   if((K.stem||K.k==='stem')&&!ps.some(isStem))splitStem(ps);
+  // the model is sure it is a stemmed note but no upright run is long enough: a short (or slanted) stem
+  if(K.stem&&prob>=.9&&!ps.some(isStem))splitStem(ps,1,.6);
   const stems=ps.filter(isStem),stem=stems[0]||null,others=ps.filter(p=>p!==stem),flags=K.flags||0;
   // the model sees a stem the geometry doesn't, or the grouping joined two notes (a short beam touching both stems):
   // let the rules read it
@@ -495,7 +498,10 @@ function toRecog(mg,pick,r,ctx){
   const free=stem?(Math.abs(stem.bb.y0-hy)>Math.abs(stem.bb.y1-hy)?stem.bb.y0:stem.bb.y1):0;
   for(const p of others){
     const dh=heads.length?Math.min(...heads.map(h=>near(h.x,h.y,p.bb))):0,df=stem&&flags?near(stem.bb.cx,free,p.bb):1e9;
-    if(stem&&flagPiece(p,free)&&df<dh)flagP.push(p);else if(dh<=.5)headP.push(p);else rest.push(p);
+    if(stem&&flagPiece(p,free)&&df<dh)flagP.push(p);else if(dh<=.5)headP.push(p);
+    // a short extra flag on the stem's free half (the model is sure of the note and its flags)
+    else if(stem&&flags&&prob>=.9&&p.bb.cx>=stem.bb.cx-.3&&p.bb.x0<=stem.bb.cx+1&&Math.abs(p.bb.cy-free)<Math.abs(p.bb.cy-hy))flagP.push(p);
+    else rest.push(p);
   }
   if(!headP.length)return null;
   // a beam the grouping swept into this note (a short beam over two close stems) is not a flag: the rules read it
@@ -506,7 +512,7 @@ function toRecog(mg,pick,r,ctx){
   if(!heads.length)heads=[{x:hb.cx,y:hb.cy}];else if(heads.length===1)heads[0].x=hb.cx;
   out.push(mk(headP,{label:K.filled?'head-filled':'head-hollow',prob,heads,model:{}}));
   if(stem)out.push(mk([stem],{label:'vline',prob,model:{stemFlags:flagP.length?0:sf}}));
-  if(flagP.length)out.push(mk(flagP,{label:'curve',prob,model:{}}));
+  if(flagP.length)out.push(mk(flagP,{label:'curve',prob,model:{flags:sf}})); // all the flags as one group: the model's count
   leftover(rest);
   return out;
 }
@@ -529,6 +535,8 @@ function build(plan,exp){
     let gs=null;
     if(g.r){const s=g.st.s,ex=cache[s]||(cache[s]=expectedOf(exp,s)),pick=choose(g.r,ex.E);
       if(pick)gs=toRecog(g,pick,g.r,ex);
+      // the model is sure it is none of the music symbols (a word, "tr", 8va, a bracket): a mark, not a note for the rules
+      else if(g.r.label==='other'&&g.r.prob>=.85)gs=toRecog(g,{label:'other',prob:g.r.prob},g.r,ex);
       stats.parts.push({label:g.r.label,prob:+g.r.prob.toFixed(3),used:gs?pick.label:null})}
     if(gs){stats.model++;out.push(...gs)}else{stats.rules++;out.push(...ruled(g.strokes,g.strokeIdx))}
   }

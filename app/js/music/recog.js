@@ -211,8 +211,11 @@ function read(strokes,L,exp,opts){
     for(const h of heads){if(h.st.si!==v.st.si)continue;
       const dx=Math.abs(sx-h.x);if(dx>h.w/2+.85)continue; // handwritten stems often sit a little off the head
       const dBot=Math.abs(v.bb.y1-h.y),dTop=Math.abs(v.bb.y0-h.y);const d=Math.min(dBot,dTop);
-      if(d>1.0)continue;const sc=d+dx*.3+(1-(h.g.prob??1))*.8;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
-    if(best){v.used=true;v.stem=true;v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
+      // a gap bridged by a piece of the same stroke (a stem drawn down from the head, split in two) still joins them
+      let bridge=null;if(d>1.0&&d<=2.4){const ey=dBot<=dTop?v.bb.y1:v.bb.y0,touch=(b,x0,x1,y0,y1)=>b.x1>=x0-.25&&b.x0<=x1+.25&&b.y1>=y0-.25&&b.y0<=y1+.25;
+        bridge=live.find(g=>!g.used&&g!==v&&g!==h.g&&(g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h<=2.4&&touch(g.bb,h.x-h.w/2,h.x+h.w/2,h.y-h.h/2,h.y+h.h/2)&&touch(g.bb,v.bb.x0,v.bb.x1,ey-.3,ey+.3))||null}
+      if(d>1.0&&!bridge)continue;const sc=(bridge?1:d)+dx*.3+(1-(h.g.prob??1))*.8;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop,bridge}}
+    if(best){v.used=true;v.stem=true;if(best.bridge){best.bridge.used=true;if(!best.h.stem)best.h.stem=v;if(best.up)v.bb=Object.assign({},v.bb,{y1:Math.max(v.bb.y1,best.h.y)});else v.bb=Object.assign({},v.bb,{y0:Math.min(v.bb.y0,best.h.y)})}v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
       // a stem shared by a chord: every head along it
       for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem&&(h===best.h||!vlines.some(o=>o!==v&&o.st&&o.st.si===v.st.si&&Math.abs(o.bb.cx-h.x)<Math.abs(sx-h.x)-.1&&Math.min(Math.abs(o.bb.y0-h.y),Math.abs(o.bb.y1-h.y))<=1)))h.stem=v;}
   }
@@ -247,7 +250,7 @@ function read(strokes,L,exp,opts){
     }
     if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
       const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
-      if(s){g.used=true;s.flags=(s.flags||0)+(g.bb.h>2.5?2:1);continue}
+      if(s){g.used=true;s.flags=(s.flags||0)+(g.model&&g.model.flags?g.model.flags:(g.bb.h>2.5?2:1));continue}
     }
   }
   // a beam drawn in pieces: a piece from one stem of a beamed group that ends at (or near) the next stem beams both
