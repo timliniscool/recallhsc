@@ -309,19 +309,6 @@ test('beta: samples are on by default (Settings shows it), no invitation line, a
   await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(4);
 });
 
-test('Pencil markup on the sentence being memorised fades away after a few seconds',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:21,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);for(let i=1;i<10;i++)ev('pointermove',20+i*10);ev('pointerup',120)});
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  expect(await page.evaluate(()=>HW._strokes().length)).toBe(0); // not part of the answer
-  await page.waitForTimeout(3000);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1); // lasts a little longer now
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
-});
-
 test('hint while handwriting reads what is written so far, then shows the word after it',async({page})=>{
   await page.addInitScript(()=>{window.__hwAnswer=null});
   await fakeReader(page);await openApp(page);
@@ -354,17 +341,6 @@ test('already downloaded: a quick start shows nothing; a slow start says it is g
   await expect(page.locator('#hwLoad .hwl-pct')).toHaveText(/^[0-9]+%$/);
   await page.evaluate(()=>__ready());
   await expect(page.locator('#hwLoad')).toBeHidden();
-});
-
-test('starting to write the answer clears the markup on the sentence',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:22,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);ev('pointermove',80);ev('pointerup',80)});
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  await stroke(page,'pen',0);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(0);
 });
 
 test('a cloud sync or another tab never wipes what is written on the sheet',async({page})=>{
@@ -442,32 +418,6 @@ test('handwriting says write, not type: recall titles switch with the mode',asyn
   await expect(page.locator('#prompt')).toContainText(/Type the /);
 });
 
-test('the blue markup pen never covers the writing sheet, and a markup stroke always fades',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>{const q=buildQueue(S.g),i=q.findIndex(t=>t.type!=='build');if(i>=0){S.ti=i;loadTask()}HW.setOn(true)});
-  await page.waitForTimeout(400);
-  // the markup layer stops above the paper, so ink started at the very top of the sheet is ink, not markup
-  const geo=await page.evaluate(()=>{const m=document.querySelector('.hwmarkup').getBoundingClientRect(),sh=document.getElementById('hwSheet').getBoundingClientRect();return{mb:m.bottom,st:sh.top}});
-  expect(geo.mb).toBeLessThanOrEqual(geo.st);
-  // a stroke whose pen-up never reaches the canvas (as can happen in Safari) still ends and fades away
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:31,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);ev('pointermove',60);ev('pointermove',120)}); // no pointerup
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
-  // a pen-up delivered to another element ends the stroke too
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(el,n,x)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:32,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev(mk,'pointerdown',20);ev(mk,'pointermove',90);ev(document.body,'pointerup',90)});
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:12000});
-  // the paper is only for the answer: a pen-down at its very top is ink, even if it lands inside the markup layer's box
-  const n=await page.evaluate(()=>{const sh=document.getElementById('hwSheet').getBoundingClientRect(),cv=document.getElementById('hwCanvas');
-    const ev=(n,x)=>cv.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:33,clientX:sh.left+x,clientY:sh.top+3,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',80);ev('pointermove',140);ev('pointerup',140);return[HW._marks().length,HW._strokes().length]});
-  expect(n).toEqual([0,1]);
-});
-
-
 test('the paper fills the screen under the pinned toolbar in portrait and landscape, with the same line spacing in both',async({page})=>{
   await fakeReader(page);
   const fits=async()=>page.evaluate(async()=>{await new Promise(r=>setTimeout(r,400));HW._fitHeight();
@@ -505,4 +455,21 @@ test('finished lines are read in the background while writing (unless the iPad i
   await page.evaluate(()=>HW._pre());
   await expect.poll(()=>page.evaluate(()=>__hwMsgs.filter(t=>t==='encode').length)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>__hwMsgs.filter(t=>t==='preread').length)).toBe(1);
+});
+
+test('no markup pen: the Pencil on the sentence draws nothing; a stroke begun just above the paper writes on it',async({page})=>{
+  await fakeReader(page);await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
+  expect(await page.locator('.hwmarkup').count()).toBe(0);
+  // on the sentence: nothing
+  await page.evaluate(()=>{const p=document.getElementById('prompt').getBoundingClientRect();
+    const ev=(n,x)=>document.elementFromPoint(p.left+x,p.top+4).dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:21,clientX:p.left+x,clientY:p.top+4,pressure:.5,bubbles:true,cancelable:true}));
+    ev('pointerdown',20);ev('pointermove',80);ev('pointerup',80)});
+  expect(await page.evaluate(()=>HW._strokes().length)).toBe(0);
+  // just above the top of the paper: ink on the paper (at its top edge)
+  const pts=await page.evaluate(()=>{const sh=document.getElementById('hwSheet').getBoundingClientRect(),cv=document.getElementById('hwCanvas');
+    const ev=(el,n,x,y)=>el.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:33,clientX:sh.left+x,clientY:y,pressure:.5,buttons:1,bubbles:true,cancelable:true}));
+    ev(document.body,'pointerdown',80,sh.top-20);ev(cv,'pointermove',140,sh.top+10);ev(cv,'pointerup',140,sh.top+10);
+    return HW._strokes().map(s=>s.pts.length)});
+  expect(pts.length).toBe(1);
 });

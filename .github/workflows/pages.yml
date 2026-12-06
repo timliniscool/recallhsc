@@ -1,13 +1,14 @@
 # Publishes the site to GitHub Pages:
 #   main -> https://timliniscool.github.io/recallhsc/
 #   beta -> https://timliniscool.github.io/recallhsc/beta/   (when the branch exists; not indexed by search engines)
-#   beta-music -> https://timliniscool.github.io/recallhsc/music/   (music essays; /beta/music/ redirects there)
+#   music -> https://timliniscool.github.io/recallhsc/music/   (music essays; the branch was beta-music; /beta/music/ redirects there)
+#   legacy -> https://timliniscool.github.io/recallhsc/legacy/   (the classic design, chosen in Settings; not indexed)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
 name: Pages
 
 on:
   push:
-    branches: [main, beta, beta-music]
+    branches: [main, beta, music, beta-music, legacy]
   workflow_dispatch:
 
 permissions:
@@ -45,18 +46,33 @@ jobs:
           ref: beta
           path: beta
 
-      - name: Check out beta-music (if it exists)
+      - name: Check out music (the branch was called beta-music before)
         id: music
         run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" beta-music >/dev/null; then
+          for b in music beta-music; do
+            if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" "$b" >/dev/null; then
+              echo "ref=$b" >> "$GITHUB_OUTPUT"; break
+            fi
+          done
+
+      - uses: actions/checkout@v4
+        if: steps.music.outputs.ref != ''
+        with:
+          ref: ${{ steps.music.outputs.ref }}
+          path: beta-music
+
+      - name: Check out legacy (if it exists)
+        id: legacy
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" legacy >/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
-        if: steps.music.outputs.exists == 'true'
+        if: steps.legacy.outputs.exists == 'true'
         with:
-          ref: beta-music
-          path: beta-music
+          ref: legacy
+          path: legacy
 
       - name: Assemble the site
         run: |
@@ -100,6 +116,14 @@ jobs:
           self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/music/')})())});
           JS
             sed -i 's/^          //' _site/beta/music/index.html _site/beta/music/sw.js
+          fi
+          if [ -d legacy ]; then
+            # the classic design: /recallhsc/legacy/ (with its own copy of the handwriting model, which its code expects)
+            rm -rf _site/legacy
+            publish legacy _site/legacy
+            sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/legacy/index.html
+            grep -q 'content="noindex"' _site/legacy/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/legacy/index.html
+            rm -f _site/legacy/robots.txt _site/legacy/sitemap.xml _site/legacy/google*.html
           fi
           touch _site/.nojekyll
 
