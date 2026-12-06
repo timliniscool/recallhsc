@@ -196,6 +196,8 @@ function read(strokes,L,exp,opts){
 
   // heads (a long head-like blob can be two heads of a second stacked: keep it simple: one head per blob)
   const heads=[];
+  // a long thin "head" across another head is the ledger line through it
+  if(!opts.headsOnly)for(const g of live)if((g.label==='head-filled'||g.label==='head-hollow')&&!(g.heads&&g.heads.length>1)&&g.bb.w>=1.2&&g.bb.h<.45&&live.some(o=>o!==g&&(o.label==='head-filled'||o.label==='head-hollow')&&o.bb.x1>g.bb.x0&&o.bb.x0<g.bb.x1&&Math.abs(o.bb.cy-g.bb.cy)<.6&&o.bb.h>=g.bb.h))g.label='hline';
   // a speck just right of a head, with no stem of its own, is that note's dot (fast heads can be small too, so it must be tiny)
   if(!opts.headsOnly)for(const g of live)if((g.label==='head-filled'||g.label==='head-hollow')&&!(g.heads&&g.heads.length>1)&&Math.max(g.bb.w,g.bb.h)<.25&&!live.some(v=>v.label==='vline'&&Math.abs(v.bb.cx-g.bb.cx)<.7&&g.bb.cy>=v.bb.y0-1&&g.bb.cy<=v.bb.y1+1)&&live.some(o=>o!==g&&(o.label==='head-filled'||o.label==='head-hollow')&&g.bb.cx-o.bb.cx>.45&&g.bb.cx-o.bb.cx<2.6&&Math.abs(g.bb.cy-o.bb.cy)<=.9))g.label='dot';
   for(const g of live)if(g.label==='head-filled'||g.label==='head-hollow'){for(const h of g.heads||[{x:g.bb.cx,y:g.bb.cy}])heads.push({x:h.x,y:h.y,w:g.bb.w,h:g.bb.h,filled:g.label==='head-filled',g,st:g.st,stem:null,flags:0,beams:0,dots:0,acc:null,art:null});g.used=true}
@@ -317,7 +319,13 @@ function read(strokes,L,exp,opts){
   for(let si=0;si<L.systems.length;si++)for(let s=0;s<N;s++){
     const sy=L.systems[si],top=sy.staves[s].top;
     const hs=heads.filter(h=>h.st.si===si&&h.st.s===s).sort((a,b)=>a.x-b.x),evs=[];
-    for(const h of hs){const e=evs.find(e=>(h.stem&&e.heads.some(k=>k.stem===h.stem))||(Math.abs(e.x-h.x)<.8&&!e.rest));if(e){e.heads.push(h);e.x=Math.min(e.x,h.x)}else evs.push({x:h.x,heads:[h]})}
+    // stacked at the same x is a chord, except: two different stems are two notes; a stemless "head" past a stem's free
+    // end (a bracket, a beam end) or more than a step beyond the head end (an accent over the note) is not in the chord
+    const off=(st,y)=>{if(!st||st.synthetic)return false;const root=st.up?st.bb.y1:st.bb.y0,free=st.up?st.bb.y0:st.bb.y1;return Math.abs(y-free)<Math.abs(y-root)||(st.up?y>root+.7:y<root-.7)};
+    const stackOk=(e,h)=>{const se=(e.heads.find(k=>k.stem)||{}).stem;if(h.stem&&se&&h.stem!==se)return false;if(!h.stem&&off(se,h.y))return false;if(h.stem&&!se&&e.heads.some(k=>off(h.stem,k.y)))return false;return true};
+    // such a stemless "head" is not a note of its own either: drop it
+    for(let i=hs.length-1;i>=0;i--){const h=hs[i];if(!h.stem&&hs.some(k=>k.stem&&Math.abs(k.x-h.x)<.8&&off(k.stem,h.y)))hs.splice(i,1)}
+    for(const h of hs){const e=evs.find(e=>(h.stem&&e.heads.some(k=>k.stem===h.stem))||(Math.abs(e.x-h.x)<.8&&!e.rest&&stackOk(e,h)));if(e){e.heads.push(h);e.x=Math.min(e.x,h.x)}else evs.push({x:h.x,heads:[h]})}
     for(const r of rests.filter(r=>r.st.si===si&&r.st.s===s))evs.push({x:r.x,rest:r});
     evs.sort((a,b)=>a.x-b.x);
     for(const e of evs){
