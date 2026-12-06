@@ -33,3 +33,21 @@ test('a word above the stave is not read as notes',()=>{
   const r=M.readInk([...blob(x,top+1.5,1,.8,-.5),stem,...word],L,f,{hint:'a'}),m=M.match(f,r.fig,{pitchOnly:true});
   assert.equal(m.counts.ok,1,JSON.stringify(r.fig.staves[0].bars));assert.equal(m.counts.extra,0,JSON.stringify(r.fig.staves[0].bars));
 });
+// semiquavers: the second beam drawn a little short of the last stem still beams it
+const fig16=()=>M.normalise({id:'s',title:'t',time:'6/8',key:0,staves:[{name:'Violin I',clef:'treble',bars:[[0,1,2,3].map(()=>({dur:'16',notes:[{step:'C',oct:5,alter:0}]}))]}]});
+test('a second beam a little short of the last stem still makes it a semiquaver',()=>{
+  const f=fig16(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5,s=[];
+  for(let i=0;i<4;i++){s.push(...blob(x+i*2,top+1.5,1,.8,-.5));s.push([[x+i*2+.45,top+1.4],[x+i*2+.45,top-2]])}
+  s.push([[x+.45,top-2],[x+6.45,top-2]],[[x+.45,top-1.4],[x+5.6,top-1.4]]);
+  const r=M.readInk(s,L,f,{hint:'a'}),m=M.match(f,r.fig);
+  assert.equal(m.counts.ok,4,JSON.stringify(r.fig.staves[0].bars));
+});
+// a run of high beamed notes above the stave is notes, not a word
+const figHi=()=>M.normalise({id:'u',title:'t',time:'6/8',key:0,staves:[{name:'Violin I',clef:'treble',bars:[[['C',6],['D',6],['E',6],['F',6]].map(([step,oct])=>({dur:'8',notes:[{step,oct,alter:0}]}))]}]});
+test('high beamed notes above the stave are read as notes',()=>{
+  const f=figHi(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5,s=[];
+  [top-2,top-2.5,top-3,top-3.5].forEach((y,i)=>{s.push(...blob(x+i*1.6,y,.9,.7,-.4));s.push([[x+i*1.6-.42,y+.1],[x+i*1.6-.42,top+2.5]])});
+  s.push([[x-.42,top+2.5],[x+3*1.6-.42,top+2.5]]);
+  const r=M.readInk(s,L,f,{hint:'a'}),m=M.match(f,r.fig);
+  assert.equal(m.counts.ok,4,JSON.stringify(r.fig.staves[0].bars));
+});

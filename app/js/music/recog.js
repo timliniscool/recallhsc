@@ -175,7 +175,10 @@ function read(strokes,L,exp,opts){
   if(!opts.headsOnly){const up=live.filter(g=>g.st&&g.bb.y1<g.st.top-.3&&g.bb.cy<g.st.top-1.2).sort((a,b)=>a.bb.x0-b.bb.x0),seen=new Set();
     for(const g of up){if(seen.has(g))continue;const run=[g];seen.add(g);let x1=g.bb.x1,y0=g.bb.y0,y1=g.bb.y1;
       for(const h of up){if(seen.has(h)||h.st.si!==g.st.si||h.st.s!==g.st.s)continue;if(h.bb.x0>x1+1.6)continue;if(h.bb.y1<y0-.5||h.bb.y0>y1+.5)continue;run.push(h);seen.add(h);x1=Math.max(x1,h.bb.x1);y0=Math.min(y0,h.bb.y0);y1=Math.max(y1,h.bb.y1)}
-      if(run.length>=3&&x1-g.bb.x0>=1.8)for(const h of run){h.label='mark';h.used=true;h.text=true}}}
+      // a blob with a stem reaching into the stave is a note (a run of high notes, or a note under a word): never text
+      const stemmed=h=>live.some(v=>v.label==='vline'&&v.bb.h>=1.5&&v.bb.cx>=h.bb.x0-.6&&v.bb.cx<=h.bb.x1+.6&&Math.min(Math.abs(v.bb.y0-h.bb.cy),Math.abs(v.bb.y1-h.bb.cy))<=1&&v.bb.y1>h.st.top+.5);
+      const words=run.filter(h=>!stemmed(h));
+      if(words.length>=3&&Math.max(...words.map(h=>h.bb.x1))-Math.min(...words.map(h=>h.bb.x0))>=1.8)for(const h of words){h.label='mark';h.used=true;h.text=true}}}
   // a beam drawn in one stroke with a stem at either end: split the upright run off, so the stem is a stem and the
   // rest can be the beam
   if(!opts.headsOnly)for(const g of live.slice()){
@@ -221,14 +224,22 @@ function read(strokes,L,exp,opts){
     if(g.used)continue;
     const flatBlob=(g.label==='block'||g.label==='curve'||g.label==='longcurve'||g.label==='head-filled')&&g.bb.w>=1.4&&(g.bb.h<=Math.max(1.1,g.bb.w*.45)||(g.bb.h<=g.bb.w*.75&&thinAlong(g)<=.9));
     if(g.label==='hline'||flatBlob){
-      const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=1.9&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
-      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;for(const s of hit){s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
+      // down among the dynamics (a hairpin, a long slur) a line must meet the stem ends closely to be a beam
+      const near=g.st&&g.bb.cy>g.st.top+4.4?.9:1.9;
+      const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=near&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
+      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;g.hits=hit;for(const s of hit){s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
     }
     if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
       const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
       if(s){g.used=true;s.flags=(s.flags||0)+(g.bb.h>2.5?2:1);continue}
     }
   }
+  // a second beam drawn a little short of the group's first or last stem: it still reaches that stem, when another beam
+  // joins that stem to the ones this beam reaches
+  for(const g of live){if(!g.hits||g.hits.length<2)continue; // a one-stem beamlet (dotted rhythms) stays as drawn
+    for(let pass=0;pass<2;pass++)for(const s of stems){if(g.hits.includes(s)||!s.joined)continue;const gap=Math.min(Math.abs(s.bb.cx-g.bb.x0),Math.abs(s.bb.cx-g.bb.x1));if(gap>(g.hits.length>=3?1.5:1.1)||(s.bb.cx>g.bb.x0&&s.bb.cx<g.bb.x1))continue;
+      if(Math.abs(yAt(g,s.bb.cx)-s.end)>1.9)continue;
+      if(live.some(o=>o!==g&&o.hits&&o.hits.includes(s)&&o.hits.some(t=>g.hits.includes(t)))){s.beams=(s.beams||0)+1;g.hits=g.hits.concat(s)}}}
   // a beam over a head the stems missed (its stem drawn in the same stroke as the beam): that head is beamed too
   for(const g of live){if(!g.beam)continue;const by=x=>yAt(g,x);
     for(const h of heads)if(!h.stem&&h.st.si===g.st.si&&h.x>=g.bb.x0-.6&&h.x<=g.bb.x1+.6&&Math.abs(by(h.x)-h.y)>=1.5&&Math.abs(by(h.x)-h.y)<=5){
