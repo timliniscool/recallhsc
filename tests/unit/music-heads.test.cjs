@@ -26,3 +26,10 @@ test('a flat written before the head is the accidental, not an extra note',()=>{
   const r=M.readInk(s,L,f,{hint:'a',headsOnly:true}),m=M.match(f,r.fig,{pitchOnly:true});
   assert.equal(m.counts.ok,2,JSON.stringify(r.fig.staves[0].bars)+' '+JSON.stringify(m.marks)+' '+JSON.stringify(m.counts));
 });
+// words written above the stave (a tempo, "sul pont.") are text, not a run of high notes
+test('a word above the stave is not read as notes',()=>{
+  const f=fig(),L=M.padLayout(f,{hint:'a'}).L,sy=L.systems[0],top=sy.staves[0].top,x=sy.prefix+2.5;
+  const stem=[[x+.45,top+1.5],[x+.45,top+4.8]],word=[0,1,2,3].flatMap(i=>blob(x+1+i*.8,top-3,.6,.6,0));
+  const r=M.readInk([...blob(x,top+1.5,1,.8,-.5),stem,...word],L,f,{hint:'a'}),m=M.match(f,r.fig,{pitchOnly:true});
+  assert.equal(m.counts.ok,1,JSON.stringify(r.fig.staves[0].bars));assert.equal(m.counts.extra,0,JSON.stringify(r.fig.staves[0].bars));
+});

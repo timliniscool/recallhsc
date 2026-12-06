@@ -170,6 +170,12 @@ function read(strokes,L,exp,opts){
   const prefixX=sy=>sy.prefix-.2;
   for(const g of groups){const f=staffOf(L,g.bb.cx,g.bb.cy);g.st=f;if(!f||g.bb.cx<prefixX(f.sy)||f.d>6)g.ignore=true}
   const live=groups.filter(g=>!g.ignore);
+  // words written above a stave (a tempo, "cresc.", a performance direction): a run of three or more blobs side by side,
+  // wholly above the stave with nothing reaching down into it, is text, not notes
+  if(!opts.headsOnly){const up=live.filter(g=>g.st&&g.bb.y1<g.st.top-.3&&g.bb.cy<g.st.top-1.2).sort((a,b)=>a.bb.x0-b.bb.x0),seen=new Set();
+    for(const g of up){if(seen.has(g))continue;const run=[g];seen.add(g);let x1=g.bb.x1,y0=g.bb.y0,y1=g.bb.y1;
+      for(const h of up){if(seen.has(h)||h.st.si!==g.st.si||h.st.s!==g.st.s)continue;if(h.bb.x0>x1+1.6)continue;if(h.bb.y1<y0-.5||h.bb.y0>y1+.5)continue;run.push(h);seen.add(h);x1=Math.max(x1,h.bb.x1);y0=Math.min(y0,h.bb.y0);y1=Math.max(y1,h.bb.y1)}
+      if(run.length>=3&&x1-g.bb.x0>=1.8)for(const h of run){h.label='mark';h.used=true;h.text=true}}}
   // a beam drawn in one stroke with a stem at either end: split the upright run off, so the stem is a stem and the
   // rest can be the beam
   if(!opts.headsOnly)for(const g of live.slice()){
@@ -196,11 +202,18 @@ function read(strokes,L,exp,opts){
     for(const h of heads){if(h.st.si!==v.st.si)continue;
       const dx=Math.abs(sx-h.x);if(dx>h.w/2+.85)continue; // handwritten stems often sit a little off the head
       const dBot=Math.abs(v.bb.y1-h.y),dTop=Math.abs(v.bb.y0-h.y);const d=Math.min(dBot,dTop);
-      if(d>1.0)continue;const sc=d+dx*.3;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
+      if(d>1.0)continue;const sc=d+dx*.3+(1-(h.g.prob??1))*.8;if(!best||sc<best.sc)best={h,sc,up:dBot<=dTop}}
     if(best){v.used=true;v.stem=true;v.up=best.up;v.end=best.up?v.bb.y0:v.bb.y1;
       // a stem shared by a chord: every head along it
       for(const h of heads)if(h.st.si===v.st.si&&Math.abs(sx-h.x)<=h.w/2+.55&&h.y>=v.bb.y0-1&&h.y<=v.bb.y1+1&&!h.stem)h.stem=v;}
   }
+  // a chord's heads all sit at one end of its stem: a "head" at the other (free) end is part of a beam, a flag, a
+  // tremolo slash or a tuplet bracket, so it stops being a head and can be read as what it is
+  for(let i=heads.length-1;i>=0;i--){const h=heads[i],v=h.stem;if(!v||v.synthetic)continue;const free=v.up?v.bb.y0:v.bb.y1,root=v.up?v.bb.y1:v.bb.y0;
+    if(Math.abs(h.y-free)<Math.abs(h.y-root)&&Math.abs(v.bb.y1-v.bb.y0)>=1.6&&heads.some(o=>o!==h&&o.stem===v&&Math.abs(o.y-root)<Math.abs(o.y-free))&&(h.g.heads||[1]).length<=1){
+      heads.splice(i,1);h.g.used=false;h.g.label='curve'}}
+  // far above or below the stave, with no stem and a doubtful read: a letter ("tr"), not a note
+  for(let i=heads.length-1;i>=0;i--){const h=heads[i],t=h.st.top;if(!h.stem&&(((h.g.prob??1)<.6&&(h.y<t-2.6||h.y>t+6.6))||h.y<t-4||h.y>t+8)&&(h.g.heads||[1]).length<=1){heads.splice(i,1);h.g.used=true;h.g.label='mark'}}
   const stems=vlines.filter(v=>v.stem);
   for(const s of stems)if(s.model&&s.model.stemFlags)s.flags=s.model.stemFlags; // a stem the classifier read with its flag(s)
   // beams: lines (or flat scribbles) that reach the free ends of stems; flags: curves from a free end
@@ -209,7 +222,7 @@ function read(strokes,L,exp,opts){
     const flatBlob=(g.label==='block'||g.label==='curve'||g.label==='longcurve'||g.label==='head-filled')&&g.bb.w>=1.4&&(g.bb.h<=Math.max(1.1,g.bb.w*.45)||(g.bb.h<=g.bb.w*.75&&thinAlong(g)<=.9));
     if(g.label==='hline'||flatBlob){
       const hit=stems.filter(s=>s.bb.cx>=g.bb.x0-.45&&s.bb.cx<=g.bb.x1+.45&&Math.abs(yAt(g,s.bb.cx)-s.end)<=1.9&&(s.up?yAt(g,s.bb.cx)<=s.end+1.2:yAt(g,s.bb.cx)>=s.end-1.2));
-      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;for(const s of hit)s.beams=(s.beams||0)+1;continue}
+      if(hit.length>=2||(hit.length===1&&g.bb.w<=1.8)){g.used=true;g.beam=true;for(const s of hit){s.beams=(s.beams||0)+1;if(hit.length>=2)s.joined=true}continue}
     }
     if(g.label==='curve'||g.label==='longcurve'||g.label==='zigzag'||g.label==='hline'){
       const s=stems.find(s=>Math.abs(g.bb.x0-s.bb.cx)<=.6&&(s.up?g.bb.y0>=s.end-.7&&g.bb.y0<=s.end+1.4:g.bb.y1<=s.end+.7&&g.bb.y1>=s.end-1.4)&&g.bb.cx>s.bb.cx-.2&&g.bb.w<=2.4);
@@ -252,12 +265,14 @@ function read(strokes,L,exp,opts){
   for(const v of vlines){if(v.used)continue;const t=v.st.top;if(v.bb.y0<=t+.9&&v.bb.y1>=t+3.1){v.used=true;barlines.push({si:v.st.si,s:v.st.s,x:v.bb.cx,y0:v.bb.y0,y1:v.bb.y1})}}
   // rests: unattached shapes inside a stave
   const rests=[];
+  // with the classifier, rests are what it reads as rests: a leftover curve is a slur or bracket piece, not a rest
+  const byModel=live.some(g=>g.model);
   for(const g of live){if(g.used||!g.st)continue;const t=g.st.top,inStave=g.bb.cy>t-.6&&g.bb.cy<t+4.6;if(!inStave)continue;
     let r=null;
     if(g.model){if(g.label==='rest'){const d=g.model.rest;r={dur:d==='wh'?(g.bb.cy<t+1.55?'w':'h'):d}}} // classifier-read groups: only its rests
     else if(g.label==='block')r={dur:g.bb.cy<t+1.55?'w':'h'};
     else if(g.label==='zigzag'||(g.bb.h>=1.9&&g.bb.h<=3.8&&g.bb.w<=1.8&&reversals(g.pts,0)>=2))r={dur:'q'};
-    else if((g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h>=.9&&g.bb.h<=3&&g.bb.w<=1.8){const hooks=g.pieces.filter(p=>Math.max(p.bb.w,p.bb.h)<.8).length;r={dur:hooks>=2||g.bb.h>2.2?'16':'8'}}
+    else if(!byModel&&(g.label==='curve'||g.label==='vline'||g.label==='hline')&&g.bb.h>=.9&&g.bb.h<=3&&g.bb.w<=1.8){const hooks=g.pieces.filter(p=>Math.max(p.bb.w,p.bb.h)<.8).length;r={dur:hooks>=2||g.bb.h>2.2?'16':'8'}}
     if(r){g.used=true;rests.push({x:g.bb.cx,y:g.bb.cy,dur:r.dur,dots:0,st:g.st,rest:true,g})}}
   for(const r of rests)for(const g of live)if(!g.used&&g.label==='dot'&&g.st&&g.st.si===r.st.si&&g.bb.cx-r.x>.4&&g.bb.cx-r.x<2.2&&Math.abs(g.bb.cy-r.y)<1.5){g.used=true;r.dots++}
   // dynamics and hairpins below a stave: only that something is there (and a hairpin's direction)
@@ -280,7 +295,7 @@ function read(strokes,L,exp,opts){
     evs.sort((a,b)=>a.x-b.x);
     for(const e of evs){
       if(e.rest){e.ev={dur:e.rest.dur,dots:Math.min(2,e.rest.dots),rest:true};continue}
-      const filled=e.heads.some(h=>h.filled),hasStem=e.heads.some(h=>h.stem),tails=Math.max(...e.heads.map(h=>Math.max(h.beams,h.flags))),dots=Math.min(2,Math.max(...e.heads.map(h=>h.dots)));
+      const hasStem=e.heads.some(h=>h.stem),tails=Math.max(...e.heads.map(h=>Math.max(h.beams,h.flags))),filled=e.heads.some(h=>h.filled||(h.stem&&h.stem.joined)),dots=Math.min(2,Math.max(...e.heads.map(h=>h.dots)));
       const dur=!filled?(hasStem?'h':'w'):(tails>=3?'32':tails===2?'16':tails===1?'8':'q');
       e.ev={dur,dots,notes:e.heads.map(h=>({pf:(top+4-h.y)*2,acc:h.acc,h}))};
       e.top=top;
