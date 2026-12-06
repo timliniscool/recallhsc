@@ -1075,25 +1075,45 @@ body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at 
 /* closing: a copy of the dialog plays the way out (js/fx2.js); it never takes taps or replays its opening */
 .fx-ghost{pointer-events:none!important;z-index:49}
 .fx-ghost,.fx-ghost *{animation:none!important;transition:none!important}
-/* ---------- liquid glass: the banners float as clear, bright glass over the page (toasts and hints, tooltips, the
-   update and invitation bars, Don's speech bubble). Computers only (body.fx-pc, js/fx2.js); Low graphics keep a solid version. ---------- */
-:root{--glass-bg:color-mix(in srgb,var(--surface) 42%,transparent);--glass-rim:rgba(255,255,255,.62);--glass-hi:rgba(255,255,255,.85);--glass-lo:rgba(255,255,255,.22);
-  --glass-shadow:0 12px 32px -10px rgba(15,23,42,.28),0 2px 8px rgba(15,23,42,.08)}
-:root.dark{--glass-bg:color-mix(in srgb,var(--surface) 36%,transparent);--glass-rim:rgba(255,255,255,.16);--glass-hi:rgba(255,255,255,.28);--glass-lo:rgba(255,255,255,.06);
-  --glass-shadow:0 14px 36px -10px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.3)}
-body.fx-pc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){background:var(--glass-bg);color:var(--ink);border:1px solid var(--glass-rim);
-  -webkit-backdrop-filter:blur(20px) saturate(185%) brightness(1.05);backdrop-filter:blur(20px) saturate(185%) brightness(1.05);
-  box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),inset 0 0 0 .5px var(--glass-lo),var(--glass-shadow);isolation:isolate}
-/* the bright edge along the top, like light caught in the glass */
-body.fx-pc :is(.toast,.updbar,.hwoffer,.betainvite)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 46%),radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.28),transparent 60%)}
-:root.dark body.fx-pc :is(.toast,.updbar,.hwoffer,.betainvite)::before{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 46%),radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.08),transparent 60%)}
-body.fx-pc .toast{border-radius:999px;padding:10px 20px;font-weight:550}
-body.fx-pc :is(.updbar,.hwoffer,.betainvite){border-radius:22px}
-body.fx-pc .tip{border-radius:10px}
-body.fx-pc .tip::after{display:none}
-body.fx-pc .tip kbd{border-color:var(--line-2);opacity:.8}
-/* hard to read through glass over busy text: Low graphics and higher contrast stay solid */
-body.gfx-low :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub),body.hc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){
-  -webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);box-shadow:var(--pop)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.fx-pc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){background:var(--surface)}}
+/* ---------- liquid glass (computers only: body.fx-pc from js/fx2.js; js/fx3.js moves the light). The banners (hints,
+   "Switched to…", tooltips, the update and invitation bars) and the sidebar's selection pill are clear glass: what's
+   behind is blurred, brightened and (where the browser can, body.lg-refract) bent; the rim catches the light on the
+   side facing the pointer (--la, --lp) and a soft highlight sits under it (--lx, --ly). Low graphics and higher
+   contrast keep solid banners and no pill. ---------- */
+:root{--glass-bg:color-mix(in srgb,var(--surface) 16%,transparent);--glass-tint:rgba(255,255,255,.05);--glass-hi:rgba(255,255,255,.9);--glass-lo:rgba(255,255,255,.25);
+  --glass-shadow:0 16px 40px -14px rgba(15,23,42,.32),0 3px 10px -2px rgba(15,23,42,.10);--glass-spec:255,255,255}
+:root.dark{--glass-bg:color-mix(in srgb,var(--surface) 34%,transparent);--glass-tint:rgba(255,255,255,.04);--glass-hi:rgba(255,255,255,.32);--glass-lo:rgba(255,255,255,.07);
+  --glass-shadow:0 18px 44px -14px rgba(0,0,0,.65),0 3px 10px -2px rgba(0,0,0,.35)}
+body.fx-pc:not(.gfx-low):not(.hc) :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub,.lg-pill){
+  background:linear-gradient(var(--glass-tint),var(--glass-tint)),var(--glass-bg);color:var(--ink);border:0;
+  -webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.06);backdrop-filter:blur(16px) saturate(190%) brightness(1.06);
+  box-shadow:inset 0 1px 1px var(--glass-hi),inset 0 -1px 1px var(--glass-lo),inset 0 0 18px -6px var(--glass-lo),var(--glass-shadow);isolation:isolate}
+body.fx-pc.lg-refract:not(.gfx-low):not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite){backdrop-filter:blur(5px) url(#lg-refract) blur(6px) saturate(190%) brightness(1.06)}
+/* the highlight under the pointer and the bright top edge */
+body.fx-pc:not(.gfx-low):not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(220px circle at var(--lx,50%) var(--ly,-40%),rgba(var(--glass-spec),calc(.32 * var(--lp,.5))),transparent 62%),
+    linear-gradient(180deg,rgba(var(--glass-spec),.30),rgba(var(--glass-spec),0) 42%)}
+:root.dark body.fx-pc:not(.gfx-low):not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::before{
+  background:radial-gradient(220px circle at var(--lx,50%) var(--ly,-40%),rgba(var(--glass-spec),calc(.14 * var(--lp,.5))),transparent 62%),
+    linear-gradient(180deg,rgba(var(--glass-spec),.10),rgba(var(--glass-spec),0) 42%)}
+/* the rim: brightest on the side facing the pointer, with a fainter glint opposite */
+body.fx-pc:not(.gfx-low):not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;padding:1.25px;pointer-events:none;
+  background:conic-gradient(from calc(var(--la,0deg) - 50deg),rgba(var(--glass-spec),.10),rgba(var(--glass-spec),calc(.35 + .6 * var(--lp,.4))) 14%,rgba(var(--glass-spec),.10) 28%,rgba(var(--glass-spec),.05) 50%,rgba(var(--glass-spec),calc(.15 + .3 * var(--lp,.4))) 64%,rgba(var(--glass-spec),.06) 78%,rgba(var(--glass-spec),.10));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+:root.dark body.fx-pc:not(.gfx-low):not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::after{opacity:.55}
+body.fx-pc:not(.gfx-low):not(.hc) .toast{border-radius:999px;padding:11px 22px;font-weight:550}
+body.fx-pc:not(.gfx-low):not(.hc) :is(.updbar,.hwoffer,.betainvite){border-radius:24px}
+body.fx-pc:not(.gfx-low):not(.hc) .tip{border-radius:10px}
+body.fx-pc:not(.gfx-low):not(.hc) .tip::after{display:none}
+body.fx-pc:not(.gfx-low):not(.hc) .tip kbd{border-color:var(--line-2);opacity:.8}
+/* the sidebar's selection pill (js/fx3.js): the chosen item's own background gives way to it */
+.lg-host{position:relative}
+.lg-host>:not(.lg-pill){position:relative;z-index:1}
+.lg-pill{position:absolute;z-index:0;display:block;pointer-events:none;border-radius:var(--r2);transition:opacity .2s,translate .35s cubic-bezier(.2,.8,.2,1)}
+body.fx-pc:not(.gfx-low):not(.hc) .lg-host :is(.nav.on,.eitem.on){background:none}
+body:is(.gfx-low,.hc) .lg-pill,body:not(.fx-pc) .lg-pill{display:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.fx-pc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub,.lg-pill){background:var(--surface)}}
+/* words sweep in together (js/fx3.js); the prompt doesn't also slide, and the new words' underline comes with them */
+.fx-wd{position:relative}
+body.fx-full.fx-words .prompt.enter{animation:none}
+body.fx-full.fx-words .prompt.enter mark.fx-chunk{animation:none}

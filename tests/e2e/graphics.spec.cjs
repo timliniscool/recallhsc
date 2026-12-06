@@ -110,3 +110,34 @@ test('Jump to: opens over stars, and picking a result jumps through hyperspace t
   await expect(page.locator('#cmdk')).toBeVisible();
   expect(await page.locator('.fx-warp').count()).toBe(0);
 });
+
+test('liquid glass on computers: a pill under the chosen page flows to the new one; none with Low graphics',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await expect(page.locator('.side-pages .lg-pill')).toHaveCount(1);
+  const y0=await page.evaluate(()=>parseFloat(document.querySelector('.side-pages .lg-pill').style.top));
+  await page.evaluate(()=>setView('stats'));
+  await expect.poll(()=>page.evaluate(()=>parseFloat(document.querySelector('.side-pages .lg-pill').style.top))).toBeGreaterThan(y0);
+  await page.evaluate(()=>setGfx('low'));
+  await expect(page.locator('.lg-pill')).toHaveCount(0);
+});
+
+test('a new prompt\'s words sweep in together, the new words\' underline with them',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  const n=await page.evaluate(async()=>{const pr=document.getElementById('prompt');pr.classList.remove('enter');void pr.offsetWidth;pr.classList.add('enter');
+    pr.innerHTML='<span class="old">one two three</span> <mark class="fx-chunk">four five</mark>';await new Promise(r=>setTimeout(r,50));
+    return [pr.querySelectorAll('.fx-wd').length,pr.querySelectorAll('mark.fx-chunk .fx-wd').length,pr.textContent]});
+  expect(n).toEqual([5,2,'one two three four five']);
+});
+
+test('haptics: phones only',async({page,browser})=>{
+  await openApp(page);
+  expect(await page.evaluate(()=>FX3.haptic('ok'))).toBe(false);
+  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,bypassCSP:true,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'});
+  const ph=await ctx.newPage();await openApp(ph);
+  expect(await ph.evaluate(()=>{let v=null;navigator.vibrate=p=>{v=p;return true};return [FX3.haptic('ok'),v]})).toEqual([true,12]);
+  await ctx.close();
+  const ipad=await browser.newContext({viewport:{width:1024,height:1366},hasTouch:true,isMobile:true,bypassCSP:true,userAgent:'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
+  const ip=await ipad.newPage();await openApp(ip);
+  expect(await ip.evaluate(()=>FX3.haptic('ok'))).toBe(false);
+  await ipad.close();
+});

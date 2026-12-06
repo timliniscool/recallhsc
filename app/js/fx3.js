@@ -1,0 +1,125 @@
+/* RecallHSC · liquid glass, words that sweep in together, and haptics.
+   Liquid glass (computers with a mouse or trackpad, any Graphics level but Low; body.fx-pc is set by js/fx2.js):
+     the banners (hints, "Switched to…", tooltips, update and invitation bars) are clear glass that bends what's behind
+     it (an SVG displacement filter where the browser can use one in backdrop-filter), with a rim that catches the light
+     on the side facing the pointer. A banner drops in like a bead of liquid and wobbles when its text changes.
+     The sidebar's selected page and essay sit on a glass pill that flows to the new choice, stretching as it goes,
+     leans towards the item under the pointer and squishes when pressed.
+   Words (every device, while the signature effects run in full): a new prompt's words sweep in together, left to right,
+     the new words' underline with them (no more plain words first, then the highlight a moment later).
+   Haptics (phones only, never iPads or computers; a light tap, never a buzz): Check right, Check wrong, a paragraph or
+     the whole essay learnt, and tapping a word in Tap words. Android vibrates; on iPhone (iOS 18+) a hidden switch
+     gives the system tick.
+   Reduced motion turns the motion off (the glass stays, still). Test hooks: .lg-pill, .fx-wd, FX3.haptic, FX3.refract. */
+(function(){
+'use strict';
+const body=document.body,$=id=>document.getElementById(id),UA=navigator.userAgent;
+const IPAD=/iPad/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const PHONE=!IPAD&&(/iPhone|iPod/.test(UA)||/Android.*Mobile/.test(UA)||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600));
+const full=()=>body.classList.contains('fx-full')&&!self.RECALL_REDUCE;
+const glassOn=()=>body.classList.contains('fx-pc')&&!body.classList.contains('gfx-low')&&!body.classList.contains('hc');
+const spring=(a,b,o)=>self.FX&&FX.spring?FX.spring(a,b,o):[a,b];
+const anim=(el,k,o)=>{try{return el.animate(k,o)}catch(_){return null}};
+
+/* ---------- words sweep in together ---------- */
+const prompt=$('prompt');
+function sweep(){
+  if(!prompt||self.__FX2_OFF||!full()||!prompt.classList.contains('enter')||prompt.querySelector('.fx-wd'))return;
+  if(!prompt.querySelector('mark.fx-chunk'))return; // only the build prompt (old words + the new chunk)
+  const tw=document.createTreeWalker(prompt,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest('.phint')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(tw.nextNode())nodes.push(tw.currentNode);
+  let i=0;const words=[];
+  for(const n of nodes){const parts=n.nodeValue.split(/(\s+)/);if(parts.length<2&&!parts[0].trim())continue;
+    const f=document.createDocumentFragment();
+    for(const p of parts){if(!p)continue;if(/^\s+$/.test(p)){f.appendChild(document.createTextNode(p));continue}
+      const s=document.createElement('span');s.className='fx-wd';s.textContent=p;s.style.setProperty('--i',i++);f.appendChild(s);words.push(s)}
+    n.parentNode.replaceChild(f,n)}
+  const n=words.length,step=n>1?Math.min(22,420/n):0;
+  body.classList.add('fx-words');
+  words.forEach((w,k)=>anim(w,[{opacity:0,filter:'blur(5px)',top:'.42em'},{opacity:1,filter:'blur(0)',top:'0'}],{duration:440,delay:k*step,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'}));
+}
+if(prompt)new MutationObserver(sweep).observe(prompt,{childList:true});
+
+/* ---------- haptics (phones only) ---------- */
+let ios=null;
+function iosTick(){ // iOS 18+: toggling a switch control gives the system haptic; nothing on older versions
+  if(!ios){const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+    const c=document.createElement('input');c.type='checkbox';c.setAttribute('switch','');c.tabIndex=-1;l.appendChild(c);body.appendChild(l);ios=l}
+  try{ios.click()}catch(_){}
+}
+let lastBuzz=0;
+function haptic(kind){
+  if(!PHONE)return false;const now=performance.now();if(now-lastBuzz<90)return false;lastBuzz=now;
+  const pat={tick:8,ok:12,bad:[10,60,10],big:[14,40,22]}[kind]||8;
+  if(navigator.vibrate){try{navigator.vibrate(pat)}catch(_){}}
+  else if(/iPhone|iPod/.test(UA)){iosTick();if(Array.isArray(pat))setTimeout(iosTick,pat[0]+pat[1])}
+  return true;
+}
+const card=$('card');
+if(card)new MutationObserver(()=>{if(card.classList.contains('flash-ok'))haptic('ok');else if(card.classList.contains('flash-bad'))haptic('bad')}).observe(card,{attributes:true,attributeFilter:['class']});
+const pd=$('paraDone');let pdv=null;
+if(pd){const rd=()=>{const m=/^(\d+) of (\d+)/.exec(pd.textContent||'');return m?+m[1]:null};pdv=rd();
+  new MutationObserver(()=>{const v=rd();if(v!=null&&pdv!=null&&v===pdv+1)setTimeout(()=>haptic('big'),140);pdv=v}).observe(pd,{childList:true,characterData:true,subtree:true})}
+const chRow=$('chRow');
+if(chRow)chRow.addEventListener('click',e=>{if(e.target.closest('.ch'))haptic('tick')});
+
+/* ---------- liquid glass ---------- */
+// refraction: where backdrop-filter can take an SVG filter (Chromium), the glass bends what's behind it a little
+const REFRACT=(()=>{try{return /Chrome\//.test(UA)&&CSS.supports('backdrop-filter','url(#lg-refract) blur(2px)')}catch(_){return false}})();
+if(REFRACT){
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('aria-hidden','true');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.cssText='position:absolute;width:0;height:0';
+  svg.innerHTML='<filter id="lg-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">'+
+    '<feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="11" result="n"/>'+
+    '<feGaussianBlur in="n" stdDeviation="3" result="nb"/>'+
+    '<feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G" result="d"/>'+
+    '<feGaussianBlur in="d" stdDeviation="0.6"/></filter>';
+  body.appendChild(svg);body.classList.add('lg-refract');
+}
+// the rim catches the light on the side facing the pointer, and a soft highlight sits under it
+const GLASS='.toast.show,.tip.show,.updbar:not([hidden]),.hwoffer:not([hidden]),.betainvite:not([hidden]),.lg-pill';
+let px=-1e4,py=-1e4,graf=0;
+function light(){graf=0;if(!glassOn())return;
+  for(const el of document.querySelectorAll(GLASS)){const r=el.getBoundingClientRect();if(!r.width)continue;
+    const x=px-r.left,y=py-r.top,a=Math.atan2(py-(r.top+r.height/2),px-(r.left+r.width/2))*180/Math.PI+90;
+    el.style.setProperty('--lx',x.toFixed(0)+'px');el.style.setProperty('--ly',y.toFixed(0)+'px');el.style.setProperty('--la',a.toFixed(1)+'deg');
+    const d=Math.hypot(Math.max(r.left-px,0,px-r.right),Math.max(r.top-py,0,py-r.bottom));el.style.setProperty('--lp',Math.max(.25,1-d/600).toFixed(3))}}
+addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;px=e.clientX;py=e.clientY;if(!graf)graf=requestAnimationFrame(light)},{passive:true});
+// a banner drops in like a bead of liquid; new text in a banner that's already up makes it wobble
+const toast=$('toast');
+if(toast){let was=false,txt='';
+  new MutationObserver(()=>{const on=toast.classList.contains('show');if(!glassOn()||!full()){was=on;txt=toast.textContent;return}
+    if(on&&!was){light();anim(toast,spring(0,1,{zeta:.5,ms:620}).map((k,i,a)=>({scale:(.55+.45*k).toFixed(4)+' '+(.35+.65*k).toFixed(4),opacity:Math.min(1,i/(a.length*.25))})),{duration:620,easing:'linear'})}
+    else if(on&&was&&toast.textContent!==txt)anim(toast,spring(0,1,{zeta:.35,ms:520}).map(k=>{const w=(1-k);return{scale:(1+.06*w).toFixed(4)+' '+(1-.08*w).toFixed(4)}}),{duration:520,easing:'linear'});
+    was=on;txt=toast.textContent;
+  }).observe(toast,{attributes:true,attributeFilter:['class'],childList:true,characterData:true,subtree:true})}
+// the sidebar's glass pill: one under the chosen page, one under the chosen essay
+function pill(box,sel,items){
+  if(!box)return;let p=null,cur=null,lean=0,busy=null;
+  const place=(el,go)=>{
+    if(!glassOn()){if(p){p.remove();p=null;box.classList.remove('lg-host')}cur=null;return}
+    if(!el||!el.offsetParent){if(p)p.style.opacity='0';cur=null;return}
+    if(!p){p=document.createElement('i');p.className='lg-pill';p.setAttribute('aria-hidden','true');box.classList.add('lg-host');box.prepend(p);go=false}
+    const bx=box.getBoundingClientRect(),r=el.getBoundingClientRect(),x=r.left-bx.left+box.scrollLeft,y=r.top-bx.top+box.scrollTop;
+    const from=cur&&p.isConnected?{x:parseFloat(p.style.left),y:parseFloat(p.style.top),h:parseFloat(p.style.height)}:null;
+    Object.assign(p.style,{left:x+'px',top:y+'px',width:r.width+'px',height:r.height+'px',opacity:'1'});
+    if(go&&from&&full()&&(Math.abs(from.y-y)>1||Math.abs(from.x-x)>1)){const dy=from.y-y,dx=from.x-x,st=Math.min(.5,Math.abs(dy)/(r.height*6));
+      if(busy)busy.cancel();
+      busy=anim(p,spring(0,1,{zeta:.58,ms:560}).map(k=>{const s=Math.sin(Math.min(1,k)*Math.PI)*st;return{transform:'translate('+(dx*(1-k)).toFixed(2)+'px,'+(dy*(1-k)).toFixed(2)+'px) scale('+(1-s*.25).toFixed(4)+','+(1+s).toFixed(4)+')'}}),{duration:560,easing:'linear'})}
+    cur=el};
+  const sync=go=>place(box.querySelector(sel),go);
+  new MutationObserver(()=>requestAnimationFrame(()=>sync(true))).observe(box,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  addEventListener('resize',()=>sync(false));new MutationObserver(()=>requestAnimationFrame(()=>sync(false))).observe(body,{attributes:true,attributeFilter:['class']});
+  // it leans a little towards the item under the pointer, and squishes when you press
+  box.addEventListener('pointermove',e=>{if(!p||!cur||e.pointerType!=='mouse'||!full())return;const t=e.target.closest(items);
+    const want=t&&t!==cur?Math.max(-5,Math.min(5,(t.getBoundingClientRect().top-cur.getBoundingClientRect().top)*.08)):0;
+    if(Math.abs(want-lean)>.5){lean=want;p.style.translate='0 '+lean.toFixed(1)+'px'}});
+  box.addEventListener('pointerleave',()=>{lean=0;if(p)p.style.translate=''});
+  box.addEventListener('pointerdown',e=>{if(!p||!full()||e.button!==0)return;const t=e.target.closest(items);if(!t)return;
+    anim(p,spring(0,1,{zeta:.4,ms:480}).map(k=>{const w=1-k;return{scale:(1+.035*w).toFixed(4)+' '+(1-.09*w).toFixed(4)}}),{duration:480,easing:'linear'})});
+  sync(false);
+}
+pill(document.querySelector('.side-pages'),'.nav.on','.nav');
+pill($('essPop'),'.eitem.on','.eitem');
+
+self.FX3={haptic,refract:REFRACT,phone:PHONE};
+})();
