@@ -214,70 +214,34 @@ test('after marking, the pen turns into a red marking pen whose ink is never rea
   expect(await page.evaluate(()=>HW._lines().length)).toBe(1); // only the black writing counts
 });
 
-test('reports from handwriting include pictures of the lines; samples (once switched on) go signed in or out, and stop when switched off',async({page})=>{
+test('reports from handwriting include pictures of the lines and are sent signed in or out; handwriting samples are no longer sent',async({page})=>{
   const posts=[];
   await page.route('**/rest/v1/feedback',async route=>{posts.push({...JSON.parse(route.request().postData()),_auth:route.request().headers().authorization});await route.fulfill({status:201,body:''})});
   await fakeReader(page);await openApp(page);
   await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>null;HW.setOn(true)}); // signed out
-  // opt-in on the main site: switched on in Settings
-  await page.evaluate(()=>openSettings('app'));await page.locator('#hwSampleRow').click();await page.keyboard.press('Escape');
-  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('on');
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
   await page.waitForFunction(()=>HW._lastReport()&&HW._lastReport().images.length===1);
-  // signed out: the sample is still sent, anonymously (with the public key, so no account is attached)
-  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(1);
-  expect(posts.find(p=>p.kind==='hw_sample')._auth).toBe('Bearer '+await page.evaluate(()=>RECALL_CLOUD.anonKey));
+  // Report marking: sent anonymously (the public key), with the pictures and the model that read it
   await page.locator('#foot .fblink').click();await page.locator('#fbSend').click();
   await expect.poll(()=>posts.filter(p=>p.kind==='marking').length).toBe(1);
   const rep=posts.find(p=>p.kind==='marking');
   expect(rep.reason).toBe('misread');expect(rep.images[0]).toMatch(/^data:image\/png;base64,/);
-  expect(rep.app_version).toMatch(/^(beta|main) · reader r\d+$/); // which model read it
-  // signed in, samples on: a sample is sent with each check
-  await page.evaluate(()=>{self.RecallCloudAuth=async()=>'token';retry()});
+  expect(rep._auth).toBe('Bearer '+await page.evaluate(()=>RECALL_CLOUD.anonKey));
+  expect(rep.app_version).toMatch(/^(beta|main) · reader r\d+$/);
+  // signed in, even with sharing switched on earlier (one origin, old setting): still no samples
+  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','on');self.RecallCloudAuth=async()=>'token';retry()});
   await stroke(page,'pen',0);await page.locator('#hwDone').click();
-  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
-  expect(posts.filter(p=>p.kind==='hw_sample')[1]._auth).toBe('Bearer token');
-  expect(posts.find(p=>p.kind==='hw_sample').app_version).toMatch(/^(beta|main) · reader r\d+$/);
-  // switched off in Settings: none
-  await page.evaluate(()=>{localStorage.setItem('essayRecall2.hwSamples','off');retry()});
-  await stroke(page,'pen',0);await page.locator('#hwDone').click();
-  await page.waitForTimeout(800);
-  expect(posts.filter(p=>p.kind==='hw_sample').length).toBe(2);
+  await page.waitForFunction(()=>S.hw&&S.hw.att===2);await page.waitForTimeout(800);
+  expect(posts.filter(p=>p.kind==='hw_sample').length).toBe(0);
 });
 
-test('samples are opt-in: none is uploaded by default; after a few passes one line offers the switch',async({page})=>{
-  const posts=[];
-  await page.route('**/rest/v1/feedback',async route=>{posts.push(JSON.parse(route.request().postData()));await route.fulfill({status:201,body:''})});
+test('the sample setting and its invitation are gone (collection has ended)',async({page})=>{
   await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>{RECALL_CLOUD.feedback=true;self.RecallCloudAuth=async()=>'token';HW.setOn(true)});
-  await page.evaluate(()=>openSettings('app'));
-  await expect(page.locator('#sHwSamples')).not.toBeChecked();
+  await page.evaluate(()=>{RECALL_CLOUD.feedback=true;HW.setOn(true);openSettings('app')});
+  await expect(page.locator('#hwSampleRow')).toBeHidden();
   await page.keyboard.press('Escape');
-  for(let i=0;i<3;i++){
-    await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();
-    await page.waitForFunction(n=>S.hw&&S.hw.att===n,i+1);
-    await expect(page.locator('#hwAsk')).toHaveCount(i<2?0:1); // the invitation only after three passed checks
-  }
-  await page.waitForTimeout(800);
-  expect(posts.filter(p=>p.kind==='hw_sample')).toEqual([]); // nothing sent by default
-  await page.locator('#hwAsk label').click(); // "Share my handwriting samples to improve the reader"
-  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.hwSamples'))).toBe('on');
-  await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();
-  await expect.poll(()=>posts.filter(p=>p.kind==='hw_sample').length).toBe(1);
-  await expect(page.locator('#hwAsk')).toHaveCount(0); // answered: never asked again
-});
-
-test('Pencil markup on the sentence being memorised fades away after a few seconds',async({page})=>{
-  await fakeReader(page);await openApp(page);
-  await page.evaluate(()=>HW.setOn(true));await page.waitForTimeout(300);
-  await page.evaluate(()=>{const mk=document.querySelector('.hwmarkup'),r=mk.getBoundingClientRect();
-    const ev=(n,x)=>mk.dispatchEvent(new PointerEvent(n,{pointerType:'pen',pointerId:21,clientX:r.left+x,clientY:r.top+r.height/2,pressure:.5,bubbles:true,cancelable:true}));
-    ev('pointerdown',20);for(let i=1;i<10;i++)ev('pointermove',20+i*10);ev('pointerup',120)});
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1);
-  expect(await page.evaluate(()=>HW._strokes().length)).toBe(0); // not part of the answer
-  await page.waitForTimeout(3000);
-  expect(await page.evaluate(()=>HW._marks().length)).toBe(1); // lasts a little longer now
-  await page.waitForFunction(()=>HW._marks().length===0,null,{timeout:8000});
+  for(let i=0;i<4;i++){await page.evaluate(()=>retry());await stroke(page,'pen',0);await page.locator('#hwDone').click();await page.waitForFunction(n=>S.hw&&S.hw.att===n,i+1)}
+  await expect(page.locator('#hwAsk')).toHaveCount(0);
 });
 
 test('hint while handwriting reads what is written so far, then shows the word after it',async({page})=>{

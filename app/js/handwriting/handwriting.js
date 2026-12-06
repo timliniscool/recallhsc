@@ -417,12 +417,17 @@ let last=null;
 const toDataURL=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>res('');r.readAsDataURL(b)});
 const SAMPLES='essayRecall2.hwSamples';
 const BETA=/\/beta(\/|$)/.test(location.pathname);
-const samplesOn=()=>{const v=get(SAMPLES);return v==='on'||(BETA&&v!=='off')};
+// COLLECTING: handwriting samples are no longer collected (6 Dec 2026: the reader reads well enough now, and the
+// samples already sent were exported and deleted). Nothing is sent, the setting is hidden and the invitation never shows.
+// Marking reports (Report marking) are separate and still sent.
+const COLLECTING=false;
+const samplesOn=()=>{if(!COLLECTING)return false;const v=get(SAMPLES);return v==='on'||(BETA&&v!=='off')};
 function setSamples(v){put(SAMPLES,v?'on':'off');put(ASKED,'1');const ss=$('sHwSamples');if(ss)ss.checked=v}
 /* After a few passed handwriting checks, one unobtrusive line under the result invites the student to share samples.
    Shown until they answer (either way) or dismiss it; never once they've decided. */
 const ASKED='essayRecall2.hwSampleAsk',ASK_AFTER=3;
 function askSamples(f,passes){
+  if(!COLLECTING)return;
   if(BETA||get(SAMPLES)!=null||get(ASKED)==='1'||passes<ASK_AFTER||$('hwAsk'))return;
   const a=document.createElement('span');a.className='hwask';a.id='hwAsk';
   a.innerHTML='<label><input type="checkbox" class="sw" id="hwAskSw"> <span>Share my handwriting samples to improve the reader</span></label> <a href="privacy.html" target="_blank" rel="noopener">What’s sent?</a> <button type="button" class="hwaskx" id="hwAskNo" aria-label="Not now">✕</button>';
@@ -500,7 +505,7 @@ try{matchMedia('(any-hover: none)').addEventListener('change',()=>{
   if(choice()!==null||strokes.length||(typeof typed==='string'&&typed.trim())||(typeof phase!=='undefined'&&phase!=='type'))return;
   const d=byDefault();if(d!==on){on=d;apply()}})}catch(_){}
 {const row=$('hwRow');if(row)row.hidden=false;const s=$('sHw');if(s)s.onchange=()=>setOn(s.checked);
- const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=false;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
+ const sr=$('hwSampleRow'),ss=$('sHwSamples');if(sr)sr.hidden=!COLLECTING;if(ss){ss.checked=samplesOn();ss.onchange=()=>setSamples(ss.checked)}}
 /* Mark up the sentence you're memorising: Apple Pencil ink on the prompt (circle a word, underline a phrase) that
    fades away after a few seconds. It never touches the answer and is never read or marked. */
 const MARK_HOLD=5000,MARK_FADE=2500;
