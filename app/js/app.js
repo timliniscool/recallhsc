@@ -166,6 +166,8 @@ let L=null; // live telemetry for the current attempt
 function answering(){if(phase==='type')return!!((typeof typed==='string'&&typed.trim())||(self.HW&&HW.hasInk&&HW.hasInk()));return phase!=='done'}
 const newLive=()=>({keys:0,bs:0,ins:[],gaps:[],hes:0,longest:0,samples:[],peak:0,acc:null,accAt:0});
 const $=id=>document.getElementById(id);
+// the classic design: Settings > App > Use the new design forgets the choice and goes back to the main site
+{const b=document.getElementById('btnNewDesign');if(b)b.onclick=()=>{try{localStorage.removeItem('essayRecall2.design')}catch(e){}location.href='../'}}
 const ta=$('ta'),typebox=$('typebox'),typedEl=$('typed'),mark=$('mark'),caret=$('caret'),prompt=$('prompt'),foot=$('foot');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Apple keyboards (Mac, iPad Magic Keyboard): shortcuts use Control (⌃), never ⌘, so ⌘H/⌘P/⌘O keep their system meaning
