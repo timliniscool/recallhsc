@@ -141,3 +141,16 @@ test('haptics: phones only',async({page,browser})=>{
   expect(await ip.evaluate(()=>FX3.haptic('ok'))).toBe(false);
   await ipad.close();
 });
+
+test('liquid glass: the essay\'s pill survives switching pages; the dropdowns and Jump to have a pill that flows to the item under the pointer',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await expect(page.locator('#essPop .lg-pill')).toHaveCount(1);
+  await page.locator('.nav.tab[data-view="stats"]').click();await page.locator('.nav.tab[data-view="mem"]').click();
+  await expect(page.locator('#essPop .lg-pill')).toHaveCount(1);
+  await expect.poll(()=>page.evaluate(()=>document.querySelector('#essPop .lg-pill').style.opacity)).toBe('1');
+  await page.locator('#modeBtn').click();
+  const it=page.locator('#modeMenu button').nth(1),bb=await it.boundingBox();
+  await page.mouse.move(bb.x+20,bb.y+8);await page.mouse.move(bb.x+30,bb.y+10);
+  await expect(page.locator('#modeMenu .lg-pill')).toHaveCount(1);
+  expect(await page.evaluate(()=>getComputedStyle(document.getElementById('modeMenu')).position)).toBe('absolute');
+});

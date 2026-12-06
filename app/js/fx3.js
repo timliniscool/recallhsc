@@ -98,7 +98,7 @@ function pill(box,sel,items){
   const place=(el,go)=>{
     if(!glassOn()){if(p){p.remove();p=null;box.classList.remove('lg-host')}cur=null;return}
     if(!el||!el.offsetParent){if(p)p.style.opacity='0';cur=null;return}
-    if(!p){p=document.createElement('i');p.className='lg-pill';p.setAttribute('aria-hidden','true');box.classList.add('lg-host');box.prepend(p);go=false}
+    if(!p||!p.isConnected){if(!p){p=document.createElement('i');p.className='lg-pill';p.setAttribute('aria-hidden','true')}else go=false;box.classList.add('lg-host');box.prepend(p)}
     const bx=box.getBoundingClientRect(),r=el.getBoundingClientRect(),x=r.left-bx.left+box.scrollLeft,y=r.top-bx.top+box.scrollTop;
     const from=cur&&p.isConnected?{x:parseFloat(p.style.left),y:parseFloat(p.style.top),h:parseFloat(p.style.height)}:null;
     Object.assign(p.style,{left:x+'px',top:y+'px',width:r.width+'px',height:r.height+'px',opacity:'1'});
@@ -120,6 +120,25 @@ function pill(box,sel,items){
 }
 pill(document.querySelector('.side-pages'),'.nav.on','.nav');
 pill($('essPop'),'.eitem.on','.eitem');
+
+// inside the dropdowns and Jump to, a glass pill flows to the item under the pointer (or chosen with the arrow keys)
+function hoverPill(box,items,selSel){
+  if(!box)return;let p=null,at=null,busy=null;
+  const go=el=>{
+    if(!glassOn()||!el||!el.offsetParent){if(p)p.style.opacity='0';at=null;return}
+    if(!p||!p.isConnected){p=p||document.createElement('i');p.className='lg-pill lg-hover';p.setAttribute('aria-hidden','true');box.classList.add('lg-host');box.prepend(p);at=null}
+    const bx=box.getBoundingClientRect(),r=el.getBoundingClientRect(),x=r.left-bx.left+box.scrollLeft,y=r.top-bx.top+box.scrollTop;
+    const was=at&&p.style.opacity!=='0'?{x:parseFloat(p.style.left),y:parseFloat(p.style.top),h:parseFloat(p.style.height),w:parseFloat(p.style.width)}:null;
+    Object.assign(p.style,{left:x+'px',top:y+'px',width:r.width+'px',height:r.height+'px',opacity:'1'});
+    if(was&&full()&&(Math.abs(was.y-y)>1||Math.abs(was.x-x)>1)){const dy=was.y-y,dx=was.x-x,sy=was.h/r.height,st=Math.min(.35,Math.abs(dy)/(r.height*5));if(busy)busy.cancel();
+      busy=anim(p,spring(0,1,{zeta:.62,ms:420}).map(k=>{const s=Math.sin(Math.min(1,k)*Math.PI)*st;return{transform:'translate('+(dx*(1-k)).toFixed(2)+'px,'+(dy*(1-k)).toFixed(2)+'px) scale('+(1-s*.2).toFixed(4)+','+((sy+(1-sy)*k)*(1+s)).toFixed(4)+')'}}),{duration:420,easing:'linear'})}
+    at=el};
+  box.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const t=e.target.closest(items);if(t&&t!==at&&box.contains(t))go(t)},{passive:true});
+  box.addEventListener('pointerleave',()=>{const s=selSel&&box.querySelector(selSel);if(s)go(s);else if(p){p.style.opacity='0';at=null}});
+  if(selSel)new MutationObserver(()=>{const s=box.querySelector(selSel);if(s&&s!==at)requestAnimationFrame(()=>go(s))}).observe(box,{subtree:true,attributes:true,attributeFilter:['aria-selected'],childList:true});
+}
+for(const m of document.querySelectorAll('.menu-pop'))hoverPill(m,'button:not(:disabled),label,a,[role=menuitem],.mopt');
+hoverPill($('cmdkList'),'.co','.co[aria-selected="true"]');
 
 self.FX3={haptic,refract:REFRACT,phone:PHONE};
 })();
