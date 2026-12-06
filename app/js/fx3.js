@@ -76,7 +76,7 @@ if(REFRACT){
   body.appendChild(svg);body.classList.add('lg-refract');
 }
 // the rim catches the light on the side facing the pointer, and a soft highlight sits under it
-const GLASS='.toast.show,.tip.show,.updbar:not([hidden]),.hwoffer:not([hidden]),.betainvite:not([hidden]),.lg-pill';
+const GLASS='#cmdk:not([hidden]) .sheet.cmdk,.menu-pop:not([hidden]),.toast.show,.tip.show,.updbar:not([hidden]),.hwoffer:not([hidden]),.betainvite:not([hidden]),.lg-pill';
 let px=-1e4,py=-1e4,graf=0;
 function light(){graf=0;if(!glassOn())return;
   for(const el of document.querySelectorAll(GLASS)){const r=el.getBoundingClientRect();if(!r.width)continue;

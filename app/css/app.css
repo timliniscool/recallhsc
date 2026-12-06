@@ -1117,3 +1117,29 @@ body:is(.gfx-low,.hc) .lg-pill,body:not(.fx-pc) .lg-pill{display:none}
 .fx-wd{position:relative}
 body.fx-full.fx-words .prompt.enter{animation:none}
 body.fx-full.fx-words .prompt.enter mark.fx-chunk{animation:none}
+/* liquid glass for the floating panels people read lists in (Jump to, the dropdown menus): the same glass, more frosted
+   (Apple's "regular" glass) so a list stays easy to read over a busy page; Jump to's backdrop dims less, so the glass
+   has something to show */
+:root{--glass-dense:color-mix(in srgb,var(--surface) 62%,transparent)}
+:root.dark{--glass-dense:color-mix(in srgb,var(--surface) 58%,transparent)}
+body.fx-pc:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop){
+  background:linear-gradient(var(--glass-tint),var(--glass-tint)),var(--glass-dense);border:0;isolation:isolate;
+  -webkit-backdrop-filter:blur(26px) saturate(190%) brightness(1.05);backdrop-filter:blur(26px) saturate(190%) brightness(1.05);
+  box-shadow:inset 0 1px 1px var(--glass-hi),inset 0 -1px 1px var(--glass-lo),inset 0 0 22px -8px var(--glass-lo),var(--glass-shadow)}
+body.fx-pc.lg-refract:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop){backdrop-filter:blur(6px) url(#lg-refract) blur(18px) saturate(190%) brightness(1.05)}
+body.fx-pc:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(300px circle at var(--lx,50%) var(--ly,-30%),rgba(var(--glass-spec),calc(.22 * var(--lp,.5))),transparent 62%),linear-gradient(180deg,rgba(var(--glass-spec),.22),rgba(var(--glass-spec),0) 30%)}
+:root.dark body.fx-pc:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop)::before{
+  background:radial-gradient(300px circle at var(--lx,50%) var(--ly,-30%),rgba(var(--glass-spec),calc(.10 * var(--lp,.5))),transparent 62%),linear-gradient(180deg,rgba(var(--glass-spec),.08),rgba(var(--glass-spec),0) 30%)}
+body.fx-pc:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop)::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;padding:1.25px;pointer-events:none;
+  background:conic-gradient(from calc(var(--la,0deg) - 50deg),rgba(var(--glass-spec),.10),rgba(var(--glass-spec),calc(.35 + .6 * var(--lp,.4))) 14%,rgba(var(--glass-spec),.10) 28%,rgba(var(--glass-spec),.05) 50%,rgba(var(--glass-spec),calc(.15 + .3 * var(--lp,.4))) 64%,rgba(var(--glass-spec),.06) 78%,rgba(var(--glass-spec),.10));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+:root.dark body.fx-pc:not(.gfx-low):not(.hc) :is(.sheet.cmdk,.menu-pop)::after{opacity:.55}
+body.fx-pc:not(.gfx-low):not(.hc) .sheet.cmdk{border-radius:22px}
+body.fx-pc:not(.gfx-low):not(.hc) .menu-pop{border-radius:18px}
+body.fx-pc:not(.gfx-low):not(.hc) .cmdk-modal{background:color-mix(in srgb,var(--scrim) 40%,transparent)}
+body.fx-pc:not(.gfx-low):not(.hc) .cmdk-in,body.fx-pc:not(.gfx-low):not(.hc) .cmdk-foot{border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+body.fx-pc:not(.gfx-low):not(.hc) .cmdk-in input{background:none}
+body.fx-pc:not(.gfx-low):not(.hc) .co[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 1px 0 rgba(var(--glass-spec),.35)}
+body.fx-pc:not(.gfx-low):not(.hc) .menu-pop hr{border-top-color:color-mix(in srgb,var(--line) 60%,transparent)}
+body.fx-pc:not(.gfx-low):not(.hc) .cmdk-foot{background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
