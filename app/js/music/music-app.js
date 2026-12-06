@@ -434,7 +434,7 @@ ${st.layer==='name'?`<p class="flearn-name">${h(R.label)}${fig.staves.some(s=>s.
     area.innerHTML=`<p class="flearn-say">Now write ${h(LAYER_SAY[st.layer])}${st.study?'':' in '+h(stepRange(fig,st))}.${st.layer==='heads'?' Just the noteheads: stems and rhythm come next.':''}</p>${guide}<div id="flIn"></div>`;
     const blank=M.blankOf(sub);if(st.layer==='heads')blank.loose=true;
     if(st.study||mode==='write'){
-      R.pad=self.MusicPad?MusicPad.create($('flIn'),sub,{hint:st.layer==='sig'?'b':'a',reserve:380,headsOnly:st.layer==='heads'}):null;
+      R.pad=self.MusicPad?MusicPad.create($('flIn'),st.layer==='name'?Object.assign({},sub,{staves:sub.staves.map(x=>Object.assign({},x,{name:'',abbr:''}))}):sub,{hint:st.layer==='sig'?'b':'a',reserve:380,headsOnly:st.layer==='heads'}):null;
       foot.innerHTML=`<button class="btn small" id="frecUndo">↶ Undo</button><button class="btn small" id="frecClear">Clear</button><span class="spacer"></span><button class="btn small" id="flSee">Show again</button><button class="btn primary" id="frecCheck">${st.study?'Compare':'Check'}</button>`;
       $('frecUndo').onclick=()=>R.pad&&R.pad.undo();$('frecClear').onclick=()=>R.pad&&R.pad.clear();
     }else{
@@ -446,13 +446,61 @@ ${st.layer==='name'?`<p class="flearn-name">${h(R.label)}${fig.staves.some(s=>s.
   }
   if($('flSkipAll'))$('flSkipAll').onclick=()=>{LS.done=true;renderTask(R.task,promptEl)};
 }
-// the clef/key/time and name steps: the reader doesn't check these, so the student compares their writing with the target
-function compareStudy(promptEl,next){
-  const st=R.step,fig=R.fig;if(R.pad)R.pad.lock(true);
-  $('frecArea').insertAdjacentHTML('beforeend',`<div class="flearn-res"><p class="frec-nc">Compare with what you wrote (not marked):</p><div class="flearn-show">${engr(st.layer==='name'?fig:R.sub,{layers:[st.layer],label:'The answer'})}</div></div>`);
-  $('frecFoot').innerHTML=`<span class="spacer"></span><button class="btn small" id="flRetry">Try again</button><button class="btn primary" id="flNext">Next step</button>`;
+// (the clef/key/time and name steps are read and marked: see compareStudy)
+// the clef/key/time step and the name step: read and marked (the music reader for the clef, key and time; the
+// handwriting reader for the instrument name and figure number). If a reader can't run, compare by eye as before.
+let studyReading=false;
+async function compareStudy(promptEl,next){
+  const st=R.step,fig=R.fig,r0=R;if(studyReading)return;
+  if(R.pad&&!R.pad.hasInk()){toast('Write it first');return}
+  const b=$('frecCheck');studyReading=true;if(b){b.disabled=true;b.textContent='Reading carefully…'}
+  let rows=null;
+  const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+  try{rows=st.layer==='sig'?await within(readSigRows(),20000):st.layer==='name'?await within(readNameRows(),30000):null}catch(e){rows=null}
+  finally{studyReading=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Check'}}
+  if(R!==r0||R.step!==st)return;
+  if(R.pad)R.pad.lock(true);
+  const ans=`<div class="flearn-show">${engr(st.layer==='name'?fig:R.sub,{layers:[st.layer],label:'The answer'})}</div>`;
+  let pass=true;
+  if(rows&&rows.length){
+    const ok=rows.filter(r=>r.ok).length,pct=Math.round(100*ok/rows.length);pass=ok===rows.length;
+    const list=rows.map(r=>`<li class="${r.ok?'ok':'bad'}"><b>${h(r.what)}</b> ${r.ok?'✓ '+h(r.want):`✗ you wrote ${h(r.got)}; it's ${h(r.want)}`}</li>`).join('');
+    $('frecArea').querySelector('.flearn-say').insertAdjacentHTML('afterend',`<div class="frec-sum" id="frecSum"><b class="frec-pct ${pass?'ok':'bad'}" id="frecPct">${pct}%</b><span class="fsum-main"><strong>${ok}/${rows.length}</strong> right</span><span class="fsum-soft">${pass?'Well done.':'All of them to move on.'}</span></div><ul class="flearn-rows">${list}</ul>`);
+    $('frecArea').insertAdjacentHTML('beforeend',`<div class="flearn-res">${ans}</div>`);
+  }else $('frecArea').insertAdjacentHTML('beforeend',`<div class="flearn-res"><p class="frec-nc">The reader couldn't check this one: compare with what you wrote.</p>${ans}</div>`);
+  $('frecFoot').innerHTML=pass?`<span class="spacer"></span><button class="btn small" id="flRetry">Again</button><button class="btn primary" id="flNext">Next step</button>`
+    :`<span class="spacer"></span><button class="btn small" id="flNext">Next anyway</button><button class="btn primary" id="flRetry">Try again</button>`;
   $('flRetry').onclick=()=>{R.learn.phase='recall';renderLearn(promptEl)};$('flNext').onclick=next;
 }
+async function readSigRows(){
+  if(!R.pad||!self.MusicSymNet||!MusicSymNet.readSig)return null;
+  const r=await MusicSymNet.readSig(R.pad.strokes,R.pad.layout,R.sub,{careful:true});return r&&r.rows;
+}
+// the name step: each line of writing (by height) is read by the handwriting reader; the instrument name and the
+// figure number are each right if they're found, allowing a letter or two out
+async function readNameRows(){
+  if(!R.pad||!self.HW||!HW.readBlobs)return null;
+  const S=R.pad.strokes.filter(x=>x&&x.length);if(!S.length)return null;
+  const bx=s=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of s){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return{x0,y0,x1,y1}};
+  const items=S.map(s=>({s,b:bx(s)})).sort((a,b)=>(a.b.y0+a.b.y1)-(b.b.y0+b.b.y1)),lines=[];
+  for(const it of items){const m=(it.b.y0+it.b.y1)/2,L=lines.find(L=>m>L.y0-.6&&m<L.y1+.6);if(L){L.items.push(it);L.y0=Math.min(L.y0,it.b.y0);L.y1=Math.max(L.y1,it.b.y1)}else lines.push({items:[it],y0:it.b.y0,y1:it.b.y1})}
+  const blobs=await Promise.all(lines.map(L=>new Promise(res=>{
+    const x0=Math.min(...L.items.map(i=>i.b.x0))-.5,x1=Math.max(...L.items.map(i=>i.b.x1))+.5,y0=L.y0-.5,y1=L.y1+.5,k=Math.min(40,96/Math.max(.5,y1-y0));
+    const c=document.createElement('canvas');c.width=Math.max(8,Math.round((x1-x0)*k));c.height=Math.max(8,Math.round((y1-y0)*k));
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.strokeStyle='#000';g.lineCap='round';g.lineJoin='round';g.lineWidth=Math.max(2,.16*k);
+    for(const it of L.items){g.beginPath();it.s.forEach((p,i)=>i?g.lineTo((p[0]-x0)*k,(p[1]-y0)*k):g.moveTo((p[0]-x0)*k,(p[1]-y0)*k));if(it.s.length===1)g.lineTo((it.s[0][0]-x0)*k+.5,(it.s[0][1]-y0)*k);g.stroke()}
+    c.toBlob(bl=>res({blob:bl,width:c.width}),'image/png')})));
+  const names=R.fig.staves.map(s=>s.name).filter(Boolean),want=[R.label,...names].join(' ');
+  const texts=await HW.readBlobs(blobs,want),all=texts.join(' ');
+  const norm=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const found=(w)=>{const W=norm(w),A=norm(all);if(!W)return true;if(A.includes(W))return true;const tol=Math.max(1,Math.floor(W.length/5));
+    for(let i=0;i+W.length-tol<=A.length;i++)for(const len of [W.length-1,W.length,W.length+1]){if(len<1)continue;if(lev(A.substr(i,len),W)<=tol)return true}return false};
+  const rows=[];const fn=(String(R.label).match(/\d+[a-z]?/i)||[''])[0];
+  if(fn)rows.push({what:'Figure number',ok:new RegExp('(^|[^0-9])'+fn+'([^0-9]|$)','i').test(norm(all)),got:all||'nothing readable',want:R.label});
+  for(const n of names)rows.push({what:'Instrument',ok:found(n),got:all||'nothing readable',want:n});
+  return rows;
+}
+function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
 let learnReading=false;
 async function checkLearn(promptEl,next,mode){
   if(learnReading)return;const st=R.step,sub=R.sub,r0=R;let got,read=null;

@@ -564,7 +564,92 @@ async function readInk(strokes,L,exp,opts){
   res.model=last;
   return res;
 }
-const api={readInk,load,init,_reset(){NET=LOADING=FAILED=last=GROUPING=null},grouping:()=>!!GROUPING,status:()=>NET?'ready':FAILED?'failed':LOADING?'loading':'idle',get last(){return last},rev:MODEL_REV,
+
+/* ---------- the clef, key and time step: read what was written before the notes and compare with the figure ----------
+   Every blob of ink on a stave is classified; the clef is the blob most like a clef, the time signature the digits (or
+   C / cut C) to its right, the key the sharps, flats or naturals in between. Returns one row per stave and part. */
+const SIGCLEF={treble:'treble_clef',treble8vb:'treble_clef',bass:'bass_clef',alto:'alto_clef',tenor:'alto_clef'};
+const sum=(r,ls)=>ls.reduce((a,l)=>a+(r.p[l]||0),0);
+async function readSig(strokes,L,exp,o){
+  o=o||{};const net=NET||await load();
+  const S=strokes.map(x=>x.slice()),tops=L.systems.flatMap(sy=>sy.staves.map(st=>st.top));
+  // blobs: strokes whose boxes touch (or nearly) belong together (a sharp's four lines, a digit's two strokes)
+  const gs=sigBlobs(S),byS=new Map();
+  for(const g of gs){const cx=(g.bbox.x0+g.bbox.x1)/2,cy=(g.bbox.y0+g.bbox.y1)/2,f=R.staffOf(L,cx,cy);if(!f||f.d>4||f.si!==0)continue;
+    if(!byS.has(f.s))byS.set(f.s,[]);byS.get(f.s).push(Object.assign(g,{st:f,cx,cy}))}
+  const rows=[],C=net.labels.classes;
+  const tt=Array.isArray(exp.time)?exp.time:[4,4];
+  for(let s=0;s<exp.staves.length;s++){
+    const list=(byS.get(s)||[]).sort((a,b)=>a.cx-b.cx),name=exp.staves.length>1?(exp.staves[s].name||'Stave '+(s+1))+': ':'';
+    if(!list.length){rows.push({what:name+'Clef',ok:false,got:'nothing written',want:clefName(exp.staves[s].clef)});continue}
+    // pieces of one sign that don't touch (a 4 in two strokes, a sharp's lines): join blobs that overlap across by at
+    // least half, when the result is no taller than one digit or accidental (stacked time digits stay apart)
+    for(let again=true;again;){again=false;
+      for(let i=0;i<list.length&&!again;i++)for(let j=i+1;j<list.length&&!again;j++){const a=list[i].bbox,c=list[j].bbox;
+        const ov=Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0),wmin=Math.min(a.x1-a.x0,c.x1-c.x0),u={x0:Math.min(a.x0,c.x0),y0:Math.min(a.y0,c.y0),x1:Math.max(a.x1,c.x1),y1:Math.max(a.y1,c.y1)};
+        if(ov>=.5*Math.max(wmin,.2)&&u.y1-u.y0<=3&&a.y1-a.y0<4.5&&c.y1-c.y0<4.5){list[i]={strokes:list[i].strokes.concat(list[j].strokes),bbox:u,st:list[i].st,cx:(u.x0+u.x1)/2,cy:(u.y0+u.y1)/2};list.splice(j,1);again=true}}}
+    const res=o.careful?await classifyCareful(net,list):await classifyBatch(net,list);
+    res.forEach((r,i)=>{r.p={};C.forEach((c,k)=>r.p[c]=r.probs[k]);list[i].r=r});
+    // clef: the blob most like any clef (in the first half of what was written)
+    const clefs=['treble_clef','bass_clef','alto_clef'];
+    let ci=0;list.forEach((g,i)=>{if(sum(g.r,clefs)>sum(list[ci].r,clefs))ci=i});
+    const cg=list[ci],gotClef=clefs.reduce((a,c)=>cg.r.p[c]>cg.r.p[a]?c:a),wantClef=SIGCLEF[exp.staves[s].clef]||'treble_clef';
+    rows.push({what:name+'Clef',ok:gotClef===wantClef&&sum(cg.r,clefs)>.2,got:sum(cg.r,clefs)>.2?clefName(gotClef.replace('_clef','')):'not clear',want:clefName(exp.staves[s].clef)});
+    const rest=list.slice(ci+1).filter(g=>g.cx>cg.bbox.x1-.1),dig=d=>'digit_'+d,mid0=cg.st.top+2;
+    // time signature: from the right, the last blob and any blob stacked with it (one above the middle line, one below,
+    // overlapping across), or a single C / cut C; the key is everything between the clef and the time signature
+    let k=rest.length;
+    if(k){const last=rest[k-1],ov=(a,b)=>Math.min(a.bbox.x1,b.bbox.x1)-Math.max(a.bbox.x0,b.bbox.x0)>-.3;
+      const stack=rest.filter(g=>ov(g,last)&&g.cx>last.cx-1.6);
+      const hasTop=stack.some(g=>g.cy<mid0),hasBot=stack.some(g=>g.cy>=mid0);
+      const symC=last.r.p.timesig_common+last.r.p.timesig_cut>.35;
+      if(hasTop&&hasBot)k=rest.indexOf(stack.reduce((a,g)=>rest.indexOf(g)<rest.indexOf(a)?g:a));else if(symC)k=k-1}
+    const accLike=g=>sum(g.r,['sharp','flat','natural','double_sharp']),digLike=g=>sum(g.r,['timesig_common','timesig_cut','timesig_stack',...Array.from({length:10},(_,d)=>dig(d))]);
+    let keyG=rest.slice(0,k),timeG=rest.slice(k);
+    // a digit-like blob left over in the key area belongs to the time signature
+    const moved=keyG.filter(g=>digLike(g)>accLike(g));if(moved.length){keyG=keyG.filter(g=>!moved.includes(g));timeG=moved.concat(timeG)}
+    // key: count sharps and flats
+    let sh=0,fl=0;for(const g of keyG){if(g.r.p.sharp>=g.r.p.flat)sh++;else fl++}
+    const wantK=exp.key|0,gotK=sh&&!fl?sh:fl&&!sh?-fl:sh||fl?NaN:0;
+    rows.push({what:name+'Key',ok:gotK===wantK,got:keyText(gotK,sh,fl),want:keyText(wantK)});
+    // time: C / cut C, or two digits stacked (top = beats, bottom = note value); digits read best of all ten
+    if(s===0||!o.timeOnce){
+      let got='nothing written',ok=false;
+      if(timeG.length){
+        const sym=timeG.length===1&&(timeG[0].r.p.timesig_common>.35||timeG[0].r.p.timesig_cut>.35)?(timeG[0].r.p.timesig_common>=timeG[0].r.p.timesig_cut?'C':'¢'):null;
+        if(sym){got=sym==='C'?'C (4/4)':'cut C (2/2)';ok=(sym==='C'&&tt[0]===4&&tt[1]===4)||(sym==='¢'&&tt[0]===2&&tt[1]===2)}
+        else{const mid=cg.st.top+2,dval=g=>{let b=0,bp=-1;for(let d=0;d<10;d++){const v=g.r.p[dig(d)]||0;if(v>bp){bp=v;b=d}}return b};
+          const top=timeG.filter(g=>g.cy<mid).sort((a,b)=>a.cx-b.cx).map(dval).join(''),bot=timeG.filter(g=>g.cy>=mid).sort((a,b)=>a.cx-b.cx).map(dval).join('');
+          got=top&&bot?top+'/'+bot:'not clear';ok=+top===tt[0]&&+bot===tt[1]}
+      }
+      rows.push({what:name+'Time',ok,got,want:tt[0]+'/'+tt[1]});
+    }
+  }
+  return{rows,ok:rows.filter(r=>r.ok).length,n:rows.length};
+}
+function sigBlobs(S){
+  const it=S.filter(x=>x&&x.length).map(x=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of x){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return{st:x,b:{x0,y0,x1,y1}}});
+  const par=it.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i])),m=.08;
+  for(let i=0;i<it.length;i++)for(let j=i+1;j<it.length;j++){const a=it[i].b,c=it[j].b;if(a.x0-m<=c.x1&&c.x0-m<=a.x1&&a.y0-m<=c.y1&&c.y0-m<=a.y1)par[find(i)]=find(j)}
+  const g=new Map();it.forEach((v,i)=>{const r=find(i);if(!g.has(r))g.set(r,[]);g.get(r).push(v)});
+  return[...g.values()].map(vs=>{const b={x0:Math.min(...vs.map(v=>v.b.x0)),y0:Math.min(...vs.map(v=>v.b.y0)),x1:Math.max(...vs.map(v=>v.b.x1)),y1:Math.max(...vs.map(v=>v.b.y1))};return{strokes:vs.map(v=>v.st),bbox:b}});
+}
+function clefName(c){return({treble:'treble',treble8vb:'treble (8vb)',bass:'bass',alto:'alto',tenor:'tenor'})[c]||c}
+function keyText(k,sh,fl){if(Number.isNaN(k))return`${sh} sharp${sh===1?'':'s'} and ${fl} flat${fl===1?'':'s'}`;if(!k)return'no sharps or flats';const n=Math.abs(k);return`${n} ${k>0?'sharp':'flat'}${n>1?'s':''}`}
+// a careful look: each blob classified at its own size and at four small shifts and resizes, probabilities averaged
+async function classifyCareful(net,groups){
+  const V=[[1,0,0],[.9,0,0],[1.1,0,0],[1,.12,0],[1,0,.12]];
+  const outs=[];
+  for(const [sc,dx,dy] of V){
+    const gv=groups.map(g=>{const cx=(g.bbox.x0+g.bbox.x1)/2,cy=(g.bbox.y0+g.bbox.y1)/2,st=g.strokes.map(st=>st.map(q=>[cx+(q[0]-cx)*sc+dx,cy+(q[1]-cy)*sc+dy]));
+      return Object.assign({},g,{strokes:st,bbox:{x0:cx+(g.bbox.x0-cx)*sc+dx,x1:cx+(g.bbox.x1-cx)*sc+dx,y0:cy+(g.bbox.y0-cy)*sc+dy,y1:cy+(g.bbox.y1-cy)*sc+dy}})});
+    outs.push(await classifyBatch(net,gv))}
+  const C=net.labels.classes;
+  return outs[0].map((r0,i)=>{const probs=r0.probs.map((_,k)=>outs.reduce((a,o)=>a+o[i].probs[k],0)/outs.length);
+    const top3=probs.map((p,k)=>[p,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([p,k])=>({label:C[k],prob:p}));
+    return Object.assign({},r0,{probs,top3,label:top3[0].label,prob:top3[0].prob})});
+}
+const api={readInk,readSig,classifyCareful:(g)=>classifyCareful(NET,g),load,init,_reset(){NET=LOADING=FAILED=last=GROUPING=null},grouping:()=>!!GROUPING,status:()=>NET?'ready':FAILED?'failed':LOADING?'loading':'idle',get last(){return last},rev:MODEL_REV,
   _:{render,groupStrokes,classifyBatch,applyStaffContext,expectedOf,choose,toRecog,KIND,build,analyse}};
 M.symnet=api;
 if(typeof self!=='undefined')self.MusicSymNet=api;

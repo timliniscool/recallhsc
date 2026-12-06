@@ -171,9 +171,14 @@ test('layer by layer, a beat at a time: see it, recall it (checked on that layer
     'rhythm:0-0:16','rhythm:0-0:32','rhythm:0-0:48','rhythm:0-0:end','rhythm:1-1:16','rhythm:1-1:32','rhythm:1-1:48','rhythm:1-1:end','rhythm:0-1:end',
     'name:0-1:end']);
   await expect(page.locator('#flStep')).toContainText('Clef, key & time');
-  // 1. clef, key and time: see, write, compare (not marked), next
+  // 1. clef, key and time: see, write, read and marked (a scribble is marked wrong; Next anyway moves on)
   await page.screenshot({path:'docs/figux/learn-1-sig-see.png'});
-  await page.locator('#flGo').click();await page.locator('#frecCheck').click();await page.locator('#flNext').click();
+  await page.locator('#flGo').click();
+  await page.evaluate(()=>MusicApp._R().pad.setStrokes([[[1,1],[1.6,3],[2.2,1]]]));
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('#flNext')).toBeVisible({timeout:30000});
+  await expect(page.locator('#frecArea')).toContainText('Clef');
+  await page.locator('#flNext').click();
   // 2. noteheads, bar 1 beat 1: the target shows one notehead (no stems: rhythm comes later)
   await expect(page.locator('#flStep')).toContainText('Noteheads');await expect(page.locator('#flStep')).toContainText('bar 1, beat 1');
   await expect(page.locator('#flShow text.head')).toHaveCount(1);

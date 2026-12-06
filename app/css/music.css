@@ -358,3 +358,4 @@ body.hw:not(.figtask) #tools .kbonly{display:none}
   html body.hw .hwbar .btn:not(.primary){font-size:14px;gap:6px;padding:0 10px}
   html body.hw .hwbar #hwDone{margin-left:auto}
 }
+.flearn-rows{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:4px}.flearn-rows li{font:400 15px/1.4 var(--sans,system-ui)}.flearn-rows li.ok b{color:#16a34a}.flearn-rows li.bad b{color:#dc2626}
