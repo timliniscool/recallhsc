@@ -1056,7 +1056,8 @@ body.fx-full .rk.fx-mark{background:linear-gradient(var(--accent-soft),var(--acc
 body.fx-full:is(.gfx-high,.gfx-medium) .gnav button.on{transform:translateX(4px)}
 @media (max-width:900px){body.fx-full .gnav button.on{transform:none}}
 .fx-gbar{position:fixed;left:0;top:0;right:0;height:2px;z-index:60;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
-body:not(.fx-full) :is(.fx-gbar,.fx-ring,.fx-burst,.fx-pill){display:none}
+body:not(.fx-full) :is(.fx-gbar,.fx-ring,.fx-burst,.fx-pill,.fx-warp){display:none}
+.fx-warp{position:fixed;inset:0;width:100vw;height:100vh;z-index:48;pointer-events:none}
 /* High: a small sheen inside the card or button under the pointer (js/fx2.js sets --mx/--my) */
 body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%)}
 :root.dark body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 13%,transparent),transparent 70%)}
@@ -1074,3 +1075,25 @@ body.gfx-high.fx-full .fx-spot{background-image:radial-gradient(150px circle at 
 /* closing: a copy of the dialog plays the way out (js/fx2.js); it never takes taps or replays its opening */
 .fx-ghost{pointer-events:none!important;z-index:49}
 .fx-ghost,.fx-ghost *{animation:none!important;transition:none!important}
+/* ---------- liquid glass: the banners float as clear, bright glass over the page (toasts and hints, tooltips, the
+   update and invitation bars, Don's speech bubble). Computers only (body.fx-pc, js/fx2.js); Low graphics keep a solid version. ---------- */
+:root{--glass-bg:color-mix(in srgb,var(--surface) 42%,transparent);--glass-rim:rgba(255,255,255,.62);--glass-hi:rgba(255,255,255,.85);--glass-lo:rgba(255,255,255,.22);
+  --glass-shadow:0 12px 32px -10px rgba(15,23,42,.28),0 2px 8px rgba(15,23,42,.08)}
+:root.dark{--glass-bg:color-mix(in srgb,var(--surface) 36%,transparent);--glass-rim:rgba(255,255,255,.16);--glass-hi:rgba(255,255,255,.28);--glass-lo:rgba(255,255,255,.06);
+  --glass-shadow:0 14px 36px -10px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.3)}
+body.fx-pc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){background:var(--glass-bg);color:var(--ink);border:1px solid var(--glass-rim);
+  -webkit-backdrop-filter:blur(20px) saturate(185%) brightness(1.05);backdrop-filter:blur(20px) saturate(185%) brightness(1.05);
+  box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),inset 0 0 0 .5px var(--glass-lo),var(--glass-shadow);isolation:isolate}
+/* the bright edge along the top, like light caught in the glass */
+body.fx-pc :is(.toast,.updbar,.hwoffer,.betainvite)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 46%),radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.28),transparent 60%)}
+:root.dark body.fx-pc :is(.toast,.updbar,.hwoffer,.betainvite)::before{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 46%),radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.08),transparent 60%)}
+body.fx-pc .toast{border-radius:999px;padding:10px 20px;font-weight:550}
+body.fx-pc :is(.updbar,.hwoffer,.betainvite){border-radius:22px}
+body.fx-pc .tip{border-radius:10px}
+body.fx-pc .tip::after{display:none}
+body.fx-pc .tip kbd{border-color:var(--line-2);opacity:.8}
+/* hard to read through glass over busy text: Low graphics and higher contrast stay solid */
+body.gfx-low :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub),body.hc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);box-shadow:var(--pop)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.fx-pc :is(.toast,.tip,.updbar,.hwoffer,.betainvite,.pet .bub){background:var(--surface)}}

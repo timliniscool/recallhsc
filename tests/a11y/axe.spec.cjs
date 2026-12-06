@@ -8,6 +8,7 @@ const AXE=path.join(require.resolve('axe-core'),'..','axe.min.js');
 async function scan(page,label,include){
   // measure final colours: finish fade-ins / theme cross-fades before scanning
   await page.addStyleTag({content:'*,*::before,*::after{transition:none!important;animation:none!important}'});
+  await page.evaluate(()=>{for(const a of document.getAnimations()){try{a.finish()}catch(_){}}}); // script-run (Web Animations) fade-ins too
   await page.waitForTimeout(150);
   await page.addScriptTag({path:AXE});
   const res=await page.evaluate(async inc=>{

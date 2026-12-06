@@ -6,10 +6,11 @@
      wave     a sentence just learnt sends a wave along the progress strip
      theme    a new theme spreads out in a circle from the click; a choice's highlight slides to the new option
      sparks   a paragraph learnt sends sparks off the progress ring (a bigger burst at 100%)
+     warp     Jump to opens over a field of stars; picking a result jumps through hyperspace to it
    High only (computers with a mouse or trackpad):
      magnet   primary buttons and the navigation lean towards the pointer, then spring back
      sheen    a small soft light inside the card or button under the pointer (nothing spreads across the page)
-     rings    a ring spreads from each click on a button or card; nav labels decode when the pointer reaches them
+     rings    a ring spreads from each click on a button or card
      tilt     cards tilt a little under the pointer
    Reduced motion and Low graphics turn all of it off. Everything is transform/opacity on a few elements, run by the
    Web Animations API, and nothing listens while you type. Test hooks: FX2.level(), FX2.burst(), .fx-rise, .fx-spot, .fx-ring, .fx-pill. */
@@ -19,6 +20,7 @@ const body=document.body,$=id=>document.getElementById(id);
 // computers only: on iPads and phones none of this runs, whatever the setting (typing and the pen stay smooth)
 const UA=navigator.userAgent,TOUCHDEV=/iPad|iPhone|iPod|Android/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)||!matchMedia('(hover:hover) and (pointer:fine)').matches;
 const level=()=>TOUCHDEV||self.__FX2_OFF||!body.classList.contains('fx-full')?'off':body.classList.contains('gfx-high')?'high':body.classList.contains('gfx-medium')?'medium':'off';
+if(!TOUCHDEV)body.classList.add('fx-pc'); // computers: the glass banners (css) and the extras below
 const on=()=>level()!=='off',high=()=>level()==='high';
 const FINE=matchMedia('(hover:hover) and (pointer:fine)');
 const EASE='cubic-bezier(.2,.8,.2,1)';
@@ -101,7 +103,8 @@ const OUT={
   drop:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-22px)'}],
   rise:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(36px)'}],
   unfold:[{opacity:1,transform:'none',transformOrigin:'50% 0'},{opacity:0,transform:'perspective(900px) rotateX(10deg) translateY(-8px)',transformOrigin:'50% 0'}],
-  cmd:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-10px) scale(.98)'}]};
+  cmd:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-10px) scale(.98)'}],
+  warp:[{opacity:1,transform:'none',filter:'none'},{opacity:0,transform:'scale(1.35)',filter:'blur(4px)'}]};
 function popIn(sh){const sp=self.FX&&FX.spring?FX.spring(.86,1,{zeta:.42,ms:560}):[.86,1];
   try{sh.animate(sp.map((k,i)=>({transform:`scale(${k.toFixed(4)})`,opacity:Math.min(1,i/4)})),{duration:560,easing:'linear'})}catch(_){}}
 // scroll positions, remembered so the copy shows the dialog exactly as it was (a hidden element reports 0)
@@ -114,15 +117,50 @@ function ghost(m,kind){
   body.appendChild(g);
   dst.forEach(d=>{if(d._fxst)d.scrollTop=d._fxst});
   const gs=g.querySelector('.sheet');
-  const a=anim(gs,OUT[kind]||OUT.zoom,{duration:kind==='pop'?180:240,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+  const a=anim(gs,OUT[kind]||OUT.zoom,{duration:kind==='pop'?180:kind==='warp'?380:240,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
   const b=anim(g,[{opacity:1},{opacity:0}],{duration:260,easing:'linear',fill:'forwards'});
   const done=()=>g.remove();if(b)b.onfinish=done;setTimeout(done,400);
 }
+/* ---------- Jump to: hyperspace ---------- */
+// opening Jump to pulls a field of stars in behind it; picking a result jumps: the stars stretch into streaks past you,
+// the dialog flies towards you and the page you land on zooms in from the distance. About half a second, then gone.
+let warpCv=null,warpRaf=0;
+function warp(dir){ // dir 1: out past you (a jump); -1: in towards the middle (opening)
+  if(!on())return;cancelAnimationFrame(warpRaf);if(warpCv)warpCv.remove();
+  const cv=document.createElement('canvas');cv.className='fx-warp';cv.setAttribute('aria-hidden','true');warpCv=cv;
+  const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;body.appendChild(cv);
+  const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const cs=getComputedStyle(body),acc=cs.getPropertyValue('--accent').trim()||'#0ea5e9',ink=body.classList.contains('dark')?'#e5e7eb':'#334155';
+  const cx=W/2,cy=H*.42,R=Math.hypot(W,H)/2,N=dir>0?170:110,stars=[];
+  for(let i=0;i<N;i++)stars.push({a:Math.random()*Math.PI*2,r:.04+Math.random()*.96,w:.6+Math.random()*1.6,c:Math.random()<.35?acc:ink});
+  const T=dir>0?620:460,t0=performance.now();
+  const frame=t=>{const k=Math.min(1,(t-t0)/T);g.clearRect(0,0,W,H);
+    const ease=dir>0?k*k*k:1-Math.pow(1-k,3),fade=dir>0?(k<.7?1:1-(k-.7)/.3):(k<.6?k/.6*.8:.8*(1-(k-.6)/.4));
+    for(const s of stars){
+      let r0,r1;
+      if(dir>0){r0=s.r*R*(1+ease*2.4);r1=r0*(1+.02+ease*.9)}            // streaks stretch outwards, longer as you speed up
+      else{r1=s.r*R*(1-ease*.85);r0=r1*(1-(1-ease)*.35)}                // stars drift in and settle towards the middle
+      const ca=Math.cos(s.a),sa=Math.sin(s.a);
+      g.globalAlpha=Math.max(0,fade)*(.35+s.r*.65);g.strokeStyle=s.c;g.lineWidth=s.w*(dir>0?1+ease:1);g.lineCap='round';
+      g.beginPath();g.moveTo(cx+ca*r0,cy+sa*r0);g.lineTo(cx+ca*r1,cy+sa*r1);g.stroke()}
+    if(k<1)warpRaf=requestAnimationFrame(frame);else{cv.remove();if(warpCv===cv)warpCv=null}};
+  warpRaf=requestAnimationFrame(frame);
+}
+let jumpT=0;
+const cmdkIn=$('cmdkInput'),cmdkList=$('cmdkList');
+if(cmdkIn)cmdkIn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&cmdkList&&cmdkList.querySelector('.co'))jumpT=performance.now()},true);
+if(cmdkList)cmdkList.addEventListener('click',e=>{if(e.target.closest('.co'))jumpT=performance.now()},true);
+const jumping=()=>performance.now()-jumpT<300;
+// the page you land on comes in from the distance
+function arrive(){const m=[...document.querySelectorAll('main.view')].find(v=>v.getBoundingClientRect().width>0);if(!m)return;
+  anim(m,[{transform:'scale(.92)',opacity:.2,filter:'blur(6px)'},{transform:'none',opacity:1,filter:'none'}],{duration:520,delay:120,easing:'cubic-bezier(.16,1,.3,1)'})}
+
 for(const[id,kind]of Object.entries(KIND)){
   const m=$(id);if(!m)continue;let was=m.hidden;
   new MutationObserver(()=>{const now=m.hidden;if(now===was)return;was=now;if(!on())return;
     const sh=m.querySelector('.sheet');if(!sh)return;
-    if(now){ghost(m,kind);return}
+    if(now){if(id==='cmdk'&&jumping()){ghost(m,'warp');warp(1);setTimeout(arrive,20)}else ghost(m,kind);return}
+    if(id==='cmdk')warp(-1);
     unwipe(sh);
     if(kind==='pop')popIn(sh);else anim(sh,IN[kind]||IN.zoom,{duration:kind==='rise'?460:420});
     if(kind==='unfold')[...sh.querySelectorAll('.steps>li')].forEach((li,i)=>anim(li,[{opacity:0,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],{duration:400,delay:160+i*70}));
@@ -145,25 +183,12 @@ if(self.FX&&FX.unsheet){const u0=FX.unsheet;FX.unsheet=function(el){const r=u0.a
     const done=()=>g.remove();if(a)a.onfinish=done;setTimeout(done,400)}
   return r}}
 
-/* ---------- scramble: small uppercase labels decode from random letters (like a terminal) ---------- */
-const GLYPH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+-';
-function scramble(el,delay){
-  if(!on()||!el||el._scr)return;const txt=el.textContent;if(!txt.trim()||txt.length>40)return;el._scr=1;
-  const t0=performance.now()+(delay||0),ms=420+txt.length*18;el.style.minWidth=el.offsetWidth+'px';
-  const step=t=>{const k=(t-t0)/ms;if(k<0){requestAnimationFrame(step);return}
-    if(k>=1){el.textContent=txt;el.style.minWidth='';el._scr=0;return}
-    const n=Math.floor(k*txt.length);el.textContent=txt.slice(0,n)+[...txt.slice(n)].map(c=>c===' '?' ':GLYPH[Math.random()*GLYPH.length|0]).join('');
-    requestAnimationFrame(step)};
-  requestAnimationFrame(step);
-}
-
 /* ---------- the Rubric guide ---------- */
 let io=null;
 function guide(){
   const g=$('gmain');if(!on()||!g)return;
   const hero=g.querySelector('.ghero')||g.firstElementChild;
   rise(hero||g);
-  g.querySelectorAll('.kick,.rlab,.gnh').forEach((k,i)=>scramble(k,i*90));
   // the format facts and the NESA verbs pop in one after another
   [...g.querySelectorAll('.fmt>div,.chips.verbs>span,.glinks>.btn')].slice(0,30)
     .forEach((c,i)=>anim(c,[{opacity:0,transform:'translateY(8px) scale(.94)'},{opacity:1,transform:'none'}],{duration:440,delay:220+i*32}));
@@ -246,7 +271,7 @@ if(pd){const v=pdRead();if(v){pdv=v[0];pdOf=v[1]}
     const all=v[0]===v[1];setTimeout(()=>burst(rp,all?34:16,all),260);
   }).observe(pd,{childList:true,characterData:true,subtree:true})}
 
-/* ---------- High: magnet, sheen, tilt, click rings, labels that decode on hover (mouse and trackpad only) ---------- */
+/* ---------- High: magnet, sheen, tilt, click rings (mouse and trackpad only) ---------- */
 const MAG='.btn.primary,.nav,.ibtn,.sbig';
 let magEl=null;
 function magOff(el){if(!el)return;const t=el._mag||[0,0];el._mag=null;
@@ -286,11 +311,6 @@ addEventListener('pointerdown',e=>{
   const a=anim(d,[{transform:'translate(-50%,-50%) scale(.1)',opacity:.55},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:560,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'});
   const done=()=>d.remove();if(a)a.onfinish=done;setTimeout(done,700);
 },{capture:true,passive:true});
-// the navigation and the guide's section links decode when the pointer reaches them
-document.addEventListener('pointerover',e=>{
-  if(e.pointerType!=='mouse'||!high())return;const n=e.target.closest&&e.target.closest('.nav .nl,.gnav button');if(!n||n.contains(e.relatedTarget))return;
-  const now=performance.now();if(n._scrT&&now-n._scrT<900)return;n._scrT=now;scramble(n,0);
-});
 
 self.FX2={level,rise,cascade,burst};
 })();

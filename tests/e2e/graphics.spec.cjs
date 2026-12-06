@@ -85,3 +85,28 @@ test('picking an essay from the sidebar takes you to Memorise, even from Stats o
     await expect.poll(()=>page.evaluate(()=>SET.view)).toBe('mem');
   }
 });
+
+test('the Rubric guide links keep their titles and subtitles apart however often the pointer passes over them',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await page.evaluate(()=>setView('guide'));
+  const before=await page.evaluate(()=>[...document.querySelectorAll('#gnav button')].map(b=>b.innerHTML));
+  for(const b of await page.locator('#gnav button').all()){const bb=await b.boundingBox();await page.mouse.move(bb.x+20,bb.y+bb.height/2,{steps:3})}
+  await page.mouse.move(700,400);await page.waitForTimeout(1200);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('#gnav button')].map(b=>b.innerHTML))).toEqual(before);
+  expect(await page.locator('#gnav button small').count()).toBe(before.length);
+});
+
+test('Jump to: opens over stars, and picking a result jumps through hyperspace to it; Low: no stars',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await page.evaluate(()=>openPalette());
+  await expect(page.locator('.fx-warp')).toHaveCount(1);
+  await page.locator('#cmdkInput').fill('stats');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cmdk')).toBeHidden();
+  await expect(page.locator('.fx-warp')).toHaveCount(1);
+  await expect(page.locator('.fx-warp')).toHaveCount(0,{timeout:2000});
+  await page.evaluate(()=>setGfx('low'));
+  await page.evaluate(()=>openPalette());
+  await expect(page.locator('#cmdk')).toBeVisible();
+  expect(await page.locator('.fx-warp').count()).toBe(0);
+});
