@@ -4,6 +4,10 @@
 #   music -> https://timliniscool.github.io/recallhsc/music/   (music essays; the branch was beta-music; /beta/music/ redirects there)
 #   legacy -> https://timliniscool.github.io/recallhsc/legacy/   (the classic design, chosen in Settings; not indexed)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
+# Kept small on purpose: the beta, the classic design and the music site load the main site's handwriting model and
+# runtime (js/handwriting/hw.worker.js, SHARED_ROOT) instead of carrying copies, so those are left out of them here.
+# Every copy used to be published (~570 MB per deploy), and the big upload made deploys fail at random ("Deployment
+# failed", "No artifacts named github-pages", timeouts).
 name: Pages
 
 on:
@@ -25,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - name: Check out main
         uses: actions/checkout@v4
@@ -86,9 +90,19 @@ jobs:
               --exclude='playwright.config.js' --exclude='test-results' --exclude='playwright-report' "$1/" "$2/"
           }
           publish main _site
+          # a sub-site that loads the main site's model and runtime (its worker says SHARED_ROOT) doesn't need its own copy;
+          # left in place for older code that still expects it
+          share() { # $1 the published sub-site
+            if grep -q 'SHARED_ROOT' "$1/js/handwriting/hw.worker.js" 2>/dev/null; then
+              rm -rf "$1/models"
+              find "$1/js/vendor/transformers" -maxdepth 1 \( -name '*.wasm' -o -name '*.mjs' \) -delete 2>/dev/null || true
+              echo "$1: uses the main site's handwriting model and runtime"
+            fi
+          }
           rm -rf _site/beta
           if [ -d beta ]; then
             publish beta _site/beta
+            share _site/beta
             # keep the beta out of search results
             # (replace the site's own robots tag, or add one if there isn't any)
             sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/beta/index.html
@@ -100,6 +114,7 @@ jobs:
             rm -rf _site/music
             publish beta-music _site/music
             rm -rf _site/music/models
+            share _site/music
             sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/music/index.html
             grep -q 'content="noindex"' _site/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/music/index.html
             rm -f _site/music/robots.txt _site/music/sitemap.xml _site/music/google*.html
@@ -121,15 +136,33 @@ jobs:
             # the classic design: /recallhsc/legacy/ (with its own copy of the handwriting model, which its code expects)
             rm -rf _site/legacy
             publish legacy _site/legacy
+            share _site/legacy
             sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/legacy/index.html
             grep -q 'content="noindex"' _site/legacy/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/legacy/index.html
             rm -f _site/legacy/robots.txt _site/legacy/sitemap.xml _site/legacy/google*.html
           fi
           touch _site/.nojekyll
+          du -sh _site _site/beta _site/music _site/legacy 2>/dev/null || true
 
       - uses: actions/configure-pages@v5
+      # one artifact name per attempt: re-running a failed deploy otherwise finds two "github-pages" artifacts and fails again
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
+      # Pages sometimes can't find a just-uploaded artifact yet, or fails a deployment for no reason of ours: try twice
       - id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+          timeout: 900000
+      - name: Wait, then try the deployment again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+          timeout: 900000
