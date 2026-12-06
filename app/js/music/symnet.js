@@ -536,7 +536,9 @@ function build(plan,exp){
     if(g.r){const s=g.st.s,ex=cache[s]||(cache[s]=expectedOf(exp,s)),pick=choose(g.r,ex.E);
       if(pick)gs=toRecog(g,pick,g.r,ex);
       // the model is sure it is none of the music symbols (a word, "tr", 8va, a bracket): a mark, not a note for the rules
-      else if(g.r.label==='other'&&g.r.prob>=.85)gs=toRecog(g,{label:'other',prob:g.r.prob},g.r,ex);
+      if(!gs&&(g.r.label==='other'||g.r.label==='text')&&g.r.prob>=.85)gs=toRecog(g,{label:'other',prob:g.r.prob},g.r,ex);
+      // sure it is a tie or slur: a curve (the rules would make a small one a hollow head)
+      else if(!gs&&g.r.label==='tie_slur'&&g.r.prob>=.9){const ps=piecesOf(g);if(ps.length)gs=[mk(ps,{label:'longcurve',prob:g.r.prob,model:{}})]}
       stats.parts.push({label:g.r.label,prob:+g.r.prob.toFixed(3),used:gs?pick.label:null})}
     if(gs){stats.model++;out.push(...gs)}else{stats.rules++;out.push(...ruled(g.strokes,g.strokeIdx))}
   }
