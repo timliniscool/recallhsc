@@ -356,7 +356,7 @@ body.hw .prompt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:
 .typebox.marking{opacity:.7}
 .typebox.ok,.typebox.bad{min-height:0}
 .typebox:is(.ok,.bad)~.meter{opacity:0}
-#typed{color:var(--ink)}
+#typed{color:var(--ink);white-space:pre-wrap}
 .typebox .phd{position:absolute;left:25px;top:20px;color:var(--faint);pointer-events:none;font-style:italic}
 .typebox:not(.empty) .phd{display:none}
 #caret{position:absolute;left:0;top:0;width:2px;height:1.15em;background:var(--accent);border-radius:1px;transition:transform .085s var(--ease);pointer-events:none}
