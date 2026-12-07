@@ -38,3 +38,28 @@ test('phone: game mode console',async({browser})=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,bypassCSP:true});const page=await ctx.newPage();
   await openApp(page,{seed:{settings:{choice:true,gamify:true}}});await scan(page,'phone game mode');await ctx.close();
 });
+test('music: imported figure, the result after Check (marking, not-checked note)',async({page})=>{
+  // a figure imported from the synthetic test score (built here in Node with the vendored Verovio)
+  const fs=require('fs'),M=require('../../app/js/music/figure.js');require('../../app/js/music/render.js');require('../../app/js/music/score.js');
+  const V=require('../helpers/vrv.cjs');const mei=await V.toMEI(M.readFile(fs.readFileSync(path.join(__dirname,'..','fixtures','modern-synthetic.musicxml'))).text);
+  const fig=M.normalise(Object.assign(M.extract(mei),{id:'fx1',src:{fmt:'mei',data:mei}}));
+  await openApp(page,{music:true,seed:{lib:[{id:'m2',title:'Modern',text:'The texture thins (Fig. 1) [[fig:fx1]] at the end.',kind:'essay',updated:1}],figs:{fx1:fig},active:'m2','state.m2':{startG:0,g:1,ti:0,learned:[],started:true}},raw:{figMode:'"tap"'}});
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('.frec-nc')).toBeVisible();
+  await expect(page.locator('#frecRight .definition-scale')).toBeVisible({timeout:30000});
+  await scan(page,'music result','#card');
+});
+test('aural: the answer sheet, then the marked answer',async({page})=>{
+  await page.route('**/js/music/model/**',r=>r.abort());
+  await page.addInitScript(()=>{window.__AURAL_MOCK__={speed:400,audioMs:600}});
+  await openApp(page,{music:true,raw:{'aural.set':JSON.stringify({input:'write',play:'six'}),'aural.tab':JSON.stringify('lib')}});
+  await page.evaluate(()=>setView('aural'));
+  await page.waitForFunction(()=>window.Aural&&Aural.state.LIB);
+  await page.evaluate(()=>Aural.openLib('dvorak8mov3',true));
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  await scan(page,'aural sheet','#au-dict');
+  await page.evaluate(()=>Aural.state.DS.pad.setStrokes([[[30,8],[30.5,8.5],[30,9]],[[31,8],[31,5]]]));
+  await page.locator('#dsCheck').click();
+  await expect(page.locator('#dsPct')).toBeVisible();
+  await scan(page,'aural marked','#au-dict');
+});

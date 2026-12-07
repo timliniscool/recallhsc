@@ -2,21 +2,26 @@
 'use strict';
 const NS='essayRecall2.';
 // open the app as a returning visitor (no first-visit popups), optionally with seeded storage
-async function openApp(page,{seed,raw}={}){
+// music: the HSC Music add-on switched on (js/music/addon.js); figures start as whole-figure recalls (music-figux tests
+// learning them step by step)
+async function openApp(page,{seed,raw,music}={}){
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('console',m=>{if(m.type()==='error'&&!/favicon|net::ERR_INTERNET_DISCONNECTED/.test(m.text()))errors.push(m.text())});
-  await page.addInitScript(({seed,raw,NS})=>{
+  await page.addInitScript(({seed,raw,NS,music})=>{
     if(sessionStorage.getItem('__seeded'))return;sessionStorage.setItem('__seeded','1');
     localStorage.clear();
     localStorage.setItem(NS+'seen','1');
     const st={startG:0,g:0,ti:0,learned:[],started:true};
     localStorage.setItem(NS+'state.sample',JSON.stringify(st));
     for(const[k,v]of Object.entries(seed||{}))localStorage.setItem(NS+k,JSON.stringify(v));
+    if(music){localStorage.setItem(NS+'music','1');localStorage.setItem(NS+'figLearn','{"on":false}')}
     for(const[k,v]of Object.entries(raw||{}))localStorage.setItem(NS+k,v);
-  },{seed,raw,NS});
+  },{seed,raw,NS,music});
   await page.goto('./');
   await page.waitForFunction(()=>typeof task!=='undefined'&&task&&typeof COMPUTE!=='undefined');
+  // the features that load once the page is idle (handwriting, Don, the effects: js/features.js) are here too
+  await page.waitForFunction(()=>self.__idleLoaded,null,{timeout:15000});
   return errors;
 }
 // type the current task's answer (optionally transformed) into the real input and wait for the marking
@@ -28,4 +33,11 @@ async function answer(page,fn){
   await page.waitForFunction(()=>phase!=='type'&&phase!=='marking');
   return page.evaluate(()=>phase);
 }
-module.exports={openApp,answer,NS};
+// the add-on on, and its figure tools loaded (as an essay with figures, or opening the essay editor, would)
+async function openMusic(page,o={}){
+  const errors=await openApp(page,{...o,music:true});
+  await page.evaluate(()=>MusicAddon.figures());
+  return errors;
+}
+module.exports={openApp,openMusic,answer,NS};
+
