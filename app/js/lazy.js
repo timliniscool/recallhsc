@@ -39,14 +39,14 @@ self.lazyScript=lazyScript;self.lazyStyle=lazyStyle;self.whenIdle=whenIdle;
 const noop=()=>{};
 self.Pet={_stub:true,event:noop};
 let gameP=null;
-self.loadGame=()=>gameP||(gameP=Promise.all([lazyStyle('css/arcade.css'),lazyStyle('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap').catch(noop),lazyScript('js/game.js')])
+self.loadGame=()=>gameP||(gameP=Promise.all([lazyStyle('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap').catch(noop),lazyScript('js/game.js')])
   // (Game and SET here are the page's globals: the real Game once js/game.js has run)
   .then(()=>{if(Game._stub)return;Game.set(!!SET.gamify);if(typeof task!=='undefined'&&task)Game.task(task)}).catch(e=>{gameP=null;throw e}));
 self.Game={_stub:true,set(on){if(on)loadGame().catch(e=>self.toast&&toast(e.message))},task:noop,progress:noop,pass:noop,fail:noop};
 // arcade mode already on: load it here, in the page's order (this file runs after app.js, before the start-up), so the
 // first paint is already the arcade
 if(typeof SET!=='undefined'&&SET.gamify){
-  document.write('<link rel="stylesheet" href="css/arcade.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"><script src="js/game.js"><\/script>');
+  document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"><script src="js/game.js"><\/script>');
   gameP=Promise.resolve();
 }
 })();
