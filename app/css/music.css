@@ -1,0 +1,417 @@
+/* RecallHSC Music (beta): figures, the notation editor, figure recall, the writing pads, "Train the reader", MusicXML
+   import and Verovio engravings. Loaded after app.css and views.css, on revision 2's tokens: the old token names the
+   music code was written with are mapped onto the new ones here, so these rules follow the theme (light, dark, high
+   contrast) like everything else. Notation itself stays on white paper in both themes, like the handwriting sheet. */
+/* the music font for the notation the site draws itself (js/music/render.js): a subset of Leland (SIL OFL), renamed as
+   the licence asks; see css/fonts/OFL.txt */
+@font-face{font-family:"RecallHSC Notation";src:url(fonts/recall-notation.woff2) format("woff2");font-display:block;unicode-range:U+E000-E8FF}
+:root{--line2:var(--line-2);--surface2:var(--surface-2);--ink2:var(--ink-2);--sky:var(--accent);--sky2:var(--accent);--skysoft:var(--accent-soft);--skyink:var(--accent-ink);--tint2:var(--accent-soft)}
+.musictag{margin-left:8px;font:500 var(--t2)/1 var(--sans);color:var(--muted);letter-spacing:0}
+/* the chip editor (a contenteditable box with figure chips) in the upload and edit windows, like the old textarea */
+.drop .figed{min-height:220px;font:400 16px/1.7 var(--serif);border-radius:var(--r3)}
+.drop .figed[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--faint)}
+/* figure chips: a quiet tint of the accent, not a gradient pill */
+.figchip,.figref{border-radius:var(--r1)!important;background:var(--accent-soft)!important;border-color:var(--accent-line)!important;color:var(--accent-ink)!important}
+.figchip i{color:var(--warn)!important}
+.frec-n{color:var(--accent-ink)!important}
+.seg.sfig3 button{white-space:nowrap}
+/* ---------- music: figures (js/music/) ---------- */
+.drop .figed{display:block;width:100%;min-height:210px;max-height:46vh;overflow:auto;padding:14px 16px;font-family:var(--serif);font-size:15.5px;line-height:1.75;color:var(--ink);outline:none;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text}
+.drop .figed:empty::before{content:""}
+.drop:has(.figed):focus-within{border-color:var(--sky2)}
+.figchip,.figref{display:inline-flex;align-items:center;gap:4px;vertical-align:baseline;padding:0 8px;margin:0 1px;border-radius:999px;background:linear-gradient(135deg,#ede9fe,#e0f2fe);border:1px solid #c4b5fd;color:#5b21b6;font-family:var(--sans);font-size:.8em;font-weight:600;line-height:1.7;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
+.figchip i{font-style:normal;font-weight:500;color:#b45309}
+
+.figbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
+.figbar .btn{min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.figtip{font-size:12px;color:var(--muted);flex:1 1 220px}
+/* figure editor window */
+.figmodal{z-index:60}
+.sheet.figsheet{max-width:min(1200px,98vw);width:98vw;max-height:96vh;display:flex;flex-direction:column;padding:14px 16px}
+.figsheet .sheet-head{flex-wrap:wrap;gap:8px}
+.figsheet .sheet-head h2{margin:0}
+.figlabel{max-width:170px;margin:0}
+.figimp{position:relative;min-height:40px;display:inline-flex;align-items:center}
+.figbody{overflow:auto;flex:1 1 auto;min-height:0}
+.figsheet .btn{min-height:40px}
+/* notation editor */
+.med{display:flex;flex-direction:column;gap:8px}
+.med-setup{border:1px solid var(--line2);border-radius:12px;background:var(--surface2);padding:6px 10px}
+.med-setup summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+.mset-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0;font-size:13px;color:var(--ink2)}
+.mset-row label{display:flex;align-items:center;gap:6px}
+.med select,.med input{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line2);border-radius:9px;background:var(--surface);color:var(--ink);padding:4px 8px}
+.mset-staves{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.mset-st{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mset-st input{flex:1 1 160px;min-width:120px}
+.msn{width:20px;text-align:center;font-size:12px;color:var(--muted)}
+.med-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;position:sticky;top:var(--med-top,0px);z-index:6;background:var(--surface);padding:6px 0;box-shadow:0 1px 0 var(--line2)}
+.med-grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mb{min-width:44px;height:44px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-size:20px;line-height:1;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mb.t{font-size:19px}.mb.sm{font-size:16px}.mb.acc{font-size:22px;font-family:"Bravura Text","Leland Text","Noto Music","Segoe UI Symbol",serif}
+.mb.on{background:var(--accent-soft,var(--skysoft));border-color:var(--accent,var(--sky));color:var(--accent-ink,var(--skyink));box-shadow:inset 0 0 0 1px var(--accent,var(--sky))}
+.mb:disabled{opacity:.4}
+.mtup{font:italic 700 19px/1 Newsreader,Georgia,serif}
+.msel{max-width:120px}
+.med-mode{min-height:22px;font-size:13.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:4px;align-items:baseline}
+.med-mode b{font-weight:700;color:var(--ink)}
+.med.selmode .med-mode b{color:var(--accent-ink,var(--skyink))}
+.med-mode span{color:var(--muted)}
+.med-mode .linkish{border:0;background:none;padding:0 2px;font:inherit;color:var(--accent-ink,var(--skyink));text-decoration:underline;cursor:pointer;min-height:24px}
+.med-score{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:4px;overflow-x:auto;overflow-y:hidden;outline:none;touch-action:none;min-height:120px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;scroll-margin:calc(var(--top-h,0px) + 70px) 0 110px}
+.med-canvas{position:relative}
+.med-canvas svg{display:block}
+.med-ov{pointer-events:none}
+.med-shadow{fill:#64748b;stroke:#64748b;stroke-width:0;fill-opacity:.62;stroke-opacity:.62}
+.med-shadow .hd[fill=none]{fill:none}
+.med-shadow text{stroke:none;font-family:"Segoe UI Symbol","Noto Music",serif}
+.med-shadow .pn{fill:#334155;fill-opacity:1;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:600}
+.med-selbox{fill:var(--accent,#0ea5e9);fill-opacity:.13;stroke:var(--accent,#0ea5e9);stroke-width:.12}
+.med-caret{fill:var(--accent,#0ea5e9);fill-opacity:.09;stroke:var(--accent,#0ea5e9);stroke-opacity:.45;stroke-width:.08;stroke-dasharray:.3 .25}
+.med-score:focus-visible{box-shadow:0 0 0 3px var(--tint2)}
+.med-score.nope{animation:mnope .3s}
+@keyframes mnope{30%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+.med-status{min-height:18px;font-size:12.5px;color:var(--muted)}
+.mscore text{-webkit-user-select:none;user-select:none}
+/* figure recall in the card */
+body.figtask #typebox,body.figtask #choices,body.figtask .meter,body.figtask #hwPad,body.figtask .hwbar,body.figtask #hwToggle,body.figtask #btnHint,body.figtask .peekb,body.figtask #hud,body.figtask .fblink{display:none!important}
+body.figtask .prompt{min-height:0}
+.frec{display:flex;flex-direction:column;gap:8px;font-family:var(--sans)}
+.frec-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.frec-n{font-size:20px;font-family:var(--serif)}
+.frec-cue{font-family:var(--serif);font-size:15px;color:var(--muted);font-style:italic;flex:1 1 200px}
+.frec-mode,.frec-hint{min-width:220px}
+.frec-mode{grid-template-columns:repeat(3,1fr);min-width:300px}
+.frec-hint{grid-template-columns:repeat(3,1fr)}
+.frec .seg button{min-height:40px;font-size:13px}
+.frec-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-l{font-size:12.5px;color:var(--muted)}
+.frec-area{position:relative}
+.frec-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frec-foot .btn{min-height:44px}
+/* the figure's actions (Undo, Eraser, Clear, Check…) live in the dock with Back and Skip: the dock is sticky at the
+   bottom, so they stay on screen whatever the pad's height, and nothing covers the dock's own buttons */
+body.figtask:not(.kb) .dock{position:sticky;bottom:0;background:var(--bg)} /* opaque: the pad must not show through */
+/* handwriting mode hides the dock's result line until its own marking: a figure's result (Retry, Continue) must show */
+body.hw.figtask #foot{display:flex}
+.dock .frec-foot{flex:1 1 auto;min-width:0;justify-content:flex-end}
+.dock .frec-foot:empty,body:not(.figtask) .dock .frec-foot{display:none}
+.dock .frec-foot .frec-note{flex:1 1 160px;min-width:0}
+@media(max-width:760px){.dock .frec-foot{order:-1;flex-basis:100%}}
+body:is(.figtask,.calopen) :is(.hwoffer,.betainvite,.pet){display:none!important}
+body:is(.figtask,.calopen) .updbar{bottom:calc(84px + env(safe-area-inset-bottom))}
+/* "Train the reader on my writing": header, a scrolling body and an action bar that is always visible */
+.calmodal{z-index:85;padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))}
+.calsheet{display:flex;flex-direction:column;max-width:980px;width:100%;height:calc(var(--appvh,100vh) - 16px);max-height:calc(var(--appvh,100vh) - 16px);overflow:hidden;padding:0}
+@supports(height:100dvh){.calsheet{height:calc(min(var(--appvh,100dvh),100dvh) - 16px);max-height:calc(min(var(--appvh,100dvh),100dvh) - 16px)}}
+.calsheet .sheet-head{position:static;margin:0;padding:14px 18px 10px;border-bottom:1px solid var(--line2);flex:none}
+.calsheet{background:var(--surface,#fff)!important;opacity:1!important}
+.calsheet .calpad{background:#fff;border-radius:10px}
+.calsheet .calfig,.calsheet .caldense{background:#fffef8;color:#0b1324;border-radius:10px;padding:8px}
+.calsheet .calfig svg,.calsheet .caldense svg{color:#0b1324;fill:#0b1324}
+.mpad.erasing,.mpad.erasing canvas{cursor:cell}
+.calbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 18px 18px}
+.calnav{flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);background:var(--surface)}
+.calnav .btn{min-height:44px}
+.calnav .calhint{font-size:12.5px;color:var(--muted);flex:1 1 160px}
+.frec-note{font-size:12.5px;color:var(--muted)}
+/* learning a figure step by step */
+.flearn-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font:400 var(--t3)/1.4 var(--sans);color:var(--ink-2)}
+.flearn-top b{color:var(--ink);font-weight:600}
+.flearn-track{flex:1 1 120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;min-width:80px}
+.flearn-track i{display:block;height:100%;background:var(--accent)}
+.flearn-layers{display:flex;flex-wrap:wrap;gap:4px 6px}
+.fl-l{font:500 var(--t1,11px)/1.2 var(--sans);padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.fl-l.done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
+.fl-l.cur{color:var(--accent-ink);border-color:var(--accent-line);background:var(--accent-soft)}
+.flearn-say{margin:2px 0;font:400 var(--t4)/1.45 var(--sans);color:var(--ink)}
+.flearn-show,.flearn-guide{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;overflow:auto}
+.flearn-show svg,.flearn-guide svg{display:block;margin:0 auto}
+.flearn-guide{position:relative;padding:4px 6px}
+.flearn-guide svg{max-height:120px;width:auto!important;max-width:100%!important}
+.flearn-gl{display:block;font:600 11px/1.2 var(--sans);color:#64748b;margin:0 0 2px 4px}
+.flearn-name{margin:0;font:500 var(--t4)/1.4 var(--serif);color:var(--ink)}
+.flearn-done{margin:0;font:400 var(--t3)/1.4 var(--sans);color:var(--ok)}
+.flearn #flIn{margin-top:6px}
+.flearn-cmp{display:flex;flex-direction:column;gap:8px}.flearn-cmp figure{margin:0}.flearn-cmp figcaption{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px 4px}
+.flset-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.flset-l{font:500 var(--t2)/1.3 var(--sans);color:var(--muted);min-width:48px}
+.flset-order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;flex:1 1 240px}
+.flset-order li{display:flex;align-items:center;gap:6px;font:400 var(--t3)/1.3 var(--sans);color:var(--ink)}
+.flset-order li span{flex:1}
+.flset-order .btn{min-width:40px;min-height:36px}
+.frec-empty{font-size:14px;color:var(--ink2)}
+.frec-res{display:flex;flex-direction:column;gap:8px}
+/* the result line, like the essay marking's: the score, then notes and rhythm, then a legend in the marking colours */
+.frec-sum{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;font:400 var(--t4)/1.3 var(--sans);color:var(--ink-2)}
+.frec-sum strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.frec-sum .frec-pct{font-size:24px;font-weight:650}.frec-sum .frec-pct.ok{color:var(--ok)}.frec-sum .frec-pct.bad{color:var(--bad)}
+.fsum-dot{color:var(--faint)}.fsum-soft{color:var(--muted);font-size:var(--t3)}
+.frec-legend{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 16px;font:400 var(--t2)/1.4 var(--sans);color:var(--muted)}
+.fk{display:inline-flex;align-items:center;gap:6px;font:400 var(--t2)/1.4 var(--sans);color:var(--muted)}
+.fk i{display:inline-block;width:12px;height:10px;border-radius:2px}
+.fk.ok i{background:var(--ok-soft);box-shadow:inset 0 -2px 0 var(--ok)}
+.fk.near i{background:var(--warn-soft);box-shadow:inset 0 -2px 0 var(--warn)}
+.fk.bad i{background:var(--bad-soft);box-shadow:inset 0 -2px 0 var(--bad)}
+.fk.miss i{border:1.5px dashed var(--bad)}
+.fk.extra i{background:var(--surface-3);background-image:linear-gradient(135deg,transparent 45%,var(--muted) 45%,var(--muted) 55%,transparent 55%)}
+/* the chip style the Aural result still uses (js/aural/aural.js), on the theme tokens */
+.fk:is(.pitch,.rhythm,.missing,.extra,.soft){padding:2px 8px;border-radius:999px;font-weight:600}
+.fk.pitch,.fk.rhythm{background:var(--warn-soft);color:var(--warn)}.fk.missing{background:var(--bad-soft);color:var(--bad)}.fk:is(.extra,.soft){background:var(--surface-3);color:var(--ink-2)}
+.frec-nc{margin:0;font:400 var(--t2)/1.45 var(--sans);color:var(--muted)}.frec-nc b{font-weight:600;color:var(--ink-2)}
+/* the marking over the ink on the pad (always white paper, so fixed light-theme marking colours) */
+.mpad-marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mk .mk-box{fill:none;stroke:none}
+.mk-ok .mk-box{fill:rgba(29,116,66,.13)}.mk-ok .mk-under{fill:#1d7442}
+.mk-near .mk-box{fill:rgba(134,86,10,.15)}.mk-near .mk-under{fill:#86560a}
+.mk-bad .mk-box{fill:rgba(179,48,42,.14)}.mk-bad .mk-under{fill:#b3302a}
+.mk-miss .mk-box{fill:rgba(179,48,42,.05);stroke:#b3302a;stroke-width:.14;stroke-dasharray:.4 .3}
+.mk-extra .mk-box{fill:rgba(100,116,139,.12)}.mk-extra .mk-strike{stroke:#64748b;stroke-width:.16;stroke-linecap:round}
+.mpad.locked{cursor:default}
+.frec-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.frec-cmp.stack{grid-template-columns:1fr}
+.frec-cmp.stack svg{max-width:100%!important;height:auto}
+.frec-cmp figure{margin:0;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-width:0;overflow:auto}
+.frec-cmp figcaption{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px 4px}
+.frec-ink{display:block;width:100%;height:auto}
+.frec-readnote{font-size:12px;color:var(--muted);margin:0}
+@media(max-width:900px){.frec-cmp{grid-template-columns:1fr}}
+/* writing pad */
+.mpad{position:relative;margin:0 auto;max-width:100%;border:1px solid var(--line2);border-radius:14px;background:#fffef9;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mpad.pen{touch-action:pan-x pan-y} /* fingers scroll once a pencil has been used; the pencil is kept from scrolling by preventDefault on its touchstart */
+.mpad svg{display:block;pointer-events:none}
+.mpad canvas{position:absolute;inset:0;width:100%;height:100%}
+body.gamify .med-score,body.gamify .frec-cmp figure,body.gamify .mpad{background:#f8fafc}
+.mxmodal{z-index:70}
+.sheet.mxsheet{max-width:min(900px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.mxparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}
+.mxp{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.mxp input{width:22px;height:22px}
+.mxerr{color:var(--bad);font-size:13px;min-height:16px;margin:4px 0}
+.mxprev{border:1px solid var(--line2);border-radius:12px;background:#fff;padding:6px;min-height:60px}
+.mxsheet input[type=number]{width:80px;min-height:40px;font:inherit;font-size:15px;border:1px solid var(--line2);border-radius:9px;padding:4px 8px}
+fieldset.mxparts{border:1px solid var(--line2);border-radius:12px;padding:4px 12px 8px}
+.mxparts legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
+.mxgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-left:3px solid var(--line2);padding-left:8px}
+.mxgl{font-size:14px;font-weight:600;color:var(--ink2)}
+.mxsum{font-size:13.5px;color:var(--ink2)}
+.mxsum p{margin:8px 0 4px}
+/* Verovio engravings (js/music/vrv.js): one colour from the site's ink; mistakes recoloured by id */
+.vrv{color:#0b1324;min-height:40px}
+.vrv .note{color:inherit} /* views.css has a .note callout class: never on Verovio's notes (mistake colours still win: they come later) */
+.vrv svg{display:block;width:100%;height:auto;fill:currentColor;color:inherit}
+.vrv svg svg{color:inherit}
+.vrv.vrv-loading{opacity:.75}
+.vrv-note{font-size:12px;color:var(--muted);margin:4px 2px 0}
+.fighelp{font-size:12.5px;color:var(--muted);margin:4px 0 8px;line-height:1.45}
+.figprev{margin-top:10px;border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.figprev-h{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 2px 2px}
+.fimp{display:flex;flex-direction:column;gap:8px}
+.fimp-score,.figview-s{border:1px solid var(--line2);border-radius:14px;background:#fff;padding:6px 8px}
+.fimp-sum{font-size:13.5px;color:var(--ink2)}
+.fimp-sum p{margin:6px 0}
+.fx-list,.frec-x ul{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.fx-list label,.frec-x label{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.35}
+.fx-list label:hover,.frec-x label:hover{background:var(--surface2)}
+.fx-list input,.frec-x input{width:22px;height:22px;flex:0 0 auto;margin:0}
+.frec-x{color:var(--ink);border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:12px;padding:6px 10px}
+.frec-xh{margin:2px 0 4px;font-size:13px;font-weight:600;color:var(--accent-ink)}
+.figviewmodal{z-index:65}
+.sheet.figviewsheet{max-width:min(1100px,96vw);width:96vw;max-height:94vh;overflow:auto}
+.figref{cursor:pointer}
+body.gamify .figprev,body.gamify .fimp-score,body.gamify .figview-s{background:#f8fafc}
+
+/* the theme's .sheet (88vh, scrolls as a whole, rises in) must not apply to the capture: pinned full screen, with the
+   body scrolling and the action bar always on screen at the bottom */
+.modal.calmodal{align-items:stretch!important;justify-content:center!important}
+.modal.calmodal .sheet.calsheet{position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;bottom:max(8px,env(safe-area-inset-bottom))!important;left:50%!important;transform:translateX(-50%)!important;width:min(980px,calc(100vw - 16px))!important;max-width:none!important;height:auto!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0!important;animation:none!important}
+.modal.calmodal .calsheet .sheet-head{position:static!important;margin:0!important;top:auto!important}
+.modal.calmodal .calbody{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+.modal.calmodal .calnav{flex:none!important;position:static!important}
+.modal.calmodal .calnav[hidden]{display:none!important}
+.modal.calmodal .calnav:not([hidden]){display:flex!important}
+/* iPad WebKit: the writing pad's canvas could paint over the action bar (composited layers escape overflow clipping in
+   a rounded, fixed sheet). The body is its own clipped stacking context and the bar sits on a layer above it. */
+.modal.calmodal .calbody{position:relative!important;z-index:0!important;isolation:isolate;contain:paint;transform:translateZ(0)}
+.modal.calmodal .calnav{position:relative!important;z-index:20!important;background:var(--surface,#fff)!important;transform:translateZ(0);box-shadow:0 -8px 16px -12px rgba(0,0,0,.35)}
+.modal.calmodal .calsheet .sheet-head{position:relative!important;z-index:20!important;background:var(--surface,#fff)}
+/* the action bar is pinned to the bottom of the screen itself (outside the scrolling sheet), above everything, so no
+   canvas or layer inside the sheet can ever cover it; the sheet stops above it */
+.calnav.calnav-fixed[hidden]{display:none!important}
+.calnav.calnav-fixed:not([hidden]){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface,#fff)!important;position:fixed!important;left:50%!important;transform:translateX(-50%)!important;bottom:max(8px,env(safe-area-inset-bottom))!important;width:min(980px,calc(100vw - 16px))!important;z-index:2147483000!important;border-radius:0 0 var(--r4,16px) var(--r4,16px);border-top:1px solid var(--line2,#ddd);padding:10px 18px!important;box-sizing:border-box}
+body.calnav-on .modal.calmodal .sheet.calsheet{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+
+.calheadnav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;order:10;flex:1 1 100%;padding-top:8px;border-top:1px solid var(--line2)}
+.calheadnav:empty{display:none}
+.calheadnav .calgap{flex:1}
+.calheadnav .btn{font-size:15px;padding:0 16px}
+.calheadnav .btn{min-height:46px}
+
+/* ==========================================================================================================
+   MUSIC HSC GUIDE (js/music/guide.js) · one reading column, light and dark, iPad first.
+   Self-contained block: everything here is scoped to #viewMguide or the hg* classes.
+   ========================================================================================================== */
+body.view-mguide #viewMguide{display:block}
+body.view-mguide .mem-item{display:none}
+body.view-mguide #viewMguide .gwrap{animation:viewIn var(--dur-3,.3s) var(--ease-out,ease-out)}
+#viewMguide .gwrap{display:block;max-width:760px;margin:0 auto;padding:28px 24px 72px}
+#viewMguide .gmain{padding:0}
+.hgload,.hgnone,.hgcount{color:var(--muted);font-size:var(--t4)}
+/* the one search field */
+.hgsearch{position:relative;display:flex;align-items:center;margin:0 0 20px}
+.hgsearch[hidden]{display:none}
+.hgsearch>.ic{position:absolute;left:14px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.hgsearch input{width:100%;height:46px;padding:0 46px 0 42px;border:1px solid var(--line-2);border-radius:var(--r3);background:var(--surface);color:var(--ink);font:400 16px/1 var(--sans);-webkit-appearance:none;appearance:none}
+.hgsearch input::-webkit-search-cancel-button{display:none}
+.hgsearch input:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:transparent}
+.hgsearch .ibtn{position:absolute;right:3px}
+/* landing page: simple rows */
+.hghome h1{margin:4px 0 14px;font:700 28px/1.2 var(--sans);letter-spacing:-.025em;color:var(--ink)}
+.hgrows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.hgrows li{border-bottom:1px solid var(--line)}
+.hgrows button{display:flex;flex-direction:column;gap:3px;width:100%;min-height:64px;padding:13px 4px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.hgrows b{font:600 17px/1.3 var(--sans)}
+.hgrows span{font-size:var(--t3);line-height:1.45;color:var(--muted)}
+@media (hover:hover){.hgrows button:hover b{color:var(--accent-ink)}}
+.hgrows button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r1)}
+/* a document */
+.hgbar{position:sticky;top:var(--top-h);z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -8px 8px;padding:8px;background:var(--bar);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.hgback{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 8px 0 2px;border:0;background:none;color:var(--accent-ink);font:500 var(--t4)/1 var(--sans);cursor:pointer}
+.hgback .ic{width:18px;height:18px}
+.hgtocbtn{min-height:40px;display:inline-flex;align-items:center;gap:8px}
+.hgh1{margin:6px 0 18px;font:700 clamp(25px,3.2vw,30px)/1.2 var(--sans);letter-spacing:-.025em;color:var(--ink)}
+.hgbody{font-size:17px;line-height:1.7;color:var(--ink-2);overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+.hgbody>*{scroll-margin-top:calc(var(--top-h) + 72px)}
+.hgbody h2,.hgbody h3,.hgbody h4,.hgbody h5,.hgbody h6{color:var(--ink);line-height:1.3;letter-spacing:-.01em}
+.hgbody h2{margin:44px 0 12px;padding-top:20px;border-top:1px solid var(--line);font-size:23px}
+.hgbody h3{margin:32px 0 8px;font-size:19px}
+.hgbody h4{margin:26px 0 6px;font-size:17px}
+.hgbody h5,.hgbody h6{margin:22px 0 4px;font-size:16px;color:var(--ink-2)}
+.hgbody>:first-child{margin-top:0;padding-top:0;border-top:0}
+.hgbody p{margin:0 0 14px}
+.hgbody ul,.hgbody ol{margin:4px 0 16px;padding-left:24px}
+.hgbody li{margin:6px 0;padding-left:2px}
+.hgbody li::marker{color:var(--muted)}
+.hgbody strong{color:var(--ink);font-weight:600}
+.hgbody hr{border:0;border-top:1px solid var(--line-2);margin:32px 0}
+.hgbody code{font:500 .9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 5px;border-radius:5px;background:var(--surface-2);color:var(--ink)}
+.hgbody mark,.hghits mark{background:var(--warn-soft);color:var(--ink);border-radius:3px;padding:0 1px}
+/* code panels (the exemplars' text-notation figures): monospace, scroll sideways */
+.hgcode{margin:10px 0 18px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface-2);color:var(--ink);overflow-x:auto;-webkit-overflow-scrolling:touch;font:400 14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;tab-size:4}
+.hgcode code{padding:0;background:none;font:inherit;color:inherit}
+.hgcode:focus-visible,.hgtable:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* tables: scroll sideways inside their own box */
+.hgtable{max-width:100%;overflow-x:auto;margin:12px 0 20px;border:1px solid var(--line);border-radius:var(--r2);-webkit-overflow-scrolling:touch}
+.hgbody table{width:100%;margin:0;border-collapse:collapse;font-size:15px;line-height:1.5}
+.hgbody th,.hgbody td{padding:9px 12px;border:0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.hgbody td{min-width:110px}
+.hgbody thead th{background:var(--surface-2);color:var(--ink);font-weight:600}
+.hgbody tr.sub th{background:var(--surface-3);color:var(--ink);font-weight:600}
+.hgbody tbody tr:last-child td{border-bottom:0}
+.hgbody td+td,.hgbody thead th+th{border-left:1px solid var(--line)}
+/* the workbook's four-column tables as stacked cards on narrower screens (iPad portrait, phones) */
+@media (max-width:899px){
+  .hgtable.cards{overflow:visible;border:0;border-radius:0}
+  .hgtable.cards table,.hgtable.cards tbody{display:block}
+  .hgtable.cards thead{display:none}
+  .hgtable.cards tr{display:block;margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--surface)}
+  .hgtable.cards tr.sub{padding:0;border:0;background:none;margin:18px 0 8px}
+  .hgtable.cards tr.sub th{display:block;padding:0;background:none;font-size:16px}
+  .hgtable.cards td{display:block;min-width:0;padding:4px 0;border:0!important}
+  .hgtable.cards td:first-child{padding-top:0;font-size:16px;color:var(--ink)}
+  .hgtable.cards td:not(:first-child)::before{content:attr(data-label);display:block;font:600 var(--t1)/1.4 var(--sans);color:var(--muted)}
+  .hgtable.cards td.empty{min-height:34px;margin-top:4px;padding:6px 0 0;border-top:1px dashed var(--line-2)!important}
+}
+@keyframes hgflash{from{background:var(--accent-soft)}to{background:transparent}}
+.hgflash{animation:hgflash 1.6s var(--ease)}
+@media (prefers-reduced-motion:reduce){.hgflash{animation:none;outline:2px solid var(--accent-line);outline-offset:4px}}
+.hgfoot{margin:44px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.hgsrc{margin:0;font-size:var(--t2);line-height:1.5;color:var(--faint)}
+/* contents sheet */
+.hgtoc{list-style:none;margin:0;padding:0}
+.hgtoc a{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:var(--r1);color:var(--ink);text-decoration:none;font-size:var(--t4);line-height:1.35}
+.hgtoc li.s a{padding-left:28px;color:var(--ink-2);font-size:var(--t3);min-height:38px}
+@media (hover:hover){.hgtoc a:hover{background:var(--hover)}}
+.hgsheet{width:min(520px,calc(100vw - 24px));max-height:min(78vh,720px);padding:0;border:1px solid var(--line);border-radius:var(--r4);background:var(--surface);color:var(--ink);box-shadow:var(--sheet-pop);overflow:auto}
+.hgsheet::backdrop{background:var(--scrim)}
+.hgsheet-h{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.hgsheet .hgtoc{padding:8px 8px 16px}
+@media (max-width:699px){.hgsheet{margin:auto auto 0;width:100%;max-width:100%;border-radius:var(--r4) var(--r4) 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+/* search results */
+.hghits{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hghits button{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);color:var(--ink-2);text-align:left;font:400 var(--t4)/1.55 var(--sans);cursor:pointer}
+.hghits button small{font:600 var(--t2)/1.3 var(--sans);color:var(--accent-ink)}
+@media (hover:hover){.hghits button:hover{border-color:var(--line-3)}}
+@media (max-width:899px){#viewMguide .gwrap{padding:20px 16px 64px}}
+/* groups on the landing page */
+.hggroup{margin:0 0 26px}
+.hggh{margin:0 0 8px;font:600 var(--t2)/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hggroup:first-of-type .hgrows b{font-size:19px}
+.hgcare .hggh{color:var(--warn-ink,var(--muted))}
+/* engraved examples: a sheet of paper in both themes */
+.hgscore{margin:14px 0 22px;padding:0;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);overflow:hidden}
+.hgscore-art{min-height:120px;padding:10px 10px 4px;background:#fffdf8;color:#0b1324;display:flex;align-items:center;justify-content:center}
+.hgscore-art.vrv{display:block}
+.hgscore-wait{margin:0;font:400 var(--t3)/1.4 var(--sans);color:#5b6478}
+.hgscan{padding:10px 10px 8px;border-top:1px dashed var(--line-2);background:#fffdf8}
+.hgscan img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+.hgscan p{margin:6px 2px 0;font:400 var(--t2)/1.4 var(--sans);color:#5b6478}
+.hgscore figcaption{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line);font-size:var(--t2);color:var(--muted);line-height:1.35}
+.hgplay{min-height:40px;display:inline-flex;align-items:center;gap:7px;flex:none}
+.hgplay .ic{width:16px;height:16px}
+.hgstop{display:none;width:11px;height:11px;border-radius:2px;background:currentColor}
+.hgplaying .hgplay .ic{display:none}
+.hgplaying .hgplay .hgstop{display:inline-block}
+.hgscore-art g.note,.hgscore-art g.rest{transition:color .18s var(--ease),transform .18s var(--ease);transform-box:fill-box;transform-origin:center}
+.hgscore-art .hgon{color:#2563eb!important}
+.hgscore-art g.note.hgon{transform:scale(1.12)}
+.hgplaying .hgscore-art g.note:not(.hgon){color:#3a4356}
+/* motion */
+@keyframes hgup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes hgink{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.hgenter .hghome,.hgenter .hggh,.hgenter .hgrows li{animation:hgup .5s var(--ease) both;animation-delay:calc(var(--i,0) * 35ms)}
+.hgenter .hgdoc>.hgh1,.hgenter .hgdoc>.hgbar{animation:hgup .45s var(--ease) both}
+.hgrise{opacity:0;transform:translateY(14px)}
+.hgrise.hgin{opacity:1;transform:none;transition:opacity .55s var(--ease),transform .55s var(--ease)}
+.hgdraw g.note,.hgdraw g.rest{animation:hgink .5s var(--ease) both;animation-delay:var(--d,0ms)}
+@media (prefers-reduced-motion:reduce){.hgenter *,.hgdraw *{animation:none!important}.hgrise{opacity:1;transform:none}}
+body.reduce .hgenter *,body.reduce .hgdraw *{animation:none!important}
+/* the piece map */
+.hgmap{margin:4px 0 28px;padding:12px 14px 10px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
+.pm-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.pm-play{min-height:40px;display:inline-flex;align-items:center;gap:7px}
+.pm-play .ic{width:16px;height:16px}
+.pm-playing .pm-play .ic{display:none}.pm-playing .pm-play .hgstop{display:inline-block}
+.pm-now{font-size:var(--t3);color:var(--muted);font-variant-numeric:tabular-nums}
+.pm-now b{color:var(--ink);font-weight:600}
+.pm-strip{position:relative;height:170px;border-radius:var(--r2);background:var(--surface-2);touch-action:none;cursor:pointer;overflow:visible}
+.pm-strip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pm-canvas{position:absolute;inset:0;width:100%;height:100%}
+.pm-head-line{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none;will-change:transform}
+.pm-pins{position:relative;margin:8px 0 0}
+.pm-pins .pm-pin{pointer-events:auto}
+.pm-pin{position:absolute;transform:translateX(-50%);width:28px;height:28px;padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--surface);color:var(--ink);font:600 12px/1 var(--sans);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08);transition:transform .2s var(--ease),background .2s,color .2s}
+.pm-pin.on{background:var(--accent);color:#fff;border-color:transparent;transform:translateX(-50%) scale(1.15)}
+@media (hover:hover){.pm-pin:hover{border-color:var(--accent-line)}}
+.pm-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:var(--t2);color:var(--muted)}
+.pm-legend i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:middle;border-radius:2px}
+.pm-tip{margin-left:auto}
+@media (max-width:699px){.pm-strip{height:140px}.pm-tip{margin-left:0}}
+/* ===================================== end of the Music HSC guide block ===================================== */
+
+/* handwriting on a tablet: the step tools (Back, Paragraph, Essay, Hint, Skip) in a labelled row above the paper,
+   and the paper tools on their own full-width row with their names showing */
+body.music-on.hw:not(.figtask) .center>.where{order:-2}
+body.music-on.hw:not(.figtask) .center>.dock{order:-1;position:static!important;border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}
+body.music-on.hw:not(.figtask) .center>.dock #btnCheck{display:none}
+body.music-on.hw:not(.figtask) #tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0}
+body.music-on.hw:not(.figtask) #tools .tb{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+body.music-on.hw:not(.figtask) #tools .tb .tl{display:inline;font-size:14px}
+body.music-on.hw:not(.figtask) #tools .kbonly{display:none}
+@media (max-width:1000px){
+  html body.music-on.hw .card-head{flex-wrap:wrap}
+  html body.music-on.hw .card-head .hwbar{flex:1 1 100%;justify-content:flex-start;gap:4px;margin-left:0}
+  html body.music-on.hw .hwbar .btn:not(.primary){font-size:14px;gap:6px;padding:0 10px}
+  html body.music-on.hw .hwbar #hwDone{margin-left:auto}
+}
+.flearn-rows{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:4px}.flearn-rows li{font:400 15px/1.4 var(--sans,system-ui)}.flearn-rows li.ok b{color:#16a34a}.flearn-rows li.bad b{color:#dc2626}

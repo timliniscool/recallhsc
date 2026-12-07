@@ -1,0 +1,100 @@
+{
+ "classes": [
+  "notehead_filled",
+  "notehead_hollow",
+  "whole_note",
+  "stem",
+  "quarter_note",
+  "half_note",
+  "eighth_note",
+  "sixteenth_note",
+  "flag_single",
+  "flag_multi",
+  "stem_flag_single",
+  "stem_flag_multi",
+  "beam",
+  "dot",
+  "sharp",
+  "flat",
+  "natural",
+  "double_sharp",
+  "rest_whole_half",
+  "rest_quarter",
+  "rest_eighth",
+  "rest_sixteenth",
+  "tie_slur",
+  "barline",
+  "treble_clef",
+  "bass_clef",
+  "alto_clef",
+  "timesig_common",
+  "timesig_cut",
+  "timesig_stack",
+  "digit_0",
+  "digit_1",
+  "digit_2",
+  "digit_3",
+  "digit_4",
+  "digit_5",
+  "digit_6",
+  "digit_7",
+  "digit_8",
+  "digit_9",
+  "ledger_line",
+  "accent",
+  "fermata",
+  "dyn_p",
+  "dyn_pp",
+  "dyn_mp",
+  "dyn_mf",
+  "dyn_f",
+  "dyn_ff",
+  "dyn_sfz",
+  "cresc_hairpin",
+  "dim_hairpin",
+  "text",
+  "other"
+ ],
+ "temperature": 0.7500000000000002,
+ "head_threshold": 0.15,
+ "input": {
+  "img": {
+   "name": "img",
+   "shape": [
+    1,
+    1,
+    64,
+    64
+   ],
+   "dtype": "float32",
+   "values": "ink coverage 0..1 (0 = paper, 1 = ink); model maps to -1..1 internally"
+  },
+  "feat": {
+   "name": "feat",
+   "shape": [
+    1,
+    2
+   ],
+   "dtype": "float32",
+   "values": "[log(w_ss + 0.1), log(h_ss + 0.1)], w/h = group bbox in staff spaces"
+  }
+ },
+ "outputs": {
+  "logits": "[1, C] raw logits; probs = softmax(logits / temperature)",
+  "heat": "[1,1,32,32] notehead-centre probability map (sigmoid applied); peaks >= head_threshold"
+ },
+ "render": {
+  "units": "all coordinates divided by staff space (ss) first",
+  "img_size": 64,
+  "scale": "s = 56 / max(bbox_w, bbox_h, 2.0) px per ss; bbox centre maps to (32,32)",
+  "pixel_centres": "pixel (row i, col j) centre at (j+0.5, i+0.5)",
+  "stroke": "each consecutive point pair is a segment (single point = zero-length segment); value = clamp(r + 0.5 - dist, 0, 1), max over segments",
+  "radius": "r = clamp(0.08 * s, 0.9, 2.2) px",
+  "heat_to_image": "heat cell (j,i) centre -> image px ((j+0.5)*2, (i+0.5)*2)",
+  "reference": "musicsym.js render()"
+ },
+ "normalisation": "none beyond the above (img 0..1); feat as given",
+ "adapted": {
+  "note": "round-1 classifier adapted on the student samples (reps 1-3), weight-averaged 0.3 base(r3) + 0.7 adapted"
+ }
+}

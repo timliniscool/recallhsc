@@ -1,0 +1,162 @@
+/* RecallHSC Music · the Aural page (js/aural/aural.js): sight-singing, melodic dictation, history.
+   Same system as the rest of the site (app.css): the Stats page's typographic layout, hairlines, one accent, white
+   score cards, 44 px targets on touch. */
+body.view-aural #viewAural{display:block}
+body.view-aural #viewAural .page{animation:viewIn var(--dur-3,.3s) var(--ease-out,ease-out)}
+body.view-aural .mem-item{display:none}
+.au .ptabs{margin:28px 0 20px}
+.au .btn{min-height:44px}
+.au .btn.small{min-height:40px}
+.au .seg button{min-height:40px}
+.au-panel:not([hidden]){animation:viewIn var(--dur-3,.3s) var(--ease-out,ease-out)}
+/* Verovio names note groups class="note", which the guide's .note box (views.css) also styles: in an engraving a note
+   keeps the ink colour (mark colours, set by id, still win) */
+.vrv :where(g.note){color:inherit}
+
+/* settings: one quiet line, opens to a short form */
+.au-set{margin:0 0 24px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
+.au-set>summary{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.au-set>summary::-webkit-details-marker{display:none}
+.au-set>summary::after{content:"";width:8px;height:8px;margin-left:auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform var(--fast)}
+.au-set[open]>summary::after{transform:rotate(-135deg)}
+.au-set-t{font-weight:600;color:var(--ink)}
+.au-set-sum{color:var(--muted);font-size:var(--t3)}
+.au-set-b{display:flex;flex-direction:column;gap:14px;padding:4px 16px 18px;border-top:1px solid var(--line)}
+.au-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding-top:12px}
+.au-l{min-width:96px;color:var(--ink-2);font-size:var(--t3);font-weight:500}
+.au-row .au-l+select+.au-l{min-width:0;margin-left:12px}
+.au select{height:40px;min-height:40px;padding:0 10px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--surface);color:var(--ink);font:500 var(--t3)/1 var(--sans)}
+.au-blurb{flex:1 1 100%;margin:0;color:var(--muted);font-size:var(--t3)}
+
+/* the melody */
+.au-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:0 0 12px;color:var(--muted);font-size:var(--t4)}
+.au-info b{font:400 var(--t6)/1.2 var(--serif);color:var(--ink)}
+.au-card{border:1px solid var(--line);border-radius:var(--r3);background:#fff;padding:8px 10px;min-height:120px;overflow-x:auto}
+.au-score{color:#0b1324}
+.au-steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0}
+.au-savetake{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r3)}
+.au-savetake .spacer{flex:1}
+.au-takes{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 18px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r3)}
+.au-takes .spacer{flex:1}
+.au-takes .seg{margin:0}
+.au-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--surface-3);color:var(--ink-2);font-size:12px;font-weight:600;margin-right:2px}
+.btn.primary .au-n{background:rgba(255,255,255,.25);color:inherit}
+.au [data-play].playing{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.au [data-play].playing::after{content:"";width:8px;height:8px;border-radius:2px;background:currentColor;margin-left:4px;animation:auPulse 1s infinite}
+@keyframes auPulse{50%{opacity:.35}}
+.au-opts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:16px 0 0}
+.au-sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:var(--t3);color:var(--ink-2);cursor:pointer}
+.au-sw small{color:var(--muted)}
+.au-status{min-height:22px;margin:12px 0 0;color:var(--ink-2);font-size:var(--t3)}
+.au-note{color:var(--muted);font-size:var(--t2)}
+
+/* sight-singing: the take and self-marking */
+.au-take{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
+.au-take b{margin-right:6px;font-size:var(--t3)}
+.au-mark{margin:20px 0 0;padding:16px;border:1px solid var(--line);border-radius:var(--r3);background:var(--surface)}
+.au-mark-h{margin:0 0 12px;font-weight:500}
+.au-bars{display:flex;flex-wrap:wrap;gap:8px}
+.au-bar{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--surface);cursor:pointer;font-size:var(--t3)}
+.au-bar:has(input:checked){border-color:var(--ok-line);background:var(--ok-soft);color:var(--ok)}
+.au-bar input{width:18px;height:18px;margin:0;accent-color:var(--ok)}
+.au-mark-f{display:flex;align-items:center;gap:12px;margin-top:14px}
+.au-pct{font:600 var(--t7)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.au-pct.ok{color:var(--ok)}
+
+/* dictation: one answer sheet, as on an exam paper. On iPad the sheet runs wider than the text column (nearly the
+   whole screen) so its bars have room for the Pencil; the controls sit above it. */
+.au-wide{--sheet-w:min(calc(100vw - var(--sx,0px) - 12px),1180px);width:var(--sheet-w);max-width:none;margin-left:calc((100% - var(--sheet-w)) / 2);margin-right:calc((100% - var(--sheet-w)) / 2)}
+@media (min-width:1280px) and (hover:hover) and (pointer:fine){.au-wide{--sheet-w:min(calc(100vw - var(--sx,0px) - 64px),1180px)}}
+.au-steps-top{margin-top:0}
+.au-ans{margin:22px 0 0}
+.au-sheet-h{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 16px;margin:0 0 6px}
+.au-h2{margin:0;font:400 var(--t6)/1.2 var(--serif);color:var(--ink);letter-spacing:-.01em}
+.au-h3{margin:22px 0 4px;font:600 var(--t4)/1.3 var(--sans);color:var(--ink)}
+.au-facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:4px 0 0;color:var(--ink-2);font-size:var(--t3)}
+.au-facts span:first-child{color:var(--ink);font-weight:600}
+.au-dot{color:var(--muted)}
+.au-quiet{margin:2px 0 0;color:var(--muted);font-size:var(--t2)}
+.au-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;top:var(--top-h,0px);z-index:6;margin-top:10px;margin-bottom:10px;padding:8px 0}
+.au-tools:empty{display:none}
+.au-tools .spacer{flex:1}
+.au-tools .btn.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
+.au-area{position:relative}
+.au-area .mpad{border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+/* "This is what I read" */
+.au-conf{margin:22px 0 0}
+.au-conf-h{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;padding:10px 0}
+.au-conf-f{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.au-res p:has(>#dsWhyAll){margin:0}
+/* the sticky bars get a frosted background only once they are stuck under the header */
+.au-sentinel{height:1px;margin-bottom:-1px}
+.au-tools.stuck{background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 0 0 100vmax color-mix(in srgb,var(--bg) 86%,transparent);clip-path:inset(0 -100vmax)}
+.au-wide-text{padding-left:2px;padding-right:2px;box-sizing:border-box}
+.au-conf-h>div:first-child{flex:1 1 320px;min-width:0}
+.au-conf-h .au-note{margin:4px 0 0;max-width:60ch}
+.au-conf-b{display:flex;gap:8px;flex-wrap:wrap}
+.au-cmp{margin-top:12px;border:1px solid var(--line-2);border-radius:10px;background:#fffef9;overflow:hidden}
+.au-cmp svg{display:block}
+.au-res-top{margin:0 0 4px}
+.au-why{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.au-why li{padding:8px 12px;border-left:3px solid var(--warn-line,var(--line-2));background:var(--surface);border-radius:0 var(--r2) var(--r2) 0;color:var(--ink-2);font-size:var(--t3);line-height:1.45}
+.au-mine{border:1px solid var(--line-2);border-radius:10px;background:#fffef9;overflow:hidden}
+.au-mine svg{display:block}
+.au-res{margin:24px 0 0;display:flex;flex-direction:column;gap:12px}
+.au-sum b{font-size:var(--t7)}
+.au-sum b.ok{color:var(--ok)}.au-sum b.bad{color:var(--bad)}
+.au-legend{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+
+/* excerpts: where we are in the library, the source line, the offline note */
+.au-libh{margin:0 0 18px}
+.au-libnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.au-libnav b{font:400 var(--t6)/1.2 var(--serif);color:var(--ink)}
+.au-libnav .btn.small{min-width:44px;font-size:18px}
+.au-done{color:var(--ok);font-size:var(--t3);font-weight:500}
+.au-src{margin:8px 0 0;color:var(--ink-2);font-size:var(--t3)}
+.au .linkbtn{border:0;background:none;padding:0;min-height:32px;color:var(--accent-ink);font:500 var(--t3)/1.2 var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.au-offline{margin:0 0 16px;padding:10px 14px;border:1px solid var(--warn-line);border-radius:var(--r2);background:var(--warn-soft);color:var(--warn);font-size:var(--t3)}
+
+/* progress */
+.au-hfacts dd small{font:400 var(--t5)/1 var(--sans);color:var(--muted);margin-left:2px}
+.au-topics{display:flex;flex-direction:column;gap:2px}
+.au-tp{display:grid;grid-template-columns:minmax(0,1fr) 70px 120px 56px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--t3)}
+.au-tp-n{color:var(--ink-2)}.au-tp-y,.au-tp-c{color:var(--muted);font-variant-numeric:tabular-nums}.au-tp-c{text-align:right}
+.au-tp-bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.au-tp-bar i{display:block;height:100%;background:var(--accent)}
+.au-list{list-style:none;margin:16px 0 0;padding:0}
+.au-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink-2);font:400 var(--t3)/1.35 var(--sans)}
+@media (hover:hover){.au-li:hover{background:var(--hover)}}
+.au-li-n{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.au-li-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.au-li-t small,.au-li-s small{color:var(--muted);font-size:var(--t2)}
+.au-li-s{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.au-li-s b{font-weight:600;color:var(--ink)}.au-li-s b.ok{color:var(--ok)}
+.au-list li.done .au-li-t{color:var(--ink)}
+.au-spark i.lib{background:var(--ok)}
+@media (max-width:700px){.au-tp{grid-template-columns:minmax(0,1fr) 80px 48px}.au-tp-y{display:none}}
+
+/* history */
+.au-hfacts{display:flex;flex-wrap:wrap;gap:24px 56px;margin:0 0 28px}
+.au-hfacts div{display:flex;flex-direction:column;gap:4px}
+.au-hfacts dt{color:var(--muted);font-size:var(--t3);order:0}
+.au-hfacts dd{margin:0;font:400 var(--t8)/1 var(--serif);letter-spacing:-.02em;color:var(--ink);order:1}
+.au-hfacts span{color:var(--muted);font-size:var(--t2);order:2}
+.au-spark{display:flex;align-items:flex-end;gap:3px;height:84px;border-bottom:1px solid var(--line)}
+.au-spark i{flex:1;max-width:18px;min-width:3px;border-radius:2px 2px 0 0;background:var(--accent);opacity:.55}
+.au-spark i.dict{background:var(--violet)}
+.au-spark i.pass{opacity:.95}
+.au-htable{width:100%;margin:24px 0 16px;border-collapse:collapse;font-size:var(--t3)}
+.au-htable th{text-align:left;font-weight:500;color:var(--muted);padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
+.au-htable td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.au-htable td.ok{color:var(--ok);font-weight:600}
+.au-htable small{color:var(--muted)}
+.au-credit{margin:56px 0 0;color:var(--muted);font-size:var(--t2);line-height:1.6}
+
+@media (max-width:700px){
+  .au-l{min-width:0;flex:1 1 100%}
+  .au-row .au-l+select+.au-l{margin-left:0}
+  .au-htable th:nth-child(3),.au-htable td:nth-child(3){display:none}
+}
+:root.dark .au-card{border-color:var(--line-2)}
+/* Don stays out of the way of the answer sheet (the hand rests bottom-left while writing) */
+body:has(#dsArea .mpad:not([hidden])) .pet{display:none}

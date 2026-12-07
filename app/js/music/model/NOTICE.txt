@@ -1,0 +1,20 @@
+music-symbols.onnx: handwritten music-symbol classifier used by js/music/symnet.js (RecallHSC Music beta).
+
+Licence: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). Non-commercial use only. The weights
+are derived from training data that includes CC BY-NC-SA 4.0 and research-use datasets.
+
+Attribution: HOMUS (Calvo-Zaragoza & Oncina 2014); MUSCIMA++ (Hajič & Pecina 2017) / CVC-MUSCIMA (Fornés et al. 2012);
+Fornés et al. 2008 music symbols ("We acknowledge the Document Analysis Group of the Computer Vision Center");
+Rebelo et al. 2010; Calvo-Zaragoza, Rizo & Iñesta 2016 (bimodal); Bravura/Petaluma (Steinberg, OFL), Leland
+(MuseScore, OFL).
+
+See docs/MUSIC_MODE.md (Credits and licences) in the repository.
+
+grouping.json: learned stroke-pair grouping used by js/music/symnet.js (round 2). Trained on synthetic scenes built
+with HOMUS symbols (Calvo-Zaragoza & Oncina 2014; research use) and UJI Pen Characters v2 letters (Prat, Castro,
+Llorens, Marzal & Vilar; CC BY 4.0). Same non-commercial terms as the classifier.
+
+Drop 3: music-symbols.onnx is the round-1 classifier fine-tuned on the student's own writing samples (collected with
+"Train the reader on my writing"); grouping.json was also trained on MUSCIMA++ training-writer pages (CC BY-NC-SA 4.0).
+
+Drop 5: grouping.json also trained on the student's own labelled dense bars; music-symbols.onnx re-adapted on her samples.
