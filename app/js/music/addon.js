@@ -56,7 +56,7 @@ if(on()&&!get(DONE))migrate();
 
 /* ---------- loading the add-on's parts ---------- */
 const $=id=>document.getElementById(id);
-const CORE=['figure','render','match','editor','musicxml','../vendor/tiny-inflate/tiny-inflate','score','vrv','recog','symnet','pad'].map(f=>'js/music/'+f+'.js');
+const CORE=['figure','render','match','editor','musicxml','../vendor/tiny-inflate/tiny-inflate','score','vrv','recog','symnet','bardec','pad'].map(f=>'js/music/'+f+'.js');
 const css=()=>lazyStyle('css/music.css');
 const core=()=>Promise.all([css(),lazyScript(CORE)]);
 let figP=null;

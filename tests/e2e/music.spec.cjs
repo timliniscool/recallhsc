@@ -56,6 +56,19 @@ test('write the figure by hand: read, marked and shown over the writing',async({
   await expect(page.locator('.frec-right')).toHaveCount(1);
 });
 
+test('the bar decoder is for Aural dictation only: never loaded or used for a figure written here',async({page})=>{
+  const asked=[];page.on('request',r=>{if(/bardec\.json/.test(r.url()))asked.push(r.url())});
+  await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  await page.evaluate(()=>{window.__BD__=0;const d=MusicBarDec.decode,l=MusicBarDec.load;MusicBarDec.decode=function(){window.__BD__++;return d.apply(this,arguments)};MusicBarDec.load=function(){window.__BD__++;return l.apply(this,arguments)}});
+  const L=await page.evaluate(()=>MusicApp._R().pad.layout);
+  await page.evaluate(s=>MusicApp._R().pad.setStrokes(s),ink(M,M.normalise(FIGS.fa1),L,{seed:4}));
+  await page.locator('#frecCheck').click();
+  await expect(page.locator('.frec-sum')).toContainText('right');
+  expect(await page.evaluate(()=>window.__BD__)).toBe(0);
+  expect(asked).toEqual([]);
+});
+
 test('the symbol classifier loads on the first Check (not with the page) and helps read the writing',async({page})=>{
   const errors=await openApp(page,{seed:seed(1),raw:{figMode:'"write"'}});
   await expect(page.locator('.mpad > svg')).toBeVisible();

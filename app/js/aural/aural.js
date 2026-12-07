@@ -550,7 +550,11 @@ async function check(){
   // material is put back where it was printed
   const strokes=d.pad.strokes.map(s=>s.slice()),S=d.sheet,hv=SH.headValues(strokes,P,S),rest=strokes.filter((_,i)=>!hv.used.has(i));
   // each bar's writing is as long as the bar less what is printed (a printed head's value is written as a stem only)
+  // dictation: the bar decoder (js/music/bardec.js) reads the one melody line against the bars; full(b) is how long
+  // bar b is as printed (an upbeat its own length), for where in the beat the writing starts
   const W=SH.write(P),ro={hint:'a',barTicks:(s,b)=>SH.writtenTicks(P,W,s,b)};
+  if(self.MusicBarDec&&P.fig.staves.length===1){try{await Promise.race([MusicBarDec.load(),new Promise(r=>setTimeout(r,4000))])}catch(e){}
+    if(MusicBarDec.ready())ro.dictation={full:(s,b)=>(P.fig.staves[s].bars[b]||[]).reduce((a,e)=>a+M.ticks(e),0)}}
   let rd;try{rd=self.MusicSymNet?await MusicSymNet.readInk(rest,d.pad.layout,W,ro):M.readInk(rest,d.pad.layout,W,ro)}catch(e){rd=M.readInk(rest,d.pad.layout,W,ro)}finally{reading=false;if(b.isConnected){b.disabled=false;b.textContent='Check'}}
   if(DS!==d)return;
   const got=SH.merge(P,S,rd,hv);
