@@ -31,7 +31,9 @@ function lazyStyle(href){
   });
   done.set(href,p);return p;
 }
-const whenIdle=fn=>{if('requestIdleCallback' in self)requestIdleCallback(fn,{timeout:3000});else setTimeout(fn,1200)};
+// after the page has loaded and been shown, when nothing else is happening
+const idle=fn=>{if('requestIdleCallback' in self)requestIdleCallback(fn,{timeout:3000});else setTimeout(fn,300)};
+const whenIdle=fn=>{if(document.readyState==='complete')idle(fn);else addEventListener('load',()=>idle(fn),{once:true})};
 self.lazyScript=lazyScript;self.lazyStyle=lazyStyle;self.whenIdle=whenIdle;
 
 /* stand-ins for Don (js/pet.js) and arcade mode (js/game.js) until they load: app.js calls them directly. Each script
