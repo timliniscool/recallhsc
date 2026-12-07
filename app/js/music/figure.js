@@ -106,6 +106,11 @@ function cleanEvent(e){
   if(CLEFS[e.clef])out.clef=e.clef;
   if(typeof e.id==='string'&&/^[A-Za-z0-9_. -]{1,240}$/.test(e.id))out.id=e.id;
   if(out.notes)e.notes.forEach(n=>{if(n&&n.mt){const m=out.notes.find(x=>x.step===n.step&&x.oct===clampI(n.oct,0,9,4));if(m)m.mt=true}});
+  // an answer sheet's given material (js/aural/sheet.js): lock 'all' (printed in full), 'pitch' (a printed head: the
+  // value is written) or 'rhythm' (printed rhythm: the pitch is written); nov: no value set yet; ph: no pitch set yet
+  if(['all','pitch','rhythm'].includes(e.lock))out.lock=e.lock;
+  if(e.nov)out.nov=true;
+  if(out.notes&&e.notes.some(n=>n&&n.ph))out.notes.forEach(n=>n.ph=true);
   return out;
 }
 const SRC_MAX=900000;

@@ -11,7 +11,8 @@ function ink(M,fig,L,o){
   const BT=M.barTicks(fig.time),beat=M.beamBeat(fig.time);
   for(const sy of L.systems)for(const bar of sy.bars)fig.staves.forEach((st,s)=>{
     const top=sy.staves[s].top,evs=st.bars[bar.b]||[],x0=bar.x0+2.2,x1=bar.x1-1.4;let t=0;
-    const info=evs.map((e,i)=>{const x=x0+(x1-x0)*(t/BT)+j();const r={e,i,t,x};t+=M.ticks(e);return r});
+    // o.at(s,b,i,e,t): where an event is written (an answer sheet's gaps), or null to leave it out
+    const info=evs.map((e,i)=>{const ax=o.at?o.at(s,bar.b,i,e,t):undefined,x=(ax!=null?ax:x0+(x1-x0)*(t/BT))+j();const r={e,i,t,x,skip:o.at&&ax==null};t+=M.ticks(e);return r}).filter(r=>!r.skip);
     if(o.barlines&&bar!==sy.bars[sy.bars.length-1])bars.push(line(bar.x1+j(),top-.1,bar.x1+j(),top+4.1,10));
     // beam groups
     const groups=[];let g=[];
@@ -33,7 +34,8 @@ function ink(M,fig,L,o){
       if(grp){let sum=0;grp.forEach(q=>q.e.notes.forEach(n=>sum+=M.posOf(n,st.clef)-4));up=sum<=0}
       const hollow=e.dur==='w'||e.dur==='h';
       e.notes.forEach((n,k)=>{const y=ys[k];
-        if(hollow){const p=[];for(let a=0;a<=20;a++){const th=a/20*Math.PI*2+.3;p.push([x+.62*Math.cos(th)+j(.2),y+.44*Math.sin(th)+j(.2)])}heads.push(p)}
+        if(o.stemOnly&&o.stemOnly(s,bar.b,r.i)){} // a printed head: only its stem is written
+        else if(hollow){const p=[];for(let a=0;a<=20;a++){const th=a/20*Math.PI*2+.3;p.push([x+.62*Math.cos(th)+j(.2),y+.44*Math.sin(th)+j(.2)])}heads.push(p)}
         else{const p=[];for(let a=0;a<9;a++){const yy=y-.36+a*.09;p.push([x+(a%2?.55:-.55)+j(.2),yy])}heads.push(p)}
         const acc=(M.accidentalPlan(fig,s,bar.b)[r.i]||[])[k];
         if(acc!=null&&!o.noAcc){const ax=x-1.6;

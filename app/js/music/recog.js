@@ -393,7 +393,7 @@ function read(strokes,L,exp,opts){
     if(sy.extra||streamed[s]){for(const e of evs){e.s=s;e.si=si}stream[s].push({si,sy,evs,bl});continue}
     const inner=bl.filter(x=>x<sy.x1-1.5&&(evs.length?x<evs[evs.length-1].x+.01||true:true));
     let assign;
-    if(hint==='a'){const pad=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);return b?b.b:sysBars[sysBars.length-1]},m=rebar(evs,evs.map(pad),sy,exp);assign=e=>m.get(e)}
+    if(hint==='a'){const pad=e=>{const b=sy.bars.find(b=>e.x>=b.x0-.3&&e.x<b.x1);if(b)return b.b;const d=z=>Math.min(Math.abs(e.x-z.x0),Math.abs(e.x-z.x1));return sy.bars.reduce((a,z)=>d(z)<d(a)?z:a).b},m=rebar(evs,evs.map(pad),sy,exp,opts.barTicks?b=>opts.barTicks(s,b):null);assign=e=>m.get(e)}
     else if(inner.filter(x=>evs.length&&x<evs[evs.length-1].x).length===sysBars.length-1){const cuts=inner.filter(x=>x<evs[evs.length-1].x);assign=e=>sysBars[cuts.filter(x=>x<e.x).length]}
     else{let b=0,t=0;const m=new Map();for(const e of evs){if(t>=M.barTicksAt(exp,sysBars[b])-.5&&b<sysBars.length-1){b++;t=0}m.set(e,sysBars[b]);t+=ticks(e.ev)}assign=e=>m.get(e);if(evs.length&&inner.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
     for(const e of evs){const b=assign(e);e.b=b;e.s=s;e.si=si;detected.push(e)}
@@ -445,12 +445,12 @@ function thinOf(P){let mx=0,my=0;for(const q of P){mx+=q[0];my+=q[1]}mx/=P.lengt
    small bar), so when a bar holds more than its time and the next one less (or the other way), up to two events next to
    the barline (written within 6 staff spaces of it) move across, if that brings both bars nearer their length by at
    least a semiquaver. evs: one stave's events in x order; base: the pad's bar for each. Returns Map(event -> bar) */
-function rebar(evs,base,sy,exp){
+function rebar(evs,base,sy,exp,len){ // len(b): how long bar b's writing should be (default: its time signature)
   const bar=base.slice(),out=new Map(),T=e=>ticks(e.ev);
   const bars=[...new Set(bar)].sort((a,b)=>a-b);
   for(let k=0;k+1<bars.length;k++){const b0=bars[k],b1=bars[k+1],xb=(sy.bars.find(z=>z.b===b1)||{}).x0;if(xb==null)continue;
     const i0=evs.map((e,i)=>i).filter(i=>bar[i]===b0),i1=evs.map((e,i)=>i).filter(i=>bar[i]===b1);
-    const c0=M.barTicksAt(exp,b0),c1=M.barTicksAt(exp,b1),sum=ix=>ix.reduce((a,i)=>a+T(evs[i]),0);
+    const c0=len?len(b0):M.barTicksAt(exp,b0),c1=len?len(b1):M.barTicksAt(exp,b1),sum=ix=>ix.reduce((a,i)=>a+T(evs[i]),0);
     const cost=(a,b)=>Math.abs(sum(a)-c0)+Math.abs(sum(b)-c1);let best={c:cost(i0,i1)-4,a:i0,b:i1};
     for(let n=1;n<=2;n++){
       if(n<i0.length){const mv=i0.slice(-n);if(mv.every(i=>Math.abs(evs[i].x-xb)<=6)){const a=i0.slice(0,-n),b=mv.concat(i1),c=cost(a,b);if(c<best.c)best={c,a,b}}}

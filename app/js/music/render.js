@@ -119,7 +119,7 @@ function clefMap(fig){
   return{ev,start};
 }
 // does bar b begin with a new time signature (drawn after the barline)?
-const timeChange=(fig,b)=>b>0&&!!fig.times&&String(timeAt(fig,b))!==String(timeAt(fig,b-1));
+const timeChange=(fig,b,o)=>!(o&&o.noTime)&&b>0&&!!fig.times&&String(timeAt(fig,b))!==String(timeAt(fig,b-1));
 function layout(fig,o){
   o=o||{};const sp=o.sp||10,N=fig.staves.length,hint=o.hint||'full',noNotes=hint!=='full',CM=clefMap(fig);
   // vertical: each stave keeps room for its highest and lowest notes (ledger lines)
@@ -133,13 +133,14 @@ function layout(fig,o){
   for(let b=0;b<fig.bars;b++){
     const on=new Map(),BT=barTicksAt(fig,b);
     // a new time signature and/or clef at the start of the bar takes room after the barline
-    let pre=timeChange(fig,b)?2.8:0;
+    let pre=timeChange(fig,b,o)?2.8:0;
     for(let s=0;s<N;s++){const c0=b>0?M.clefAt(fig,s,b-1,null):fig.staves[s].clef,first=eventsOf(fig,s,b)[0];
-      if(b>0&&first&&first.clef&&first.clef!==c0){clefMarks.push({s,b,t:0,clef:first.clef});pre=Math.max(pre,(timeChange(fig,b)?2.8:0)+2.4)}
+      if(b>0&&first&&first.clef&&first.clef!==c0){clefMarks.push({s,b,t:0,clef:first.clef});pre=Math.max(pre,(timeChange(fig,b,o)?2.8:0)+2.4)}
       // a blank copy (writing pad, tap answer): the original's clef changes
-      for(const x of fig.staves[s].cc||[])if(x.b===b){clefMarks.push({s,b,t:x.t,clef:x.clef});if(x.t===0&&b>0)pre=Math.max(pre,(timeChange(fig,b)?2.8:0)+2.4)}}
+      for(const x of fig.staves[s].cc||[])if(x.b===b){clefMarks.push({s,b,t:x.t,clef:x.clef});if(x.t===0&&b>0)pre=Math.max(pre,(timeChange(fig,b,o)?2.8:0)+2.4)}}
     for(let s=0;s<N;s++){let t=0;const acc=noNotes?[]:accidentalPlan(fig,s,b);eventsOf(fig,s,b).forEach((e,i)=>{
       const r=on.get(t)||{acc:0,dot:0,minD:1e9,heads2:0};
+      if(e.gw!=null)r.gw=Math.max(r.gw||0,e.gw); // an answer sheet's space to write in (js/aural/sheet.js)
       if(e.clef&&i>0&&e.clef!==CM.ev[s][b][i-1]){clefMarks.push({s,b,t,clef:e.clef});r.clef=1}
       if(!noNotes){r.acc=Math.max(r.acc,(acc[i]||[]).filter(x=>x!=null).length);if(e.dots)r.dot=1;r.minD=Math.min(r.minD,ticks(e))}
       on.set(t,r);t=Math.round((t+ticks(e))*1000)/1000})}
@@ -150,23 +151,25 @@ function layout(fig,o){
     const ts=[...on.keys()].sort((a,b)=>a-b);
     let x=1.4+pre,slots=[];
     ts.forEach((t,i)=>{const r=on.get(t);x+=(r.acc?1.25*Math.min(2,r.acc):0)+(r.clef&&!noNotes?2.3:0);slots.push({t,x});
-      const d=(i<ts.length-1?ts[i+1]:BT)-t;x+=Math.max(spacing(Math.max(1,d)),r.dot?2.4:0)});
-    let w=Math.max(x+.6,o.minBarW||0);
+      const d=(i<ts.length-1?ts[i+1]:BT)-t;x+=r.gw!=null?r.gw:Math.max(spacing(Math.max(1,d)),r.dot?2.4:0)});
+    let w=Math.max(x+.6,o.minBarW||0,(o.minBarWOf&&o.minBarWOf[b])||0);
+    if(o.barW&&o.barW[b])w=o.barW[b];
     if(noNotes)w=Math.max(w,(o.minBarW||14)+pre);
     bars.push({b,w,slots,pre,BT});
   }
   // prefix: names, brace/bracket, clef, key, time
   const nameW=Math.max(0,...fig.staves.map(s=>s.name?Math.min(s.name.length,9)*.72+1.4:0));
   const grp=groupOf(fig),grpW=grp==='brace'?1.6:grp==='bracket'?1.3:(N>1?.4:0);
-  const keyN=Math.abs(fig.key|0),keyW=keyN?keyN*1.05+.6:0,timeW=2.8;
-  const prefix1=nameW+grpW+.8+3.4+keyW+timeW+.4,prefixN=nameW+grpW+.8+3.4+keyW+.4;
+  const KS=o.tight?.98:1.05,keyN=Math.abs(fig.key|0),keyW=keyN?keyN*KS+(o.tight?.45:.6):0,timeW=o.noTime?0:o.tight?2.55:2.8;
+  const C0=o.tight?.3:.8,CW=o.tight?2.95:3.4; // the clef's place (tight: an answer sheet, where every staff space counts)
+  const prefix1=nameW+grpW+C0+CW+keyW+timeW+(o.tight?.3:.4),prefixN=nameW+grpW+C0+CW+keyW+(o.tight?.3:.4);
   // systems: wrap bars to fit maxW
   const maxW=o.maxW?o.maxW/sp:1e9,systems=[];
   // o.cont: a continuation (the writing pad's extra systems): no time signature, the shorter prefix
   let cur={bars:[],prefix:o.cont?prefixN:prefix1,first:!o.cont};
   for(const bar of bars){
     const used=cur.prefix+cur.bars.reduce((a,x)=>a+x.w,0);
-    if(cur.bars.length&&used+bar.w>maxW){systems.push(cur);cur={bars:[],prefix:prefixN,first:false}}
+    if(cur.bars.length&&(o.breaks?o.breaks.includes(bar.b):used+bar.w>maxW)){systems.push(cur);cur={bars:[],prefix:prefixN,first:false}}
     cur.bars.push(bar);
   }
   systems.push(cur);
@@ -175,22 +178,23 @@ function layout(fig,o){
   const target=Math.min(maxW,Math.max(o.stretch?o.stretch/sp:0,systems.length>1?Math.min(maxW,Math.max(...systems.map(natural))):0));
   let y=0;const L={sp,systems:[],events:[],N};
   for(const sy of systems){
-    const nat=natural(sy),k=target>nat?(target-sy.prefix)/(nat-sy.prefix):1;
+    const nat=natural(sy),k=target>nat||(o.shrink&&o.stretch)?(target-sy.prefix)/(nat-sy.prefix):1;
     const staves=[];let yy=y;
-    for(let s=0;s<N;s++){const e=ext[s];if(s===0)yy+=Math.max(3,(8-e.lo)/2+.5)+ (o.top||0);else{const prev=ext[s-1];yy+=4+Math.max(gapMin-4,(prev.lo<0?-prev.lo/2:0)+(e.hi>8?(e.hi-8)/2:0)+2.2+(dynAt[s-1]?2.6:0))}staves.push({top:yy})}
-    const bottom=yy+4+Math.max(2.5,(ext[N-1].lo<0?-ext[N-1].lo/2:0)+1.2)+(dynAt[N-1]?2.6:0);
+    const room=o.room?o.room(L.systems.length,sy):null; // fixed room above, between and below the staves (an answer sheet)
+    for(let s=0;s<N;s++){const e=ext[s];if(room){yy+=s===0?room.above:4+room.between;staves.push({top:yy});continue}if(s===0)yy+=Math.max(3,(8-e.lo)/2+.5)+ (o.top||0);else{const prev=ext[s-1];yy+=4+Math.max(gapMin-4,(prev.lo<0?-prev.lo/2:0)+(e.hi>8?(e.hi-8)/2:0)+2.2+(dynAt[s-1]?2.6:0))}staves.push({top:yy})}
+    const bottom=room?yy+4+room.below:yy+4+Math.max(2.5,(ext[N-1].lo<0?-ext[N-1].lo/2:0)+1.2)+(dynAt[N-1]?2.6:0);
     let x=sy.prefix;const bl=[];
     for(const bar of sy.bars){const w=bar.w*k,sc=k;bl.push({b:bar.b,x0:x,x1:x+w,pre:bar.pre,BT:bar.BT,slots:bar.slots.map(z=>({t:z.t,x:x+z.x*sc}))});x+=w}
     L.systems.push({y,first:sy.first,prefix:sy.prefix,x0:0,x1:x,staves,bars:bl,bottom});
     y=bottom+(o.sysGap||1.5);
   }
-  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.nameW=nameW;L.prefixN=prefixN;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
+  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.C0=C0;L.CW=CW;L.KS=KS;L.nameW=nameW;L.prefixN=prefixN;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
   // event positions
   for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++){let t=0;eventsOf(fig,s,bar.b).forEach((e,i)=>{const sl=bar.slots.find(z=>z.t===t);L.events.push({s,b:bar.b,i,t,x:sl?sl.x:bar.x0+1.4+(bar.pre||0),dur:ticks(e),sys:L.systems.indexOf(sy)});t=Math.round((t+ticks(e))*1000)/1000})}
   // clef changes: at the bar start, just before their note, or (no notes drawn: the writing pad) in proportion to the beat
   L.clefMarks=clefMarks.map(c=>{for(const sy of L.systems){const bar=sy.bars.find(z=>z.b===c.b);if(!bar)continue;
     const prop=bar.x0+(bar.pre||0)+(bar.x1-bar.x0-(bar.pre||0))*c.t/(bar.BT||64)-1,sl=noNotes?null:bar.slots.find(z=>z.t===c.t);
-    const x=c.t===0?bar.x0+.4+(timeChange(fig,c.b)?2.8:0):sl?sl.x-2.4:prop;
+    const x=c.t===0?bar.x0+.4+(timeChange(fig,c.b,o)?2.8:0):sl?sl.x-2.4:prop;
     return Object.assign({x,sys:L.systems.indexOf(sy)},c)}return null}).filter(Boolean);
   return L;
 }
@@ -198,7 +202,7 @@ function layout(fig,o){
 /* ---------- drawing ---------- */
 // marking colours: the essay marking's (light theme; notation is always on white paper): right, nearly right (pitch or
 // rhythm), wrong, missing, extra
-const COL={extra:'#64748b',wrong:'#b3302a',ink:'#0b1324',line:'#1e293b',ok:'#1d7442',pitch:'#86560a',rhythm:'#86560a',missing:'#b3302a',faint:'#a3adbb',sel:'#0284c7',ghost:'#0ea5e9',cursor:'rgba(14,165,233,.16)'};
+const COL={extra:'#64748b',wrong:'#b3302a',ink:'#0b1324',line:'#1e293b',ok:'#1d7442',pitch:'#86560a',rhythm:'#86560a',missing:'#b3302a',faint:'#a3adbb',sel:'#0284c7',ghost:'#0ea5e9',cursor:'rgba(14,165,233,.16)',read:'#1d4ed8'};
 function render(fig,o){
   o=o||{};const L=layout(fig,o),sp=L.sp,hint=o.hint||'full',out=[],f=v=>(+v).toFixed(2);
   const lw=.13,stemW=.12;
@@ -232,16 +236,18 @@ function render(fig,o){
       // clefs, key and time signatures
       const sc=lc('sig',COL.ink);
       if(show('sig'))fig.staves.forEach((s,i)=>{
-        const top=sy.staves[i].top,x=left+.8;
+        const top=sy.staves[i].top,x=left+L.C0;
         clefGlyph(glyph,s.clef,x+.2,top,1,'clef',sc);
-        let kx=left+.8+3.4+.35;const kp=KEYPOS[s.clef]||KEYPOS.treble,n=Math.abs(fig.key|0);
-        for(let k=0;k<n;k++){const pos=(fig.key>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(fig.key>0?SMUFL.sharp:SMUFL.flat,kx+.45-(fig.key>0?.49:.4),yy,sc,{cls:'keysig'});kx+=1.05}
-        if(sy.first){const tx=left+.8+3.4+L.keyW+1.25;
+        let kx=left+L.C0+L.CW+.35;const kp=KEYPOS[s.clef]||KEYPOS.treble,n=Math.abs(fig.key|0);
+        for(let k=0;k<n;k++){const pos=(fig.key>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(fig.key>0?SMUFL.sharp:SMUFL.flat,kx+.45-(fig.key>0?.49:.4),yy,sc,{cls:'keysig'});kx+=L.KS}
+        if(sy.first&&!o.noTime){const tx=left+L.C0+L.CW+L.keyW+1.25;
           glyph(timeGlyphs(fig.time[0]),tx,top+1,sc,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(fig.time[1]),tx,top+3,sc,{anchor:'middle',cls:'timesig'})}
       });
       // time signature changes after a barline
-      if(show('sig'))for(const bar of sy.bars)if(timeChange(fig,bar.b)){const tm=timeAt(fig,bar.b);fig.staves.forEach((s,i)=>{const top=sy.staves[i].top;
+      if(show('sig'))for(const bar of sy.bars)if(timeChange(fig,bar.b,o)){const tm=timeAt(fig,bar.b);fig.staves.forEach((s,i)=>{const top=sy.staves[i].top;
         glyph(timeGlyphs(tm[0]),bar.x0+1.4,top+1,sc,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(tm[1]),bar.x0+1.4,top+3,sc,{anchor:'middle',cls:'timesig'})})}
+      // bar numbers (an answer sheet): above the start of each bar
+      if(o.barLabels)for(const bar of sy.bars){const t=o.barLabels(bar.b);if(t)text(bar.x0+(bar===sy.bars[0]?.2:.4),sy.y+1.4,t,1.3,` class="barno" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-style="italic" fill="#5b6474"`)}
       // clef changes (smaller clefs)
       if(show('sig'))for(const c of L.clefMarks)if(L.systems[c.sys]===sy)clefGlyph(glyph,c.clef,c.x,sy.staves[c.s].top,.72,'clefchange',sc);
       // barlines (joined through bracketed/braced staves)
@@ -259,7 +265,8 @@ function render(fig,o){
   }
   if(hint==='full'){
     for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++)drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f);
-    if(show('rhythm'))drawTies(fig,L,o,out,f);if(show('expr'))drawHairpins(fig,L,o,out,f);
+    if(show('rhythm'))drawTies(fig,L,o,out,f);
+    if(o.rhythmAbove)drawRhythmAbove(fig,L,o,out,P,use,line,text,f);if(show('expr'))drawHairpins(fig,L,o,out,f);
   }
   if(o.ghost)drawGhost(fig,L,o,out,P,use,line,f);
   const W=L.W,H=L.H,px=W*sp,ph=H*sp;
@@ -281,15 +288,15 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
   // groups for beams
   let t=0;const info=events.map((e,i)=>{const r={e,i,t,clef:clefs[i]||st.clef,x:(bar.slots.find(z=>z.t===t)||{x:bar.x0+1.4}).x};t=Math.round((t+ticks(e))*1000)/1000;return r});
   const groups=[];let g=[];
-  info.forEach(r=>{const beamable=!r.e.rest&&DUR_TICKS[r.e.dur]<=8;
+  info.forEach(r=>{const beamable=!r.e.rest&&!r.e.nov&&DUR_TICKS[r.e.dur]<=8;
     if(beamable&&g.length&&Math.floor(g[0].t/beat)===Math.floor(r.t/beat))g.push(r);
     else{if(g.length>1)groups.push(g);g=beamable?[r]:[]}});
   if(g.length>1)groups.push(g);
   const inGroup=new Map();groups.forEach(gr=>gr.forEach(r=>inGroup.set(r.i,gr)));
-  const colourOf=i=>{const m=o.marks&&o.marks[s+':'+bar.b+':'+i];if(o.sel===s+':'+bar.b+':'+i)return COL.sel;return m&&m!=='ok'?COL[m]:m==='ok'&&o.showOk?COL.ok:COL.ink};
+  const colourOf=i=>{const m=o.marks&&o.marks[s+':'+bar.b+':'+i];if(o.sel===s+':'+bar.b+':'+i)return COL.sel;if(!m&&events[i]&&events[i].notes&&events[i].notes.some(n=>n.ph))return COL.faint;return m&&m!=='ok'?COL[m]:m==='ok'&&o.showOk?COL.ok:COL.ink};
   const show=o._show||(()=>true),lc=o._lc||((k,c)=>c),RH=show('rhythm'),HD=show('heads'),EX=show('expr');
   // whole-bar rest
-  if(events.length===1&&events[0].rest&&ticks(events[0])===BT){const c=lc('rhythm',colourOf(0));if(RH)out.glyph(SMUFL.restWhole,(bar.x0+bar.x1)/2-.65,top+1,c);addHit(out,(bar.x0+bar.x1)/2-.8,top+.5,1.6,1.4,s,bar.b,0);return}
+  if(events.length===1&&events[0].rest&&!events[0].hide&&ticks(events[0])===BT){const c=lc('rhythm',colourOf(0));if(RH)out.glyph(SMUFL.restWhole,(bar.x0+bar.x1)/2-.65,top+1,c);addHit(out,(bar.x0+bar.x1)/2-.8,top+.5,1.6,1.4,s,bar.b,0);return}
   const stems={};
   for(const gr of groups){ // beamed group: one direction, beam line through stem ends
     let sum=0;gr.forEach(r=>r.e.notes.forEach(n=>sum+=posOf(n,r.clef)-MIDLINE));const up=sum<=0;
@@ -316,6 +323,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
   }
   info.forEach(r=>{
     const e=r.e,col0=colourOf(r.i),x=r.x;let col=lc('rhythm',col0);
+    if(e.hide)return; // an answer sheet's space to write in, or a note shown elsewhere (rhythm above the stave)
     if(e.rest){if(!RH){if(e.dyn&&EX)dynamic(out,text,x,dynY(top,fig,s),e.dyn,lc('expr',col0));return}
       const d=e.dur;let y=top+2;
       const g=out.glyph;
@@ -343,12 +351,12 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     if(HD)for(const z of withAcc){if(lastP!=null&&lastP-z.p<6)col2++;else col2=0;lastP=z.p;
       const ax=x-.75-col2*1.15+(Object.values(shift).some(v=>v<0)?-HEADW:0),ay=yOf(z.p),g2=z.a===1?G.sharp:z.a===-1?G.flat:z.a===0?G.natural:null;
       const an=z.a===1?'sharp':z.a===-1?'flat':z.a===0?'natural':z.a===2?'dsharp':'dflat';out.glyph(SMUFL[an],ax-ACC_W[an]/2-(an==='dflat'?.4:0),ay,col,{cls:'acc'});void g2}
-    if(HD)for(const p of ps)out.glyph(e.dur==='w'?SMUFL.headWhole:e.dur==='h'?SMUFL.headHalf:SMUFL.headBlack,x+(shift[p]||0)-(e.dur==='w'?.08:0),yOf(p),col,{size:4*HEAD_K,cls:'head'});
+    if(HD)for(const p of ps)out.glyph(e.nov?SMUFL.headBlack:e.dur==='w'?SMUFL.headWhole:e.dur==='h'?SMUFL.headHalf:SMUFL.headBlack,x+(shift[p]||0)-(e.dur==='w'&&!e.nov?.08:0),yOf(p),col,{size:4*HEAD_K,cls:'head'});
     // dots
     col=lc('rhythm',col0);
-    if(e.dots&&RH)for(const p of ps){const yy=yOf(p%2===0?p+1:p);for(let k=0;k<e.dots;k++)out.push(`<path d="${circ(x+HEADW+.55+k*.55+(Object.values(shift).some(v=>v>0)?HEADW:0),yy,.2)}" fill="${col}"/>`)}
+    if(e.dots&&RH&&!e.nov)for(const p of ps){const yy=yOf(p%2===0?p+1:p);for(let k=0;k<e.dots;k++)out.push(`<path d="${circ(x+HEADW+.55+k*.55+(Object.values(shift).some(v=>v>0)?HEADW:0),yy,.2)}" fill="${col}"/>`)}
     // stem and flags
-    if(e.dur!=='w'&&RH){
+    if(e.dur!=='w'&&RH&&!e.nov){
       const sx=up?x+HEADW-.06:x+.06,y0=up?yOf(si.lo):yOf(si.hi);
       let y1=stem.end!=null?stem.end:(up?yOf(si.hi)-3.5:yOf(si.lo)+3.5);
       if(stem.end==null){if(up&&y1>top+2)y1=top+2;if(!up&&y1<top+2)y1=top+2} // stems reach the middle line
@@ -367,7 +375,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     addHit(out,x-.5,Math.min(yOf(si.hi),top)-.5,HEADW+1,Math.max(yOf(si.lo),top+4)-Math.min(yOf(si.hi),top)+1,s,bar.b,r.i);
   });
   // tuplet numbers over runs of tuplet notes (e.g. 3 over a triplet)
-  if(RH)for(let k=0;k<info.length;){const tp=info[k].e.tup;if(!tp){k++;continue}let j=k;while(j+1<info.length&&info[j+1].e.tup&&String(info[j+1].e.tup)===String(tp)&&j-k+1<tp[0])j++;
+  if(RH)for(let k=0;k<info.length;){const tp=info[k].e.tup;if(!tp||info[k].e.hide){k++;continue}let j=k;while(j+1<info.length&&info[j+1].e.tup&&String(info[j+1].e.tup)===String(tp)&&j-k+1<tp[0])j++;
     out.glyph(String(tp[0]).replace(/\d/g,d=>chr(SMUFL.tuplet0+ +d)),(info[k].x+info[j].x+HEADW)/2,top-1,colourOf(info[k].i),{anchor:'middle',size:3.2,cls:'tuplet'});k=j+1}
 }
 // a clef glyph: treble on the G line, bass on the F line, C clefs on their middle line; k < 1 for clef changes
@@ -399,7 +407,7 @@ function drawTies(fig,L,o,out,f){
   fig.staves.forEach((st,s)=>{
     const flat=[];for(let b=0;b<fig.bars;b++)(st.bars[b]||[]).forEach((e,i)=>flat.push({e,b,i}));
     flat.forEach((a,k)=>{
-      if(!a.e.notes)return;const nx=flat[k+1];
+      if(!a.e.notes||a.e.hide)return;const nx=flat[k+1];
       for(const n of a.e.notes){if(!n.tie)continue;
         const ea=L.events.find(z=>z.s===s&&z.b===a.b&&z.i===a.i);if(!ea)continue;
         const ck=(L.CM.ev[s][a.b]||[])[a.i]||st.clef,sy=L.systems[ea.sys],top=sy.staves[s].top,y=top+4-posOf(n,ck)/2;
@@ -413,6 +421,18 @@ function drawTies(fig,L,o,out,f){
       }
     });
   });
+}
+/* an answer sheet's printed rhythm (js/aural/sheet.js): events marked rhy on stave 0 are drawn as rhythm only, on one
+   line above the stave (heads, stems up, beams, flags, dots, ties, tuplet numbers), at their own place in the bar */
+function drawRhythmAbove(fig,L,o,out,P,use,line,text,f){
+  const st=fig.staves[0],RY=o.rhythmAbove===true?6:o.rhythmAbove;
+  const vb=st.bars.map(bar=>(bar||[]).map(e=>e.rhy?{dur:e.dur,dots:e.dots|0,tup:e.tup,notes:[{step:'B',oct:4,alter:0,tie:!!e.rtie}]}:e.rhyRest?{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true}:{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true}));
+  if(!vb.some(b=>b.some(e=>!e.hide)))return;
+  const vf={key:0,time:fig.time,times:fig.times,bars:fig.bars,staves:[{name:'',clef:'treble',bars:vb}]};
+  const VL={CM:clefMap(vf),systems:L.systems.map(sy=>Object.assign({},sy,{staves:[{top:sy.staves[0].top-RY}]})),events:L.events.filter(e=>e.s===0)};
+  const o2={marks:o.rhyMarks||null};
+  for(const sy of VL.systems)for(const bar of sy.bars)drawBar(vf,VL,sy,bar,0,o2,out,P,use,line,text,f);
+  drawTies(vf,VL,o2,out,f);
 }
 function drawGhost(fig,L,o,out,P,use,line,f){
   const g=o.ghost;let sy=null,bar=null;for(const s of L.systems){const b=s.bars.find(z=>z.b===g.b);if(b){sy=s;bar=b}}

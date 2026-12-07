@@ -18,15 +18,20 @@ const penKnown=()=>{try{return localStorage.getItem(PEN_KEY)==='1'}catch(_){retu
 // the nearest ancestor that scrolls vertically (the modal body, or the page)
 function scroller(el){for(let p=el.parentElement;p;p=p.parentElement){const cs=getComputedStyle(p);if(/(auto|scroll)/.test(cs.overflowY)&&p.scrollHeight>p.clientHeight+1)return p}return document.scrollingElement||document.documentElement}
 const inner=svg=>svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+const inkSVG=strokes=>strokes.map(s=>s.length===1?`<circle cx="${s[0][0]}" cy="${s[0][1]}" r=".12" fill="#1e3a8a"/>`:`<polyline points="${s.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#1e3a8a" stroke-width=".16" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
 function create(host,fig,o){
   o=o||{};const hint=o.hint||'a';
   const wrap=document.createElement('div');wrap.className='mpad';wrap.setAttribute('role','group');
-  wrap.setAttribute('aria-label','Writing area: write the figure with Apple Pencil, then press Check. More staves appear below as you write.');
+  wrap.setAttribute('aria-label',o.label||'Writing area: write the figure with Apple Pencil, then press Check. More staves appear below as you write.');
   host.appendChild(wrap);
-  let mw=0,sp=12,base=null,L=null,nExtra=1,strokes=[],meta=[],cur=null,curM=null,t0=0,penSeen=penKnown(),dpr=1,exEl=null;
+  let mw=0,sp=12,base=null,L=null,nExtra=1,strokes=[],meta=[],cur=null,curM=null,t0=0,penSeen=penKnown(),dpr=1,exEl=null,sheetSvg='';
   const cv=document.createElement('canvas'),cx=cv.getContext('2d');
   function layout(){
     const w=Math.max(300,host.clientWidth-2);
+    // a fixed answer sheet (o.sheet(width) -> {svg, L, sp}, js/aural/sheet.js): its bars are the layout, no extra room
+    if(o.sheet){const r=o.sheet(w);sp=r.sp;mw=w/sp;base=r.L;L=Object.assign({},base,{base:base.systems.length});exEl=null;sheetSvg=r.svg;
+      wrap.style.width=(base.W*sp).toFixed(1)+'px';wrap.innerHTML=r.svg.replace('class="mscore"','class="mscore" aria-hidden="true"');wrap.dataset.systems=L.systems.length;wrap.dataset.extra=0;
+      wrap.appendChild(cv);requestAnimationFrame(fit);return}
     // writing size: as big as fits the width and the screen height, 11–20 px per staff space (handwriting is bigger
     // than print); below 11 px the bars wrap onto more lines instead
     const nat=M.padLayout(fig,{hint}).L,availH=Math.max(260,innerHeight-(o.reserve||300));
@@ -45,6 +50,7 @@ function create(host,fig,o){
   }
   // ink in the last system -> one more below (and enough for strokes set from a draft)
   function grow(){
+    if(o.sheet)return false;
     const maxY=strokes.reduce((m,s)=>s.reduce((a,p)=>Math.max(a,p[1]),m),-1e9),n0=nExtra;
     while(nExtra<MAX_EXTRA&&maxY>=L.systems[L.systems.length-1].y){nExtra++;extra()}
     if(nExtra===n0)return false;
@@ -113,11 +119,13 @@ function create(host,fig,o){
     readAsync(){const ro={hint,headsOnly:!!o.headsOnly};return self.MusicSymNet?MusicSymNet.readInk(strokes,L,fig,ro):Promise.resolve(M.readInk(strokes,L,fig,ro))},
     // the student's writing as an SVG (their ink over the same staves, down to the last system written in), for the result
     snapshot(over){
+      if(o.sheet){const W=L.W,H=L.H,paths=inkSVG(strokes),marks=(over||[]).map(m=>`<circle cx="${m.x.toFixed(2)}" cy="${m.y.toFixed(2)}" r=".95" fill="none" stroke="${M.COL[m.status]||M.COL.ok}" stroke-width=".22" opacity=".9"/>`).join('');
+        return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${(W*10).toFixed(2)}" height="${(H*10).toFixed(2)}" style="width:100%;height:auto;max-width:${(W*16).toFixed(2)}px" role="img" aria-label="Your writing">${inner(sheetSvg)}<g>${paths}</g><g>${marks}</g></svg>`}
       const h2=hint==='c'?'b':hint,r=M.padLayout(fig,{hint:h2,maxW:mw*10,sp:10});
       const used=L.systems.reduce((k,sy,i)=>i>=L.base&&strokes.some(s=>s.some(p=>p[1]>=sy.y))?i-L.base+1:k,0);
       let body=inner(r.svg),H=r.L.H;
       if(used){const ex=M.padExtra(fig,r.L,used,{hint:h2,sp:10});body+=`<g transform="translate(0 ${r.L.H.toFixed(2)})">${inner(ex.svg)}</g>`;H+=ex.H}
-      const W=r.L.W,paths=strokes.map(s=>s.length===1?`<circle cx="${s[0][0]}" cy="${s[0][1]}" r=".12" fill="#1e3a8a"/>`:`<polyline points="${s.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#1e3a8a" stroke-width=".16" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+      const W=r.L.W,paths=inkSVG(strokes);
       const marks=(over||[]).map(m=>`<circle cx="${m.x.toFixed(2)}" cy="${m.y.toFixed(2)}" r=".95" fill="none" stroke="${M.COL[m.status]||M.COL.ok}" stroke-width=".22" opacity=".9"/>`).join('');
       return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${(W*10).toFixed(2)}" height="${(H*10).toFixed(2)}" style="width:100%;height:auto;max-width:${(W*16).toFixed(2)}px" role="img" aria-label="Your writing">${body}<g>${paths}</g><g>${marks}</g></svg>`;
     },

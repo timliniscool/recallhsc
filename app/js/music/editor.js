@@ -27,7 +27,9 @@ const T=e=>M.ticks(e);
 const barLen=(fig,b)=>fig.loose?1e9:M.barTicksAt(fig,b);
 const used=bar=>M.usedTicks(bar);
 const restsOf=t=>M.splitTicks(Math.round(t*1000)/1000).map(d=>({dur:d.dur,dots:d.dots,rest:true}));
-function trailingRestStart(bar){let i=bar.length;while(i>0&&bar[i-1].rest)i--;return i}
+// a rest the student may write over (not a printed one: lock)
+const freeRest=e=>e.rest&&!e.lock;
+function trailingRestStart(bar){let i=bar.length;while(i>0&&freeRest(bar[i-1]))i--;return i}
 // where a note entered "at the end" of bar b goes: after the last event while there is room, else over the bar's trailing
 // rests; -1 when the bar is full of notes
 function appendIndex(fig,s,b){
@@ -38,7 +40,7 @@ function appendIndex(fig,s,b){
 // room for writing at index i of bar b: the run of rests from i, plus the free space at the end if that run reaches it
 function roomAt(fig,s,b,i){
   const bar=fig.staves[s].bars[b];let r=0,k=i;
-  while(k<bar.length&&bar[k].rest){r+=T(bar[k]);k++}
+  while(k<bar.length&&freeRest(bar[k])){r+=T(bar[k]);k++}
   const toEnd=k===bar.length;if(toEnd)r+=Math.max(0,barLen(fig,b)-used(bar));
   return{room:Math.round(r*1000)/1000,toEnd,upto:k};
 }
@@ -47,7 +49,7 @@ const durText=t=>{const d=M.durOfTicks(Math.round(t*1000)/1000);return d?(d.dots
 // replace rests from index i (inside the room) with `evs`, refilling any part of a rest left over
 function putOverRests(bar,i,evs){
   const need=evs.reduce((a,e)=>a+T(e),0);let acc=0,k=i;
-  while(acc<need-EPS&&k<bar.length&&bar[k].rest){acc+=T(bar[k]);k++}
+  while(acc<need-EPS&&k<bar.length&&freeRest(bar[k])){acc+=T(bar[k]);k++}
   const left=acc-need;bar.splice(i,k-i,...evs,...(left>EPS?restsOf(left):[]));
 }
 // pieces of duration t carrying proto's notes (or a rest), tied together
@@ -94,6 +96,7 @@ function writeIn(fig,s,b,i,ev,o){
    removed; a note in the middle of a bar becomes a rest (nothing after it moves). */
 function remove(fig,s,b,i,n){
   const bar=fig.staves[s].bars[b],e=bar[i];if(!e)return{ok:false};
+  if(e.lock)return{ok:false,msg:'That’s printed on the sheet, so it stays.'};
   if(n!=null&&e.notes&&e.notes.length>1&&e.notes[n]){e.notes.splice(n,1);return{ok:true,sel:{s,b,i,n:Math.min(n,e.notes.length-1)}}}
   if(i===bar.length-1){
     bar.splice(i,1);
@@ -189,13 +192,20 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
 <div class="med-status" role="status" aria-live="polite"></div>`;
   host.appendChild(root);
   const score=root.querySelector('.med-score'),canvas=root.querySelector('.med-canvas'),status=root.querySelector('.med-status'),modeEl=root.querySelector('.med-mode'),bar=root.querySelector('.med-bar');
-  const say=t=>{status.textContent=t||''};
+  // after an edit to printed material is undone, that message stays (the edit's own message is dropped)
+  const say=t=>{if(st.kept){st.kept=false;return}status.textContent=t||''};
   // the toolbar sticks under the page header when the page itself scrolls, at the top of a scrolling sheet otherwise
   (function stickTop(){let p=host;while(p&&p!==document.body){const o=getComputedStyle(p).overflowY;if(o==='auto'||o==='scroll'){root.style.setProperty('--med-top','0px');return}p=p.parentElement}root.style.setProperty('--med-top','var(--top-h,0px)')})();
 
   /* ---------- history ---------- */
   const snap=()=>{st.hist.push(JSON.stringify({fig,cur:st.cur,last:st.last}));if(st.hist.length>200)st.hist.shift();st.fut=[]};
-  const changed=()=>{paint();opts.onChange&&opts.onChange(fig)};
+  /* printed material (an answer sheet's given notes, e.lock) never changes: a change that would alter it is undone.
+     lock all: as printed; pitch: the pitch (the value is the student's); rhythm: the value (the pitch is the student's) */
+  const lockSig=f=>JSON.stringify(f.staves.map(sv=>sv.bars.map(bar=>{let t=0;const o=[];for(const e of bar){if(e.lock)o.push([e.lock,t,e.lock!=='pitch'?[e.dur,e.dots|0,!!e.rest]:0,e.lock!=='rhythm'&&e.notes?e.notes.map(n=>n.step+n.oct+(n.alter|0)):0]);t=Math.round((t+T(e))*1000)/1000}return o})));
+  st.lockSig=lockSig(fig);st.safe=JSON.stringify(fig);
+  const changed=()=>{
+    if(lockSig(fig)!==st.lockSig){fig=JSON.parse(st.safe);if(st.sel&&!evAt(st.sel))st.sel=null;paint();say('That’s printed on the sheet, so it stays.');st.kept=true;setTimeout(()=>{st.kept=false});flash();return}
+    st.safe=JSON.stringify(fig);paint();opts.onChange&&opts.onChange(fig)};
   const restore=j=>{const o=JSON.parse(j);fig=o.fig;st.cur=o.cur||{s:0,b:0};st.last=o.last||null;if(st.sel&&!evAt(st.sel))st.sel=null};
   function undo(){if(!st.hist.length){say('Nothing to undo');return}st.fut.push(JSON.stringify({fig,cur:st.cur,last:st.last}));restore(st.hist.pop());changed();say('Undone')}
   function redo(){if(!st.fut.length){say('Nothing to redo');return}st.hist.push(JSON.stringify({fig,cur:st.cur,last:st.last}));restore(st.fut.pop());changed();say('Redone')}
@@ -235,7 +245,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     const w=Math.max(280,(score.clientWidth||host.clientWidth||800)-10);
     const coarse=matchMedia('(pointer:coarse)').matches,big=Math.min(innerWidth,innerHeight)>=600;
     const max=coarse&&big?21:innerWidth<600?14:17,min=coarse?14:11;
-    const nat=M.layout(fig,{openSlots:true,minBarW:18}).W;
+    const nat=M.layout(fig,{openSlots:true,minBarW:18,...(opts.render||{})}).W;
     return Math.max(min,Math.min(max,w/nat));
   }
   // room kept above and below the staves so the score never jumps as notes or the shadow go onto ledger lines
@@ -244,7 +254,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     const N=fig.staves.length;
     return{sp:st.sp,maxW:Math.max(280,(score.clientWidth||800)-10),fixed:true,openSlots:true,loose:!!fig.loose,minBarW:mode==='answer'?18:16,
       sel:st.sel?st.sel.s+':'+st.sel.b+':'+st.sel.i:null,label:'Figure being edited',top,gap:N>1?12:undefined,
-      ghost:{s:N-1,b:-1,pos:-7}}; // a ghost in no bar: draws nothing, keeps room for 3 ledger lines under the lowest stave
+      ghost:{s:N-1,b:-1,pos:-7},...(opts.render||{})}; // a ghost in no bar: draws nothing, keeps room for 3 ledger lines under the lowest stave
   }
   let lastSvg='';
   function paintScore(){
@@ -370,10 +380,10 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     const it=intent(h);if(!it)return;const s=h.s;
     if(it.k==='full'){say(`Bar ${h.b+1} is full. Tap a note to select it, or enter in the next bar.`);flash();return}
     if(it.k==='select'){const e=fig.staves[s].bars[h.b][it.i];const p=noteFor(s,h.b,it.i,h.pos);let n=e.notes.findIndex(m=>m.step===p.step&&m.oct===p.oct);
-      st.sel={s,b:h.b,i:it.i,n:n<0?0:n,explicit:n>=0&&e.notes.length>1};st.acc=null;paint();say('Selected '+M.eventLabel(e));return}
+      st.sel={s,b:h.b,i:it.i,n:n<0?0:n,explicit:n>=0&&e.notes.length>1};st.acc=null;paint();say(e.nov?`${M.pitchName(e.notes[0])} is printed: choose its value`:e.notes.some(m=>m.ph)?'The rhythm is printed: tap a line or space to give this note its pitch':'Selected '+M.eventLabel(e));return}
     if(it.k==='move'){const e=fig.staves[s].bars[h.b][it.i],n=e.notes[st.sel.n||0],p=noteFor(s,h.b,it.i,h.pos);
       if(n.step===p.step&&n.oct===p.oct){st.sel=null;paint();say('Back to entering');return}
-      snap();Object.assign(n,{step:p.step,oct:p.oct,alter:p.alter});e.notes.sort((a,c)=>M.dn(a)-M.dn(c));st.sel.n=e.notes.indexOf(n);changed();say('Moved to '+M.eventLabel(e));return}
+      snap();Object.assign(n,{step:p.step,oct:p.oct,alter:p.alter});delete n.ph;e.notes.sort((a,c)=>M.dn(a)-M.dn(c));st.sel.n=e.notes.indexOf(n);changed();say('Moved to '+M.eventLabel(e));return}
     if(it.k==='chord'){const b=it.b!=null?it.b:h.b,e=fig.staves[s].bars[b][it.i],p=noteFor(s,b,it.i,h.pos);
       if(e.notes.some(m=>m.step===p.step&&m.oct===p.oct)){say('That note is already in the chord');return}
       if(e.notes.length>=8){say('A chord holds up to 8 notes');return}
@@ -396,14 +406,14 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   function prevEvent(s,b,i){for(let bb=Math.min(b,fig.bars-1);bb>=0;bb--){const z=fig.staves[s].bars[bb];for(let k=(bb===b?i:z.length)-1;k>=0;k--)if(z[k].notes)return z[k]}return null}
   function rest(){
     const e=selEvent();
-    if(e){if(e.rest){say('Already a rest');return}snap();delete e.notes;e.rest=true;changed();say('Now a rest');return}
+    if(e){if(e.rest){say('Already a rest');return}if(e.lock){say('That’s printed on the sheet, so it stays.');flash();return}snap();delete e.notes;e.rest=true;changed();say('Now a rest');return}
     const p=caretTarget(fig,st.cur,grow);if(!p){say('All the bars are full.');flash();return}
     snapThen(()=>{if(p.grow){if(!addBar(fig))return false;const ok=enter({s:p.s,b:p.b,i:0},{rest:true});if(!ok){fig.bars--;fig.staves.forEach(x=>x.bars.pop())}return ok}return enter(p,{rest:true})});
   }
   function setDur(d,dots,tup){
     const e=selEvent();
     if(e){const nd={dur:d,dots:dots==null?0:dots,tup:tup===undefined?e.tup:tup};const f=clone(fig);const r=setDuration(f,st.sel.s,st.sel.b,st.sel.i,nd);
-      if(!r.ok){say(r.msg);flash();return}snap();const dl=f.staves[st.sel.s].bars[st.sel.b].length-fig.staves[st.sel.s].bars[st.sel.b].length;
+      if(!r.ok){say(r.msg);flash();return}{const z=f.staves[st.sel.s].bars[st.sel.b][st.sel.i];if(z)delete z.nov}snap();const dl=f.staves[st.sel.s].bars[st.sel.b].length-fig.staves[st.sel.s].bars[st.sel.b].length;
       if(st.last&&st.last.s===st.sel.s&&st.last.b===st.sel.b&&st.last.i>st.sel.i)st.last={...st.last,i:st.last.i+dl};fig=f;st.dur=nd.dur;st.dots=nd.dots;changed();say('Now '+M.eventLabel(selEvent()));return}
     st.dur=d;st.dots=dots==null?0:dots;if(tup!==undefined)st.tup=!!tup;paintBar();paintOverlayHover();say(durName(inputDur()));
   }
@@ -421,7 +431,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     const n=t.e.notes[t.n];snap();
     let p;if(kind==='semi')p=respell(n,d,fig.key);else if(kind==='oct')p={step:n.step,oct:n.oct+d,alter:n.alter};else{const q=M.fromDn(M.dn(n)+d);p={step:q.step,oct:q.oct,alter:M.keyMap(fig.key)[q.step]||0}}
     if(p.oct<0||p.oct>9){st.hist.pop();return}
-    Object.assign(n,p);t.e.notes.sort((a,c)=>M.dn(a)-M.dn(c));if(st.sel)st.sel.n=t.e.notes.indexOf(n);changed();say(M.eventLabel(t.e));
+    Object.assign(n,p);delete n.ph;t.e.notes.sort((a,c)=>M.dn(a)-M.dn(c));if(st.sel)st.sel.n=t.e.notes.indexOf(n);changed();say(M.eventLabel(t.e));
   }
   function interval(k,below){
     const t=target();if(!t||!t.e.notes){say('Enter or select a note first');return}if(t.e.notes.length>=8)return;
@@ -595,8 +605,8 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   paint();
   return{
     get fig(){return fig},
-    set(f){fig=M.normalise(f);st.sel=null;st.last=null;st.cur={s:0,b:0};st.hist=[];st.fut=[];st.sp=0;paint()},
-    replace(f){snap();fig=M.normalise(f);st.sel=null;st.last=null;st.sp=0;changed()},
+    set(f){fig=M.normalise(f);st.lockSig=lockSig(fig);st.safe=JSON.stringify(fig);st.sel=null;st.last=null;st.cur={s:0,b:0};st.hist=[];st.fut=[];st.sp=0;paint()},
+    replace(f){snap();fig=M.normalise(f);st.sel=null;st.last=null;st.sp=0;st.lockSig=lockSig(fig);changed()},
     paint,undo,redo,focus(){score.focus({preventScroll:true})},
     destroy(){removeEventListener('resize',onResize);root.remove()},
     _hit:hit,_tap:tapAt,_st:st,el:root,
