@@ -20,7 +20,8 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=t=>t*t*(3-2*t);
 const css=document.createElement('style');
 css.textContent='.view.fx4-leaving{display:block!important;position:fixed!important;left:0;right:0;z-index:5;pointer-events:none}'+
   '.fx4-dot{position:fixed;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;z-index:2147483646;pointer-events:none;box-shadow:0 0 12px 6px var(--accent,#0ea5e9),0 0 40px 18px rgba(255,255,255,.6)}'+
-  '.fx4-ghost{position:absolute;pointer-events:none;z-index:3;margin:0}';
+  '.fx4-ghost{position:absolute;pointer-events:none;z-index:3;margin:0}'+
+  'html.fx4-flying,html.fx4-flying body{overflow-x:clip}'; // nothing scrolls sideways while a page is in flight
 document.head.appendChild(css);
 
 /* ---------- singularity: Focus ---------- */
@@ -119,9 +120,9 @@ function fly(box,swap,back){
   const d=back?-1:1,T=900,E='cubic-bezier(.65,0,.35,1)';
   const plane='rotateX(42deg) translateZ(-520px)';
   const a=anim(g,[{transform:P+'translate3d(0,0,0)',opacity:1},{transform:P+'translate3d(0,0,0) '+plane,opacity:1,offset:.3},{transform:P+'translate3d(0,'+(-d*120)+'vh,0) '+plane,opacity:0}],{duration:T,easing:E,fill:'forwards'});
-  box.classList.add('fx4-fly');
+  box.classList.add('fx4-fly');document.documentElement.classList.add('fx4-flying');
   const b=anim(box,[{transform:P+'translate3d(0,'+(d*120)+'vh,0) '+plane,opacity:0},{transform:P+'translate3d(0,0,0) '+plane,opacity:1,offset:.68},{transform:P+'translate3d(0,0,0)',opacity:1}],{duration:T,easing:E});
-  return Promise.all([done(a),done(b)]).then(()=>{g.remove();box.classList.remove('fx4-fly');box.style.transformOrigin=''});
+  return Promise.all([done(a),done(b)]).then(()=>{g.remove();box.classList.remove('fx4-fly');document.documentElement.classList.remove('fx4-flying');box.style.transformOrigin=''});
 }
 // the Rubric guide: a different document (section) is a flight; the first render and re-renders of the same one aren't
 if(typeof self.renderGuide==='function'){const rg0=self.renderGuide;let last=null;
