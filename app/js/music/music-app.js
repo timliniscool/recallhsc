@@ -599,7 +599,7 @@ self.MusicImport={async open(file,done){
   };
   // re-preview only when the choice really changed (a number field also fires "change" when it loses focus)
   let lastKey='';const keyNow=()=>sel().join(',')+'|'+$('mxFrom').value+'|'+$('mxTo').value;
-  const later=()=>{if(keyNow()===lastKey)return;clearTimeout(tm);$("mxOk").disabled=true;tm=setTimeout(preview,300)};
+  const later=()=>{if(keyNow()===lastKey)return;clearTimeout(tm);gen++;$("mxOk").disabled=true;tm=setTimeout(preview,300)}; // gen++: a preview still running for the old choice can't turn Import back on
   $('mxBody').addEventListener('change',e=>{if(e.target.matches('[data-mx]'))return;later()});
   $('mxBody').addEventListener('input',e=>{if(e.target.type==='number')later()});
   $('mxOk').onclick=()=>{if(!fig)return;const keep=[...dlg.querySelectorAll('[data-mx]')];if(keep.length)fig.extras=fig.extras.filter((_,i)=>keep[i]&&keep[i].checked);close();done(fig)};
