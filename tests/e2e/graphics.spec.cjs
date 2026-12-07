@@ -195,3 +195,13 @@ test('High graphics: a page pours out of a point (genie) and the Rubric guide fl
   await page.evaluate(()=>setView('guide'));await page.locator('#gnav [data-g]').nth(0).click();
   expect(await page.locator('.fx4-ghost, #gmain.fx4-fly').count()).toBe(0);
 });
+
+test('the logo\'s caret blinks (opacity only); still with reduced motion and on Low graphics',async({page})=>{
+  await openApp(page);
+  const anim=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.brand .logo .caret')).animationName);
+  expect(await anim()).toBe('blink');
+  await page.evaluate(()=>setGfx('low'));expect(await anim()).toBe('none');
+  await page.evaluate(()=>{setGfx('medium');SET.reduce=true;applyA11y()});expect(await anim()).toBe('none');
+  // the favicon and app icons are unchanged files
+  expect(await page.evaluate(()=>document.querySelector('link[rel=icon]').getAttribute('href'))).toBe('icons/icon.svg');
+});

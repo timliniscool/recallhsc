@@ -151,6 +151,9 @@ body.side-anim.side-open .side{transition:transform var(--med) var(--ease)}
 .side-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 0 0 8px}
 .brand{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:600 var(--t5)/1 var(--sans);letter-spacing:-.02em}
 .brand .logo{display:block;width:20px;height:20px;border-radius:5px}
+/* the logo's caret blinks, like the cursor it is (opacity only); still with reduced motion and on Low graphics */
+.brand .logo .caret{animation:blink 1.1s steps(1) infinite}
+body.reduce .brand .logo .caret,body.gfx-low .brand .logo .caret{animation:none}
 .wm b{font-weight:600;color:var(--accent-ink)}
 .side-search{display:flex;align-items:center;gap:8px;width:100%;height:40px;margin:8px 0 4px;padding:0 10px;border:0;border-radius:var(--r2);background:none;color:var(--muted);font:500 var(--t4)/1 var(--sans);text-align:left}
 .side-search span{flex:1}
