@@ -7,7 +7,9 @@
    moving around inside the same session doesn't replay it (sessionStorage). Skipped only by an explicit choice:
    reduced motion (the device setting, or Settings), or lighter visuals switched on in Settings. Lighter visuals that a
    tablet gets by default, or that were switched on automatically, do NOT skip it. Also skipped for a deep link,
-   ?nointro and automated browsers; ?intro forces it. A tap, click or key skips it. decide() is pure and tested. */
+   ?nointro and automated browsers; ?intro forces it. A tap, click or key skips it. decide() and deepLink() are pure
+   and tested. The app writes the open page into the address (#guide, #stats, the add-on's #mguide and #aural), so a
+   launch on one of those is a launch, not a deep link; so is the old music site's redirect (?music=1). */
 (function(){
 'use strict';
 const NS='essayRecall2.',SEEN=NS+'introShown';
@@ -16,7 +18,13 @@ function decide(o){
   if(o.reduce||o.liteChosen||o.deep||o.webdriver)return false;
   return !o.shownThisSession;
 }
-self.RecallIntro={decide};
+// the app's own pages (VIEWS in js/boot.js, and the Music add-on's), which boot.js keeps in the address
+const VIEW_HASH=/^#(mem|guide|stats|mguide|aural)$/;
+function deepLink(search,hash){
+  const q=String(search||'').replace(/^\?/,'').split('&').filter(p=>p&&!/^(intro|music)(=|$)/.test(p));
+  return q.length>0||(String(hash||'').length>1&&!VIEW_HASH.test(hash));
+}
+self.RecallIntro={decide,deepLink};
 const el=document.getElementById('intro');if(!el)return;
 const get=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 let shown=false;try{shown=sessionStorage.getItem(SEEN)==='1';sessionStorage.setItem(SEEN,'1')}catch(_){}
@@ -24,7 +32,7 @@ const q=location.search,force=/[?&]intro(=|&|$)/.test(q);
 let set={};try{set=JSON.parse(get(NS+'settings')||'{}')||{}}catch(_){}
 const reduce=set.reduce===true||(set.reduce!==false&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const liteChosen=set.lite===true; // only the student's own choice; not the tablet default, not auto-lite
-const deep=(!!q&&!force)||location.hash.length>1;
+const deep=deepLink(q,location.hash);
 if(!decide({force,reduce,liteChosen,deep,webdriver:!!navigator.webdriver,shownThisSession:shown})){el.remove();return}
 const root=document.documentElement;
 // the wordmark, one letter at a time ("HSC" in the accent, as in the header)
