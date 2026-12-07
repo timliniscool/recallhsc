@@ -158,3 +158,5 @@ body.view-aural .mem-item{display:none}
   .au-htable th:nth-child(3),.au-htable td:nth-child(3){display:none}
 }
 :root.dark .au-card{border-color:var(--line-2)}
+/* Don stays out of the way of the answer sheet (the hand rests bottom-left while writing) */
+body:has(#dsArea .mpad:not([hidden])) .pet{display:none}
