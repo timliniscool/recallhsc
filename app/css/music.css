@@ -415,3 +415,11 @@ body.music-on.hw:not(.figtask) #tools .kbonly{display:none}
   html body.music-on.hw .hwbar #hwDone{margin-left:auto}
 }
 .flearn-rows{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:4px}.flearn-rows li{font:400 15px/1.4 var(--sans,system-ui)}.flearn-rows li.ok b{color:#16a34a}.flearn-rows li.bad b{color:#dc2626}
+/* a figure task with handwriting on: the main site moves the dock above the paper (app.css, body.hw); a figure keeps it
+   as a sticky bar at the bottom, so its Undo, Clear and Check stay on screen under the writing pad (as on the music site) */
+body.hw.figtask .center>.where{order:0}
+body.hw.figtask .center>.dock{order:0;position:sticky!important;bottom:0;margin:0 calc(-1 * var(--gut));padding:10px max(var(--gut),calc((100% - var(--canvas)) / 2 + var(--gut))) calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+body.hw.figtask .center>.dock #btnCheck{display:none}
+body.hw.figtask #tools{margin:0;padding:0}
+/* the Music HSC guide's 3D move to the next document (js/fx4.js) never makes the page scroll sideways */
+#viewMguide{overflow-x:clip}

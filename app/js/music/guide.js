@@ -314,8 +314,9 @@ function go(id,then){
   const swap=()=>{paint();if(!then)scrollTo({top:0,behavior:'auto'})};
   // to another document: the 3D flythrough on High graphics (js/fx4.js; it just swaps when effects are off)
   const body=$('hgBody');
-  if(self.FX4&&body)FX4.fly(body,swap,back);else swap();
-  if(then)requestAnimationFrame(then);
+  const p=self.FX4&&body?FX4.fly(body,swap,back):(swap(),null);
+  // a search hit: scroll to it once the new document has landed (during the move it's still off to one side)
+  if(then){if(p&&p.then)p.then(()=>requestAnimationFrame(then));else requestAnimationFrame(then)}
 }
 function onClick(e){
   const pb=e.target.closest('[data-play]');if(pb){const f=pb.closest('.hgscore');if(f)play(f);return}
