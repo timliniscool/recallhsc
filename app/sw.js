@@ -23,7 +23,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='aef3220d2318';
+const ASSET_HASH='a62436efbb3d';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -57,7 +57,7 @@ const PRECACHE=[
   'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js','js/music/calib.js',
   'js/music/guide.js','js/music/guide-docs.json',
   'js/music/score.js','js/music/vrv.js','js/music/vrv.worker.js','js/vendor/tiny-inflate/tiny-inflate.js',
-  'css/aural.css','js/aural/melody.js','js/aural/notation.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
+  'css/aural.css','js/aural/melody.js','js/aural/notation.js','js/aural/sheet.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',

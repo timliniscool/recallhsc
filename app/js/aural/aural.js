@@ -17,7 +17,7 @@
                    when leaving */
 (function(){
 'use strict';
-const M=self.RecallMusic,A=self.RecallAural,S=self.AuralSound;
+const M=self.RecallMusic,A=self.RecallAural,S=self.AuralSound,SH=self.RecallAural.sheet;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const store={get(k){try{return JSON.parse(localStorage.getItem('essayRecall2m.'+k))}catch(_){return null}},set(k,v){try{localStorage.setItem('essayRecall2m.'+k,JSON.stringify(v))}catch(_){}}};
@@ -174,11 +174,7 @@ function build(){
 <section class="au-panel" role="tabpanel" id="au-dict" hidden>
 <div class="au-libh" id="dsLibH" hidden></div>
 <p class="au-offline" id="dsOffline" hidden>This excerpt needs the internet: its recording streams each time and isn’t stored on the device. Practice dictation works offline.</p>
-<div class="au-given">
-<div class="au-card au-given-s"><p class="au-given-h">Starting notes</p><div class="au-score" id="dsGiven"></div></div>
-<dl class="au-facts" id="dsFacts"></dl>
-</div>
-<div class="au-steps">
+<div class="au-steps au-steps-top">
 <button type="button" class="btn" id="dsRef" data-play>Key chord &amp; first note</button>
 <button type="button" class="btn primary" id="dsPlay" data-play><span id="dsPlayL">Play</span></button>
 <span class="spacer"></span>
@@ -186,10 +182,12 @@ function build(){
 </div>
 <p class="au-status" id="dsStatus" role="status" aria-live="polite"></p>
 <div class="au-ans" id="dsAns">
-<div class="au-ans-h"><b>Your answer</b><span class="spacer"></span><div class="seg au-seg" role="radiogroup" aria-label="Answer by" id="dsMode"><button type="button" role="radio" data-in="write">✎ Write</button><button type="button" role="radio" data-in="tap">Tap notes</button></div></div>
-<div class="au-area" id="dsArea"></div>
-<div class="au-foot" id="dsFoot"></div>
+<div class="au-wide au-wide-text"><div class="au-sheet-h"><div class="au-sheet-t"><h2 class="au-h2" id="dsSheetT">Answer sheet</h2><p class="au-facts" id="dsFacts"></p></div></div>
+<p class="au-quiet" id="dsQuiet" hidden></p></div>
+<div class="au-tools au-wide au-wide-text" id="dsFoot"></div>
+<div class="au-area au-wide" id="dsArea"></div>
 </div>
+<div id="dsConf"></div>
 <div id="dsRes"></div>
 </section>
 
@@ -215,11 +213,18 @@ function build(){
   $('dsRef').onclick=()=>toggle('dsRef',()=>playEv(keyEvents(DS.mel),{voice:SET.tone==='voice'},'dsRef'));
   $('dsPlay').onclick=()=>{if(DS.exam){stopExam();return}if(busy==='dsPlay'){stopAll();return}dictPlay()};
   $('dsNew').onclick=()=>{stopAll();if(DS.src==='lib')libStep(1,true);else newDict()};
-  $('dsMode').addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b||b.dataset.in===SET.input)return;SET.input=b.dataset.in;saveSet();answerArea()});
+  stickWatch($('dsFoot'));
   addEventListener('online',()=>offlineNote());addEventListener('offline',()=>offlineNote());
   paintSet();
   newSing();
   tab(TAB);
+}
+// a sticky bar gets its background only while it is stuck under the page header
+function stickWatch(el){
+  if(!el||!self.IntersectionObserver)return;
+  const s=document.createElement('div');s.className='au-sentinel';s.setAttribute('aria-hidden','true');el.before(s);
+  const top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h'))||0;
+  new IntersectionObserver(([e])=>el.classList.toggle('stuck',!e.isIntersecting&&e.boundingClientRect.top<top+2),{rootMargin:`-${top+1}px 0px 0px 0px`}).observe(s);
 }
 // a second tap on a playing button stops it
 function toggle(id,fn){if(busy===id){stopAll();return}fn()}
@@ -372,13 +377,14 @@ function keyName(e){const t=tonicOf(e);const n=t.step+(t.alter===1?'♯':t.alter
 const srcLine=e=>{const work=e.work||e.title,bits=[e.performer,e.instrument&&e.instrument.toLowerCase()].filter(Boolean);return`${e.composer&&!work.startsWith(e.composer)?e.composer+', ':''}${work}${bits.length?' · '+bits.join(', '):''}`};
 
 /* ---------- dictation (excerpts and practice) ---------- */
-const mkState=src=>({src,mel:null,plays:0,ed:null,pad:null,res:null,got:null,read:null,draft:null,exam:null,showSrc:false});
+const mkState=src=>({src,mel:null,plays:0,ed:null,pad:null,res:null,got:null,conf:null,marked:null,draft:null,exam:null,showSrc:false,sheet:null});
 const STATES={lib:mkState('lib'),gen:mkState('gen')};
 let DS=STATES.lib;
 // keep an answer in progress when switching tabs
 function parkDict(){
   const d=DS;stopAll();if(d.exam)stopExam();
-  if(d.pad&&d.pad.hasInk())d.draft={k:'write',v:d.pad.strokes.map(s=>s.slice())};
+  if(d.pad&&d.pad.hasInk())d.draft={k:'write',v:d.pad.strokes.map(s=>s.slice()),m:(d.pad.meta||[]).map(m=>m?m.slice():null)};
+  else if(d.conf&&d.ed)d.conf.read=M.clone(d.ed.fig);
   else if(d.ed)d.draft={k:'tap',v:M.clone(d.ed.fig)};
   clearAnswer(d);
 }
@@ -415,21 +421,13 @@ function newDict(){
   Object.assign(st,mkState('gen'),{mel:Object.assign(A.generate(Object.assign(genOpts('dict'),self.__AURAL_SEED__!=null?{seed:self.__AURAL_SEED__+1}:{})),{src:'gen'})});
   if(DS===st)renderDict();
 }
-function givenFig(mel){
-  // the first notes the student is given (none: just the clef, key and time)
-  const f=M.clone(mel.fig),n=mel.src==='lib'?mel.given:1;
-  const staves=f.staves.map(st=>{let left=n;const bars=[];for(const bar of st.bars){if(left<=0)break;const keep=[];for(const e of bar){if(left<=0)break;keep.push(e);if(!e.rest&&!e.notes[0].tie)left--}bars.push(keep)}
-    if(!bars.length)bars.push([]);return{name:st.name,clef:st.clef,bars}});
-  const nb=Math.max(...staves.map(s=>s.bars.length));staves.forEach(s=>{while(s.bars.length<nb)s.bars.push([])});
-  return M.normalise({id:'augiven',key:f.key,time:f.time,bars:nb,group:f.staves.length>1?'bracket':'none',staves});
-}
+// the answer sheet of a melody (js/aural/sheet.js): the library's blank sheet, or (practice) the first note given
+const planOf=mel=>mel.P||(mel.P=SH.plan(mel.src==='lib'?mel.entry:null,mel.fig,{pickup:mel.pickup}));
 function renderDict(){
-  const d=DS,mel=d.mel;if(!mel)return;
-  $('dsRes').innerHTML='';$('dsAns').hidden=!!d.res;$('dsStatus').textContent='';
+  const d=DS,mel=d.mel;if(!mel)return;planOf(mel);
+  $('dsRes').innerHTML='';$('dsConf').innerHTML='';$('dsAns').hidden=!!(d.res||d.conf);$('dsStatus').textContent='';
   paintLibHead();offlineNote();paintFacts();paintPlays();
-  const g=givenFig(mel),first=mel.fig.staves[0].bars.flat().find(e=>!e.rest);
-  engrave($('dsGiven'),g,`Starting notes: ${mel.name}, ${timeStr(mel)}${g.staves[0].bars.flat().length&&first?', first note '+M.pitchName(first.notes[0]):''}`,{width:mel.given>3?520:300,maxScale:1.9});
-  if(d.res)showResult(d.res,d.got,d.ink);else answerArea();
+  if(d.res)showResult(d.res,d.got);else if(d.conf)showConfirm();else answerArea();
 }
 function paintLibHead(){
   const el=$('dsLibH');if(DS.src!=='lib'){el.hidden=true;return}
@@ -445,16 +443,22 @@ function offlineNote(failed){
   const el=$('dsOffline');if(!el)return;
   el.hidden=!(DS.src==='lib'&&(failed||navigator.onLine===false));
 }
+// the sheet's header: "8 bars + upbeat · 6 playings", the tempo; one quiet line for what the sheet doesn't show
 function paintFacts(){
-  const m=DS.mel;if(!m)return;
-  const first=m.fig.staves[0].bars.flat().find(e=>!e.rest),n=first&&first.notes[0],tName=n?n.step+(n.alter===1?'♯':n.alter===-1?'♭':''):'';
-  const facts=[['Key',m.name],['Time',timeStr(m)]];
-  if(m.src==='lib'){if(m.entry.tempo)facts.push(['Tempo',m.entry.tempo]);facts.push(['Starting notes',m.given?`the first ${m.given>1?m.given+' notes':'note'} (given)`:'none: just the clef, key and time'])}
-  else{facts.push(['Tempo',`${beatSym(m)} = ${tempoOf(m)}`]);if(n)facts.push(['Starts on',`${tName} (${A.degName(m.degrees[0])})`])}
-  facts.push(['Length',`${LEN_NAME[lenClass(m)]} · ${m.bars} bars${m.pickup?' + upbeat':''} · ${playsOf(m)} playings`]);
-  if(m.fig.staves.length>1)facts.push(['Parts',m.fig.staves.length+' (outer voices)']);
-  $('dsFacts').innerHTML=facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
+  const m=DS.mel;if(!m)return;const P=planOf(m);
+  const bars=`${P.shown} bar${P.shown===1?'':'s'}${P.pickup?' + upbeat':''}`;
+  const bits=[LEN_NAME[lenClass(m)],bars,`${playsOf(m)} playings`];
+  if(m.src==='lib'){if(m.entry.tempo)bits.push(m.entry.tempo)}
+  else bits.push(m.name,`${beatSym(m)} = ${tempoOf(m)}`);
+  if(m.fig.staves.length>1)bits.push(`${m.fig.staves.length} parts`);
+  $('dsFacts').innerHTML=bits.map(b=>`<span>${esc(b)}</span>`).join('<span class="au-dot" aria-hidden="true">·</span>');
+  const q=[];
+  if(!P.time)q.push('Time signature not given.');
+  if(P.extra&&m.fig.staves.length===1)q.push(`The teacher’s sheet also prints ${extraText(P.extra)} (not shown yet).`);
+  $('dsQuiet').hidden=!q.length;$('dsQuiet').textContent=q.join(' ');
 }
+// "bass line (low strings)" -> "a bass line (low strings)"
+const extraText=x=>{const t=String(x).split(/\s*\+\s*/)[0].split(' (')[0].trim(),last=t.split(/\s+/).pop();return/^(a|an|the|two|three|four)\b/i.test(t)||(/s$/.test(last)&&!/ss$/.test(last))?t:(/^[aeiou]/i.test(t)?'an ':'a ')+t};
 const maxPlays=()=>SET.play==='free'?Infinity:playsOf(DS&&DS.mel);
 function paintPlays(){
   const d=DS,b=$('dsPlay');if(!b||!d.mel)return;
@@ -506,75 +510,149 @@ async function runExam(){
   const c=$('dsCheck');if(c)c.focus({preventScroll:true});
 }
 function stopExam(){const d=DS;if(d.exam){d.exam.stop=true;d.exam=null}stopAll();paintPlays();$('dsStatus').textContent='Exam stopped. Check your answer, or open the excerpt again for a new attempt.'}
-const hasAnswer=d=>{d=d||DS;return!!(d.pad&&d.pad.hasInk())||!!(d.ed&&M.noteCount(d.ed.fig)>M.noteCount(givenOnly(d.mel)))||!!d.draft};
-function givenOnly(mel){const b=M.blankOf(mel.fig),g=givenFig(mel);g.staves.forEach((st,s)=>st.bars.forEach((bar,i)=>{if(b.staves[s]&&b.staves[s].bars[i])b.staves[s].bars[i]=M.clone(bar)}));return b}
+const hasAnswer=d=>{d=d||DS;return!!(d.pad&&d.pad.hasInk())||!!(d.ed&&!d.conf&&d.mel&&M.noteCount(d.ed.fig)>M.noteCount(SH.prefill(planOf(d.mel))))||!!d.draft};
 function clearAnswer(d){d=d||DS;if(d.ed){d.ed.destroy();d.ed=null}if(d.pad){d.pad.destroy();d.pad=null}if(d===DS){const a=$('dsArea');if(a)a.innerHTML='';const f=$('dsFoot');if(f)f.innerHTML=''}}
+// the sheet drawn for the pad at the area's width (kept for reading the ink: its bars are the layout's)
+function sheetFor(d,w){const r=SH.draw(planOf(d.mel),{width:w,label:'Answer sheet'});d.sheet=r;return r}
+// the wide sheet's width (measured, as the answer area may be hidden)
+function wideW(){const p=$('au-dict'),t=document.createElement('div');t.className='au-wide';t.style.height='0';p.appendChild(t);const w=t.clientWidth;t.remove();return Math.max(300,(w||760)-2)}
+const sheetW=()=>{const a=$('dsArea');return a&&a.clientWidth?Math.max(300,a.clientWidth-2):wideW()};
+// the tap editor drawn like the sheet: the same bars on each line, numbered, no time signature where none is printed
+function edRender(d){const P=planOf(d.mel),r=SH.draw(P,{width:sheetW()});return{breaks:r.breaks,noTime:!P.time,barLabels:b=>P.label(b),minBarW:22,tight:true,room:()=>({above:7.5,below:6.5,between:10}),sysGap:1}}
 function answerArea(){
-  const d=DS;clearAnswer(d);if(!d.mel||d.res)return;
-  const area=$('dsArea'),fig=d.mel.fig;
-  $('dsMode').querySelectorAll('[data-in]').forEach(b=>{const on=b.dataset.in===SET.input;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on))});
+  const d=DS;clearAnswer(d);if(!d.mel||d.res||d.conf)return;
+  const area=$('dsArea'),P=planOf(d.mel);
   const draft=d.draft;d.draft=null;
+  const other=SET.input==='tap'?'write':'tap';
+  const sw=`<button type="button" class="btn small" id="dsSwitch" aria-label="${other==='tap'?'Answer by tapping notes instead':'Answer by writing instead'}">${other==='tap'?'Tap notes instead':'Write instead'}</button>`;
   if(SET.input==='tap'){
-    // the given notes are already there
-    d.ed=M.createEditor(area,{fig:draft&&draft.k==='tap'?draft.v:givenOnly(d.mel),mode:'answer'});
-    $('dsFoot').innerHTML=`<span class="au-note">The given notes are filled in. Tap the rest in (pick a note value, then tap the stave), then check.</span><span class="spacer"></span><button type="button" class="btn primary" id="dsCheck">Check</button>`;
+    // the given material is already there, locked; printed heads wait for a value, printed rhythm for a pitch
+    d.ed=M.createEditor(area,{fig:draft&&draft.k==='tap'?draft.v:SH.prefill(P),mode:'answer',render:edRender(d)});
+    $('dsFoot').innerHTML=`<span class="au-note">Pick a note value, then tap the stave. The printed notes are fixed.</span><span class="spacer"></span>${sw}<button type="button" class="btn primary" id="dsCheck">Check</button>`;
   }else{
-    d.pad=self.MusicPad?MusicPad.create(area,fig,{hint:'a',reserve:420}):null;
-    if(d.pad&&draft&&draft.k==='write')d.pad.setStrokes(draft.v);
-    $('dsFoot').innerHTML=`<button type="button" class="btn small" id="dsUndo">↶ Undo</button><button type="button" class="btn small" id="dsErase" aria-pressed="false">Eraser</button><button type="button" class="btn small" id="dsClear">Clear</button><span class="au-note">${self.RecallPen?'':'Write with Apple Pencil, a stylus or your finger. '}Write every note, the given ones too.</span><span class="spacer"></span><button type="button" class="btn primary" id="dsCheck">Check</button>`;
+    d.pad=self.MusicPad?MusicPad.create(area,SH.write(P),{hint:'a',sheet:w=>sheetFor(d,w),label:'Answer sheet: write the melody with Apple Pencil, then press Check.'}):null;
+    if(d.pad&&draft&&draft.k==='write')d.pad.setStrokes(draft.v,draft.m);
+    $('dsFoot').innerHTML=`<button type="button" class="btn small" id="dsUndo">Undo</button><button type="button" class="btn small" id="dsErase" aria-pressed="false">Eraser</button><button type="button" class="btn small" id="dsClear">Clear</button><span class="spacer"></span>${sw}<button type="button" class="btn primary" id="dsCheck">Check</button>`;
     $('dsUndo').onclick=()=>d.pad&&d.pad.undo();$('dsClear').onclick=()=>d.pad&&d.pad.clear();
-    $('dsErase').onclick=e=>{const x=e.currentTarget,on=x.getAttribute('aria-pressed')!=='true';x.setAttribute('aria-pressed',String(on));x.classList.toggle('primary',on);x.textContent=on?'Eraser on':'Eraser';d.pad&&d.pad.setEraser&&d.pad.setEraser(on)};
+    $('dsErase').onclick=e=>{const x=e.currentTarget,on=x.getAttribute('aria-pressed')!=='true';x.setAttribute('aria-pressed',String(on));x.classList.toggle('on',on);x.textContent=on?'Eraser on':'Eraser';d.pad&&d.pad.setEraser&&d.pad.setEraser(on)};
   }
+  $('dsSwitch').onclick=()=>{const k=SET.input==='tap'?'tap':'write';if(hasAnswer(d)&&!confirm('Switch and start this answer again?'))return;d.draft=null;SET.input=other;saveSet();void k;answerArea()};
   $('dsCheck').onclick=check;
 }
 let reading=false;
 async function check(){
   const d=DS;if(reading||!d.mel)return;
-  const exp=d.mel.fig;let got,ink=null;d.take=null;
-  if(SET.input==='tap'){if(!d.ed)return;got=d.ed.fig}
-  else{
-    if(!d.pad||!d.pad.hasInk()){if(self.toast)toast('Write the melody first');return}
-    const b=$('dsCheck');reading=true;b.disabled=true;b.textContent='Reading…';
-    let rd;try{rd=await d.pad.readAsync()}catch(e){rd=d.pad.read()}finally{reading=false;if(b.isConnected){b.disabled=false;b.textContent='Check'}}
-    if(DS!==d)return;
-    got=rd.fig;d.read=rd;
-    const am=M.attemptMarks(exp,got);ink=d.pad.snapshot((rd.overlay||[]).map(o=>Object.assign({},o,{status:am[o.s+':'+o.b+':'+o.i]||'extra'})));
-    // the writing itself, kept until the result is left, so it can be saved for training the reader
-    const L=d.pad.layout;
-    d.take={figure:exp,read:got,strokes:d.pad.strokes.map(s=>s.slice()),pen:(d.pad.meta||[]).map(m=>m?m.slice():null),
-      layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
-  }
+  const P=planOf(d.mel);d.take=null;
+  if(SET.input==='tap'){if(!d.ed)return;markIt(d,d.ed.fig,null);return}
+  if(!d.pad||!d.pad.hasInk()){if(self.toast)toast('Write the melody first');return}
+  const b=$('dsCheck');reading=true;b.disabled=true;b.textContent='Reading…';
+  // stems written on printed heads are read first (and taken out); the rest is read as usual, then the printed
+  // material is put back where it was printed
+  const strokes=d.pad.strokes.map(s=>s.slice()),S=d.sheet,hv=SH.headValues(strokes,P,S),rest=strokes.filter((_,i)=>!hv.used.has(i));
+  // each bar's writing is as long as the bar less what is printed (a printed head's value is written as a stem only)
+  const W=SH.write(P),ro={hint:'a',barTicks:(s,b)=>SH.writtenTicks(P,W,s,b)};
+  let rd;try{rd=self.MusicSymNet?await MusicSymNet.readInk(rest,d.pad.layout,W,ro):M.readInk(rest,d.pad.layout,W,ro)}catch(e){rd=M.readInk(rest,d.pad.layout,W,ro)}finally{reading=false;if(b.isConnected){b.disabled=false;b.textContent='Check'}}
+  if(DS!==d)return;
+  const got=SH.merge(P,S,rd,hv);
+  const L=d.pad.layout;
+  d.conf={read:got,first:M.clone(got),notes:rd.notes||[],strokes,pen:(d.pad.meta||[]).map(m=>m?m.slice():null),ink:d.pad.snapshot(),sheet:{breaks:S.breaks,barW:S.barW,sp:S.sp,width:S.width},
+    layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
+  if(d.exam){d.exam.stop=true;d.exam=null}
+  stopAll();clearAnswer(d);$('dsAns').hidden=true;paintPlays();
+  showConfirm();
+}
+/* "This is what I read": the reading drawn in the sheet's bars under each line of the writing, and the tap editor with
+   the reading to fix a misread (the printed notes locked). Nothing is marked until "Mark it". */
+function confSvg(d,fig){
+  const P=planOf(d.mel),c=d.conf,s=c.sheet;
+  const r=SH.draw(P,{width:s.width,breaks:s.breaks,barW:s.barW,sp:s.sp,read:fig,label:'What was read'});
+  const ink=c.ink.replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,''),body=r.svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+  const L=r.L,W=L.W,out=[];let y=0;const lab=(t,yy)=>`<text x="${(W-.4).toFixed(2)}" y="${(yy+1.5).toFixed(2)}" font-size="1.15" text-anchor="end" font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="#64748b">${t}</text>`;
+  L.systems.forEach((sy,i)=>{const nx=L.systems[i+1],y0=sy.y,y1=nx?nx.y:L.H,h=y1-y0;
+    out.push(`<g transform="translate(0 ${(y-y0).toFixed(2)})"><svg x="0" y="${y0.toFixed(2)}" width="${W.toFixed(2)}" height="${h.toFixed(2)}" viewBox="0 ${y0.toFixed(2)} ${W.toFixed(2)} ${h.toFixed(2)}" overflow="hidden">${ink}</svg></g>`+lab('Your writing',y));y+=h;
+    out.push(`<rect x="0" y="${y.toFixed(2)}" width="${W.toFixed(2)}" height="${h.toFixed(2)}" fill="#f3f6fb"/><g transform="translate(0 ${(y-y0).toFixed(2)})"><svg x="0" y="${y0.toFixed(2)}" width="${W.toFixed(2)}" height="${h.toFixed(2)}" viewBox="0 ${y0.toFixed(2)} ${W.toFixed(2)} ${h.toFixed(2)}" overflow="hidden">${body}</svg></g>`+lab('What I read',y));y+=h;
+    if(nx)out.push(`<line x1="0" x2="${W.toFixed(2)}" y1="${(y-.05).toFixed(2)}" y2="${(y-.05).toFixed(2)}" stroke="#d5dbe5" stroke-width=".08"/>`)});
+  return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore au-cmp-svg" viewBox="0 0 ${W.toFixed(2)} ${y.toFixed(2)}" width="${(W*s.sp).toFixed(1)}" style="width:100%;height:auto;max-width:${(W*s.sp).toFixed(1)}px" role="img" aria-label="Your writing, each line followed by what was read">${out.join('')}</svg>`;
+}
+function showConfirm(){
+  const d=DS,c=d.conf;if(!c)return;const P=planOf(d.mel);
+  const again=!!d.res;
+  $('dsConf').innerHTML=`<section class="au-conf" aria-labelledby="dsConfT">
+<div class="au-conf-h au-wide au-wide-text"><div><h2 class="au-h2" id="dsConfT">This is what I read</h2><p class="au-note">Check it against your writing, line by line. If I misread a note, fix it below: a fix here is never marked as your mistake.</p></div>
+<div class="au-conf-b"><button type="button" class="btn" id="dsBack">${again?'Back to the marks':'Back to writing'}</button><button type="button" class="btn primary" id="dsMark">${again?'Mark it again':'Mark it'}</button></div></div>
+${c.notes&&c.notes.length?`<p class="au-note au-wide au-wide-text">${c.notes.map(esc).join(' ')}</p>`:''}
+<div class="au-cmp au-wide" id="dsCmp">${confSvg(d,c.read)}</div>
+<div class="au-wide au-wide-text"><h3 class="au-h3">Fix a misread</h3>
+<p class="au-note">Tap a note to select it, then change it with the buttons, or tap the stave to add one. The printed notes are fixed.</p></div>
+<div class="au-wide" id="dsFix"></div>
+<div class="au-conf-f au-wide au-wide-text"><button type="button" class="btn" id="dsBack2">${again?'Back to the marks':'Back to writing'}</button><button type="button" class="btn primary" id="dsMark2">${again?'Mark it again':'Mark it'}</button></div></section>`;
+  d.ed=M.createEditor($('dsFix'),{fig:c.read,mode:'answer',render:edRender(d),onChange:f=>{c.read=M.clone(f);$('dsCmp').innerHTML=confSvg(d,c.read)}});
+  $('dsBack').onclick=()=>{if(d.ed){d.ed.destroy();d.ed=null}
+    if(again){c.read=M.clone(d.got);$('dsConf').innerHTML='';renderDict();return}
+    // back to the pad with the writing as it was
+    d.draft={k:'write',v:c.strokes,m:c.pen};d.conf=null;$('dsConf').innerHTML='';$('dsAns').hidden=false;answerArea();$('dsStatus').textContent='Back to your writing.'};
+  $('dsMark').onclick=()=>{const got=M.clone(d.ed.fig);if(d.ed){d.ed.destroy();d.ed=null}markIt(d,got,c)};
+  $('dsBack2').onclick=()=>$('dsBack').click();$('dsMark2').onclick=()=>$('dsMark').click();
+  $('dsStatus').textContent='Read. Check what I read, then Mark it.';
+  void P;
+}
+// mark the answer (tapped, or the confirmed reading of the writing); a second marking (after fixing a misread)
+// replaces the first in the progress and history
+function markIt(d,got,c){
+  const exp=d.mel.fig,P=planOf(d.mel),res=SH.mark(P,got);
   if(d.exam){d.exam.stop=true;d.exam=null}
   stopAll();
-  const res=M.match(exp,got);d.res=res;d.got=got;d.ink=ink;
-  if(d.take){if(ink)Object.assign(d.take,{pct:res.pct,src:d.src==='lib'?{lib:d.mel.entry.id,n:d.mel.entry.n}:{practice:d.mel.level,key:d.mel.name},created:new Date().toISOString()});else d.take=null}
-  d.kept=0;if(d.take&&SET.keepTakes)d.kept=saveTake(d.take);
-  if(d.src==='lib'){const e=d.mel.entry;saveLibResult(e.id,res.pct);addHist({m:'lib',pct:res.pct,id:e.id,n:e.n,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input})}
-  else addHist({m:'dict',pct:res.pct,lv:d.mel.level,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input});
-  clearAnswer(d);$('dsAns').hidden=true;
-  showResult(res,got,ink);paintLibHead();
+  const redo=d.marked;
+  if(redo){restoreMarked(redo)}
+  const before={lib:d.src==='lib'?JSON.stringify(libProg()[d.mel.entry.id]||null):null,at:Date.now()};
+  d.res=res;d.got=got;
+  // the writing, kept for training the reader: the melody, the blank sheet, the strokes, what was read and what the
+  // student confirmed
+  d.take=null;
+  if(c){const bl=d.mel.src==='lib'&&d.mel.entry.blank?d.mel.entry.blank.music:null;
+    d.take={figure:exp,blank:bl,read:c.first,confirmed:got,strokes:c.strokes,pen:c.pen,layout:c.layout,pct:res.pct,
+      src:d.src==='lib'?{lib:d.mel.entry.id,n:d.mel.entry.n}:{practice:d.mel.level,key:d.mel.name},created:redo&&redo.take?redo.take.created:new Date().toISOString()}}
+  d.kept=0;if(d.take&&(SET.keepTakes||(redo&&redo.kept)))d.kept=saveTake(d.take);
+  const h={pct:res.pct,at:before.at,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input};
+  if(d.src==='lib'){const e=d.mel.entry;saveLibResult(e.id,res.pct);addHist(Object.assign({m:'lib',id:e.id,n:e.n},h))}
+  else addHist(Object.assign({m:'dict',lv:d.mel.level},h));
+  d.marked={id:d.src==='lib'?d.mel.entry.id:null,lib:before.lib,at:before.at,take:d.take,kept:d.kept};
+  clearAnswer(d);$('dsAns').hidden=true;$('dsConf').innerHTML='';
+  showResult(res,got);paintLibHead();
 }
-function showResult(res,got,ink){
-  const d=DS,c=res.counts,w=Math.max(300,($('dsRes').clientWidth||$('auralRoot').clientWidth||700)-14);
+function restoreMarked(m){
+  // the history entry and the excerpt's progress as they were before the first marking
+  store.set('aural.hist',hist().filter(e=>e.at!==m.at));
+  if(m.id){const p=libProg();if(m.lib==='null')delete p[m.id];else p[m.id]=JSON.parse(m.lib);store.set('aural.lib',p)}
+  if(m.take)dropTake(m.take);
+}
+function showResult(res,got){
+  const d=DS,c=res.counts,w=Math.max(300,($('dsRes').clientWidth||$('auralRoot').clientWidth||700)-14),P=planOf(d.mel);
   const bits=[c.pitch&&`<span class="fk pitch">${c.pitch} wrong pitch</span>`,c.rhythm&&`<span class="fk rhythm">${c.rhythm} wrong rhythm</span>`,c.wrong&&`<span class="fk pitch">${c.wrong} wrong pitch and rhythm</span>`,c.missing&&`<span class="fk missing">${c.missing} missing</span>`,c.extra&&`<span class="fk extra">${c.extra} extra</span>`].filter(Boolean).join('');
-  const note=d.read&&d.read.notes&&d.read.notes.length?`<p class="au-note">${d.read.notes.map(esc).join(' ')}</p>`:'';
-  const lib=d.src==='lib';
-  $('dsRes').innerHTML=`<div class="au-res"><div class="frec-sum au-sum"><b class="${res.pass?'ok':'bad'}" id="dsPct">${res.pct}%</b> <span>${c.ok} of ${res.n} notes right</span>${bits}</div>
-<div class="frec-cmp stack"><figure><figcaption>The melody (your mistakes coloured)</figcaption><div class="frec-vrv" id="dsRight"></div></figure><figure><figcaption>${ink?'Your writing':'Your answer'}</figcaption>${ink||'<div class="frec-vrv" id="dsMine"></div>'}</figure></div>${note}
-<p class="au-legend"><span class="fk pitch">wrong pitch</span><span class="fk rhythm">wrong rhythm</span><span class="fk missing">missing</span></p>
-${ink&&d.take?(d.kept?`<div class="au-savetake" id="dsTake"><span class="au-note">Your writing is kept on this device to help train the reader. Export it any time from Progress.</span><span class="spacer"></span><button type="button" class="btn small" id="dsDropTake">Don’t keep this one</button></div>`:`<div class="au-savetake" id="dsTake"><span class="au-note">${res.pct<100?'Read wrong? Save your writing so the reader can learn from it.':'Save your writing to help train the reader.'}</span><span class="spacer"></span><button type="button" class="btn${res.pct<100?' primary':''}" id="dsSaveTake">Save this take for training</button></div>`):''}
-<div class="au-steps">${lib?'':'<button type="button" class="btn" id="dsHearRight" data-play>Play the melody</button>'}<button type="button" class="btn" id="dsHearMine" data-play>Play what I wrote</button><span class="spacer"></span><button type="button" class="btn" id="dsAgain">Try again</button><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div></div>`;
-  engrave($('dsRight'),d.mel.fig,'The melody with your mistakes marked',{width:w,marks:res.marks});
+  const lib=d.src==='lib',why=SH.explain(P,got,res),fromInk=!!(d.conf||d.marked&&d.marked.take);
+  $('dsRes').innerHTML=`<div class="au-res"><div class="au-steps au-res-top"><button type="button" class="btn" id="dsAgain">Try again</button>${fromInk&&d.conf?'<button type="button" class="btn" id="dsFix2">Fix a misread</button>':''}<span class="spacer"></span><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div>
+<div class="frec-sum au-sum"><b class="${res.pass?'ok':'bad'}" id="dsPct">${res.pct}%</b> <span>${res.ok} of ${res.n} notes right</span>${bits}</div>
+${why.length?`<ul class="au-why" id="dsWhy">${why.map((x,i)=>`<li${i>=6?' hidden':''}>${esc(x.text)}</li>`).join('')}</ul>${why.length>6?`<p><button type="button" class="linkbtn" id="dsWhyAll">Show all ${why.length} bars</button></p>`:''}`:`<p class="au-note" id="dsWhy">Every note you wrote is right.</p>`}
+<div class="frec-cmp stack"><figure><figcaption>The melody (your mistakes coloured)</figcaption><div class="frec-vrv" id="dsRight"></div></figure><figure><figcaption>Your answer</figcaption><div class="au-mine" id="dsMine"></div></figure></div>
+<p class="au-legend"><span class="fk pitch">wrong pitch</span><span class="fk rhythm">wrong rhythm</span><span class="fk missing">missing</span><span class="au-note">Printed notes aren’t marked.</span></p>
+${d.take?(d.kept?`<div class="au-savetake" id="dsTake"><span class="au-note">Your writing is kept on this device to help train the reader. Export it any time from Progress.</span><span class="spacer"></span><button type="button" class="btn small" id="dsDropTake">Don’t keep this one</button></div>`:`<div class="au-savetake" id="dsTake"><span class="au-note">Save your writing and what you confirmed, to help train the reader.</span><span class="spacer"></span><button type="button" class="btn" id="dsSaveTake">Save this take for training</button></div>`):''}
+<div class="au-steps">${lib?'':'<button type="button" class="btn" id="dsHearRight" data-play>Play the melody</button>'}<button type="button" class="btn" id="dsHearMine" data-play>Play what I wrote</button></div></div>`;
+  engrave($('dsRight'),P.fig,'The melody with your mistakes marked',{width:w,marks:res.marks});
+  // the answer in the sheet's bars, coloured by the marking (printed notes black)
+  // the answer on the sheet as it was laid out for writing, scaled to the card
+  const am=M.attemptMarks(P.fig,SH.forMatch(got)),g=d.conf&&d.conf.sheet||{width:wideW()};
+  $('dsMine').innerHTML=SH.draw(P,Object.assign({},g,{read:got,status:am,label:'Your answer, marked'})).svg.replace(/ width="[^"]*" height="[^"]*" style=""/,' style="width:100%;height:auto"');
   const mine=M.normalise(Object.assign({},got,{id:'aumine'}));
-  if(!ink)engrave($('dsMine'),mine,'Your answer',{width:w});
   if(!lib)$('dsHearRight').onclick=()=>toggle('dsHearRight',()=>playEv(notesOf(d.mel),{},'dsHearRight'));
   $('dsHearMine').onclick=()=>toggle('dsHearMine',()=>playEv(notesOf({fig:mine,tempo:tempoOf(d.mel),pickup:d.mel.pickup,src:'lib'}),{},'dsHearMine'));
-  $('dsAgain').onclick=()=>{stopAll();if(lib)openLib(d.mel.entry.id);else{Object.assign(d,{plays:0,res:null,got:null,read:null,ink:null});renderDict()}};
+  $('dsAgain').onclick=()=>{stopAll();if(lib)openLib(d.mel.entry.id);else{Object.assign(d,{plays:0,res:null,got:null,conf:null,marked:null,take:null});renderDict()}};
+  if($('dsWhyAll'))$('dsWhyAll').onclick=e=>{$('dsWhy').querySelectorAll('li[hidden]').forEach(li=>li.hidden=false);e.currentTarget.parentElement.remove()};
+  if($('dsFix2'))$('dsFix2').onclick=()=>{stopAll();d.conf.read=M.clone(got);$('dsRes').innerHTML='';showConfirm()};
   $('dsNext2').onclick=()=>{stopAll();if(lib)libStep(1,true);else newDict();$('dsPlay').focus({preventScroll:true})};
   if($('dsSaveTake'))$('dsSaveTake').onclick=()=>{const n=saveTake(d.take);const b=$('dsSaveTake');
     if(!n){b.textContent='Couldn’t save (storage full)';return}
-    b.disabled=true;b.classList.remove('primary');b.textContent='Saved';d.take=null};
-  if($('dsDropTake'))$('dsDropTake').onclick=()=>{dropTake(d.take);d.take=null;d.kept=0;const b=$('dsDropTake');b.disabled=true;b.textContent='Not kept'};
+    b.disabled=true;b.textContent='Saved';d.kept=n;if(d.marked)d.marked.kept=n};
+  if($('dsDropTake'))$('dsDropTake').onclick=()=>{dropTake(d.take);d.kept=0;if(d.marked)d.marked.kept=0;const b=$('dsDropTake');b.disabled=true;b.textContent='Not kept'};
   $('dsStatus').textContent=(res.pass?'Well done. ':'')+'Saved to your progress.'+(lib?' Press Play the recording to hear it again.':' Play both versions to hear the difference.');
   paintPlays();
 }

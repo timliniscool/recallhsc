@@ -47,3 +47,17 @@ test('music: imported figure, the result after Check (marking, not-checked note)
   await expect(page.locator('#frecRight .definition-scale')).toBeVisible({timeout:30000});
   await scan(page,'music result','#card');
 });
+test('aural: the answer sheet, then This is what I read',async({page})=>{
+  await page.route('**/js/music/model/**',r=>r.abort());
+  await page.addInitScript(()=>{window.__AURAL_MOCK__={speed:400,audioMs:600}});
+  await openApp(page,{raw:{'aural.set':JSON.stringify({input:'write',play:'six'}),'aural.tab':JSON.stringify('lib')}});
+  await page.evaluate(()=>setView('aural'));
+  await page.waitForFunction(()=>window.Aural&&Aural.state.LIB);
+  await page.evaluate(()=>Aural.openLib('dvorak8mov3',true));
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  await scan(page,'aural sheet','#au-dict');
+  await page.evaluate(()=>Aural.state.DS.pad.setStrokes([[[30,8],[30.5,8.5],[30,9]],[[31,8],[31,5]]]));
+  await page.locator('#dsCheck').click();
+  await expect(page.locator('#dsConfT')).toBeVisible();
+  await scan(page,'aural read','#au-dict');
+});

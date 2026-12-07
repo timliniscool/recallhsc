@@ -63,19 +63,44 @@ body.view-aural .mem-item{display:none}
 .au-pct{font:600 var(--t7)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
 .au-pct.ok{color:var(--ok)}
 
-/* dictation */
-.au-given{display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:16px 28px;align-items:center}
-.au-given-s{min-height:0}
-.au-facts{display:flex;flex-wrap:wrap;gap:14px 32px;margin:0}
-.au-facts div{display:flex;flex-direction:column-reverse;gap:2px}
-.au-facts dt{color:var(--muted);font-size:var(--t2)}
-.au-facts dd{margin:0;font:600 var(--t5)/1.2 var(--sans);color:var(--ink)}
-.au-ans{margin:24px 0 0}
-.au-ans-h{display:flex;align-items:center;gap:12px;margin:0 0 10px}
-.au-ans-h b{font-size:var(--t5)}
+/* dictation: one answer sheet, as on an exam paper. On iPad the sheet runs wider than the text column (nearly the
+   whole screen) so its bars have room for the Pencil; the controls sit above it. */
+.au-wide{--sheet-w:min(calc(100vw - var(--sx,0px) - 12px),1180px);width:var(--sheet-w);max-width:none;margin-left:calc((100% - var(--sheet-w)) / 2);margin-right:calc((100% - var(--sheet-w)) / 2)}
+@media (min-width:1280px) and (hover:hover) and (pointer:fine){.au-wide{--sheet-w:min(calc(100vw - var(--sx,0px) - 64px),1180px)}}
+.au-steps-top{margin-top:0}
+.au-ans{margin:22px 0 0}
+.au-sheet-h{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 16px;margin:0 0 6px}
+.au-h2{margin:0;font:400 var(--t6)/1.2 var(--serif);color:var(--ink);letter-spacing:-.01em}
+.au-h3{margin:22px 0 4px;font:600 var(--t4)/1.3 var(--sans);color:var(--ink)}
+.au-facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:4px 0 0;color:var(--ink-2);font-size:var(--t3)}
+.au-facts span:first-child{color:var(--ink);font-weight:600}
+.au-dot{color:var(--muted)}
+.au-quiet{margin:2px 0 0;color:var(--muted);font-size:var(--t2)}
+.au-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;top:var(--top-h,0px);z-index:6;margin-top:10px;margin-bottom:10px;padding:8px 0}
+.au-tools:empty{display:none}
+.au-tools .spacer{flex:1}
+.au-tools .btn.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
 .au-area{position:relative}
-.au-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;position:sticky;bottom:0;z-index:5;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:var(--bg)}
-.au-foot:empty{display:none}
+.au-area .mpad{border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+/* "This is what I read" */
+.au-conf{margin:22px 0 0}
+.au-conf-h{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;padding:10px 0}
+.au-conf-f{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.au-res p:has(>#dsWhyAll){margin:0}
+/* the sticky bars get a frosted background only once they are stuck under the header */
+.au-sentinel{height:1px;margin-bottom:-1px}
+.au-tools.stuck{background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 0 0 100vmax color-mix(in srgb,var(--bg) 86%,transparent);clip-path:inset(0 -100vmax)}
+.au-wide-text{padding-left:2px;padding-right:2px;box-sizing:border-box}
+.au-conf-h>div:first-child{flex:1 1 320px;min-width:0}
+.au-conf-h .au-note{margin:4px 0 0;max-width:60ch}
+.au-conf-b{display:flex;gap:8px;flex-wrap:wrap}
+.au-cmp{margin-top:12px;border:1px solid var(--line-2);border-radius:10px;background:#fffef9;overflow:hidden}
+.au-cmp svg{display:block}
+.au-res-top{margin:0 0 4px}
+.au-why{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.au-why li{padding:8px 12px;border-left:3px solid var(--warn-line,var(--line-2));background:var(--surface);border-radius:0 var(--r2) var(--r2) 0;color:var(--ink-2);font-size:var(--t3);line-height:1.45}
+.au-mine{border:1px solid var(--line-2);border-radius:10px;background:#fffef9;overflow:hidden}
+.au-mine svg{display:block}
 .au-res{margin:24px 0 0;display:flex;flex-direction:column;gap:12px}
 .au-sum b{font-size:var(--t7)}
 .au-sum b.ok{color:var(--ok)}.au-sum b.bad{color:var(--bad)}
@@ -128,10 +153,8 @@ body.view-aural .mem-item{display:none}
 .au-credit{margin:56px 0 0;color:var(--muted);font-size:var(--t2);line-height:1.6}
 
 @media (max-width:700px){
-  .au-given{grid-template-columns:1fr}
   .au-l{min-width:0;flex:1 1 100%}
   .au-row .au-l+select+.au-l{margin-left:0}
   .au-htable th:nth-child(3),.au-htable td:nth-child(3){display:none}
 }
 :root.dark .au-card{border-color:var(--line-2)}
-.au-given-h{margin:0 0 4px;font:600 12px/1.3 var(--sans,system-ui);letter-spacing:.04em;text-transform:uppercase;color:#4b5563}

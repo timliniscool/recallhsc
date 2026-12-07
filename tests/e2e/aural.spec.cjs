@@ -5,7 +5,17 @@
 const {test,expect}=require('@playwright/test');
 const {openApp}=require('../helpers/page.cjs');
 const M=require('../../app/js/music/figure.js');require('../../app/js/music/render.js');require('../../app/js/music/match.js');require('../../app/js/music/recog.js');
-const {ink}=require('../helpers/ink.cjs');
+const {sheetInk,A,S}=require('../helpers/sheet-ink.cjs');
+const LIB=require('../../app/js/aural/library.json');
+// the page's answer sheet and what the reader (the rule-based one: the model is blocked) makes of writing on it, worked
+// out here the same way, so the page can be checked against it
+const sheetOf=page=>page.evaluate(()=>{const s=Aural.state.DS.sheet;return{width:s.width,breaks:s.breaks,barW:s.barW,sp:s.sp}});
+function planOf(mel){const e=mel.src==='lib'?LIB.items.find(x=>x.id===mel.id):null,r=e?A.libFigure(e):null;return S.plan(e,r?r.fig:mel.fig,{pickup:r?r.pickup:mel.pickup})}
+function readOf(P,g,strokes){
+  const D=S.draw(P,g),hv=S.headValues(strokes,P,D),rest=strokes.filter((_,i)=>!hv.used.has(i)),W=S.write(P);
+  return S.merge(P,D,M.readInk(rest,D.L,W,{hint:'a',barTicks:(s,b)=>S.writtenTicks(P,W,s,b)}),hv);
+}
+const melOf=page=>page.evaluate(()=>{const m=Aural.state.DS.mel;return{src:m.src,id:m.entry&&m.entry.id,fig:m.fig,pickup:m.pickup}});
 
 async function open(page,o){
   o=o||{};
@@ -83,7 +93,9 @@ test('sight-singing: the pulse while singing, and a recorded take played with th
 
 test('practice dictation: exactly 6 playings, the given note filled in, a wrong note marked, saved',async({page})=>{
   const errors=await open(page,{tab:'dict',set:{play:'six'}});
-  await expect(page.locator('#dsGiven > svg')).toBeVisible();
+  // the answer sheet: the tap editor, with the sheet's header
+  await expect(page.locator('#dsArea .med-score svg')).toBeVisible();
+  await expect(page.locator('#dsFacts')).toContainText('6 playings');
   await expect(page.locator('#dsPlayL')).toHaveText('Play · 6 of 6 left');
   for(let i=5;i>=0;i--){
     await page.locator('#dsPlay').click();
@@ -132,26 +144,88 @@ test('practice dictation: exam mode runs six playings with the HSC pauses, then 
 
 test.describe('writing',()=>{
   test.use({serviceWorkers:'block'});
-  test('practice dictation by hand: the writing is read against the melody and marked',async({page})=>{
-    await page.route('**/js/music/model/**',r=>r.abort()); // the rule-based reader (deterministic)
-    await open(page,{tab:'dict',set:{play:'free',input:'write'}});
+  // write on the page's sheet; returns the strokes and what the reader should make of them
+  async function write(page,o){
     await expect(page.locator('.mpad > svg')).toBeVisible();
-    const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
-    const strokes=ink(M,fig,L,{seed:5}),want=M.match(fig,M.readInk(strokes,L,fig,{hint:'a'}).fig).pct;
+    const g=await sheetOf(page),P=planOf(await melOf(page)),{strokes}=sheetInk(P,g,o||{});
+    return{g,P,strokes,read:readOf(P,g,strokes)};
+  }
+  test('practice dictation by hand: read, shown back ("This is what I read"), then marked',async({page})=>{
+    await page.route('**/js/music/model/**',r=>r.abort()); // the rule-based reader (deterministic)
+    const errors=await open(page,{tab:'dict',set:{play:'free',input:'write'}});
+    const {P,strokes,read}=await write(page);
+    const want=S.mark(P,read).pct;
     await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
     await page.locator('#dsCheck').click();
+    // not marked yet: the reading, under each line of the writing, and the tap editor to fix it
+    await expect(page.locator('#dsConfT')).toHaveText('This is what I read');
+    await expect(page.locator('#dsCmp > svg')).toBeVisible();
+    await expect(page.locator('#dsFix .med-score svg')).toBeVisible();
+    await expect(page.locator('#dsPct')).toHaveCount(0);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.aural.hist')||'[]').length)).toBe(0);
+    expect(M.noteCount(await page.evaluate(()=>Aural.state.DS.ed.fig))).toBe(M.noteCount(read));
+    await page.locator('#dsMark').click();
     await expect(page.locator('#dsPct')).toHaveText(want+'%');
     await expect(page.locator('.frec-cmp figure')).toHaveCount(2);
-    expect(await page.locator('.frec-cmp figure').nth(1).locator('circle[stroke]').count()).toBeGreaterThan(0);
+    await expect(page.locator('#dsMine svg')).toBeVisible();
+    expect(errors.filter(e=>!/ERR_FAILED/.test(e))).toEqual([]); // the blocked model's requests aside
+  });
+  test('Back to writing keeps the writing; a misread fixed in "This is what I read" is never marked wrong, and Fix a misread re-marks',async({page})=>{
+    await page.route('**/js/music/model/**',r=>r.abort());
+    const errors=await open(page,{tab:'lib',set:{play:'free',input:'write'}});
+    await page.evaluate(()=>Aural.openLib('humperdinckprelude',true));
+    // bar 3's 2nd note (G) written a step too high: the reader reads A where the student meant G (a misread)
+    const ch=(s,b,i,e)=>{if(s===0&&b===2&&i===1){const c=M.clone(e),q=M.fromDn(M.dn(c.notes[0])+1);Object.assign(c.notes[0],{step:q.step,oct:q.oct,alter:0});return c}};
+    const {P,strokes,read}=await write(page,{change:ch});
+    const res0=S.mark(P,read);
+    expect(res0.counts.pitch).toBe(1);expect(res0.pct).toBeLessThan(100); // read as written: one wrong pitch
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsConfT')).toBeVisible();
+    // back to writing: the writing is still there, then check again
+    await page.locator('#dsBack').click();
+    await expect(page.locator('.mpad > svg')).toBeVisible();
+    expect(await page.evaluate(()=>Aural.state.DS.pad.strokes.length)).toBe(strokes.length);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsConfT')).toBeVisible();
+    // the reading shows A in bar 3; fix it in the tap editor: select that note (the 9th event) and move it down a step
+    const idx=P.fig.staves[0].bars[0].length+P.fig.staves[0].bars[1].length+1;
+    expect(await page.evaluate(()=>Aural.state.DS.ed.fig.staves[0].bars[2][1].notes[0].step)).toBe('A');
+    await page.locator('#dsFix .med-score').focus();
+    await page.evaluate(i=>{Aural.state.DS.ed._st.sel={s:0,b:2,i,n:0}},1);
+    await page.keyboard.press('Alt+ArrowDown');
+    expect(await page.evaluate(()=>Aural.state.DS.ed.fig.staves[0].bars[2][1].notes[0].step)).toBe('G');
+    // the drawing of the reading follows the fix
+    await page.locator('#dsMark').click();
+    await expect(page.locator('#dsPct')).toHaveText('100%');
+    await expect(page.locator('#dsWhy')).toHaveText('Every note you wrote is right.');
+    // the take keeps the blank sheet, what was read and what was confirmed (training data)
+    const t=await page.evaluate(()=>Aural.takes().slice(-1)[0]);
+    expect(t.blank).toBe(LIB.items.find(x=>x.id==='humperdinckprelude').blank.music);
+    expect(t.read.staves[0].bars[2][1].notes[0].step).toBe('A');
+    expect(t.confirmed.staves[0].bars[2][1].notes[0].step).toBe('G');
+    expect(t.pct).toBe(100);
+    // Fix a misread: back to the reading, change it again, re-marked (one history entry, one take, one attempt)
+    await page.locator('#dsFix2').click();
+    await expect(page.locator('#dsConfT')).toBeVisible();
+    await page.locator('#dsFix .med-score').focus();
+    await page.evaluate(i=>{Aural.state.DS.ed._st.sel={s:0,b:2,i,n:0}},1);
+    await page.keyboard.press('Alt+ArrowUp');
+    await page.locator('#dsMark').click();
+    await expect(page.locator('#dsPct')).not.toHaveText('100%');
+    await expect(page.locator('#dsWhy')).toContainText('Bar 3: the 2nd note is G, you wrote A');
+    const st=await page.evaluate(()=>({h:JSON.parse(localStorage.getItem('essayRecall2m.aural.hist')),p:JSON.parse(localStorage.getItem('essayRecall2m.aural.lib')).humperdinckprelude,n:Aural.takes().length}));
+    expect(st.h.length).toBe(1);expect(st.p.att).toBe(1);expect(st.n).toBe(1);expect(st.p.best).toBe(st.h[0].pct);
+    expect(errors.filter(e=>!/ERR_FAILED/.test(e))).toEqual([]);
   });
   test('a written answer is kept for training by default, with pen timing, and exported from Progress',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort());
     await open(page,{tab:'dict',set:{play:'free',input:'write'}});
-    await expect(page.locator('.mpad > svg')).toBeVisible();
-    const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
-    const strokes=ink(M,fig,L,{seed:5}),pen=strokes.map(s=>s.map((_,i)=>[i*8,.5]));
+    const {strokes}=await write(page);
+    const pen=strokes.map(s=>s.map((_,i)=>[i*8,.5])),fig=await page.evaluate(()=>Aural.state.DS.mel.fig);
     await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
     await page.locator('#dsCheck').click();
+    await page.locator('#dsMark').click();
     // kept straight away; "Don't keep this one" takes it back
     await expect(page.locator('#dsTake')).toContainText('kept on this device');
     expect(await page.evaluate(()=>Aural.takes().length)).toBe(1);
@@ -163,6 +237,7 @@ test.describe('writing',()=>{
     await expect(page.locator('.mpad > svg')).toBeVisible();
     await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
     await page.locator('#dsCheck').click();
+    await page.locator('#dsMark').click();
     await expect(page.locator('#dsTake')).toContainText('kept on this device');
     // export from Progress: the share sheet isn't there in the test browser, so it downloads
     await page.locator('#autab-prog').click();
@@ -177,8 +252,11 @@ test.describe('writing',()=>{
     expect(t.strokes).toEqual(strokes);
     expect(t.pen).toEqual(pen);
     expect(t.figure).toEqual(fig);
-    expect(Object.keys(t).sort()).toEqual(['created','figure','layout','pct','pen','read','src','strokes']); // nothing about the device
+    expect(t.blank).toBeNull(); // a practice melody: no teacher's sheet (its first note is given)
+    expect(t.confirmed.staves[0].bars.length).toBe(fig.bars);
+    expect(Object.keys(t).sort()).toEqual(['blank','confirmed','created','figure','layout','pct','pen','read','src','strokes']); // nothing about the device
     expect(t.layout.systems[0].staves.length).toBeGreaterThan(0);
+    expect(t.layout.systems.every(sy=>!sy.extra)).toBe(true); // the fixed sheet: no extra room
     expect(t.src.practice).toBeDefined();
     expect(await page.evaluate(()=>Aural.takes().length)).toBe(1); // confirm said no: still on the device
   });
@@ -188,12 +266,31 @@ test.describe('writing',()=>{
     await page.locator('#auKeep [data-k="false"]').click();
     await expect(page.locator('#auKeep [data-k="false"]')).toHaveAttribute('aria-checked','true');
     await page.locator('#autab-dict').click();
-    await expect(page.locator('.mpad > svg')).toBeVisible();
-    const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
-    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),ink(M,fig,L,{seed:5}));
+    const {strokes}=await write(page);
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
     await page.locator('#dsCheck').click();
+    await page.locator('#dsMark').click();
     await expect(page.locator('#dsSaveTake')).toBeVisible();
     expect(await page.evaluate(()=>Aural.takes().length)).toBe(0);
+  });
+  test('the sheet is fixed: exactly its bars, ink outside the bars goes to the nearest one, nothing grows',async({page})=>{
+    await page.route('**/js/music/model/**',r=>r.abort());
+    await open(page,{tab:'lib',set:{play:'free',input:'write'}});
+    await page.evaluate(()=>Aural.openLib('grieganitra',true));
+    await expect(page.locator('.mpad > svg')).toBeVisible();
+    const L=await page.evaluate(()=>Aural.state.DS.pad.layout);
+    expect(L.systems.flatMap(sy=>sy.bars.map(b=>b.b))).toEqual([...Array(17).keys()]);
+    expect(L.systems.some(sy=>sy.extra)).toBe(false);
+    // a note written past the right edge of the last system, low under it: kept, and read into the last bar
+    const sy=L.systems[L.systems.length-1],top=sy.staves[0].top,x=sy.x1+.6,y=top+2;
+    const head=[];for(let a=0;a<9;a++)head.push([x+(a%2?.5:-.5),y-.35+a*.09]);
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),[head,[[x+.5,y],[x+.5,y-3.4]]]);
+    expect(await page.evaluate(()=>[Aural.state.DS.pad.layout.systems.length,Aural.state.DS.pad.strokes.length])).toEqual([L.systems.length,2]);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsConfT')).toBeVisible();
+    const got=await page.evaluate(()=>Aural.state.DS.ed.fig);
+    const last=got.staves[0].bars[16];
+    expect(last.filter(e=>!e.lock).length).toBe(1); // the written note, with the printed ones of the last bar
   });
 });
 
@@ -267,9 +364,10 @@ test('a tap answer in progress survives switching tabs; settings are kept',async
   await expect(page.locator('#auSetSum')).toContainText('Level 4');
 });
 
-test('excerpts: a long excerpt gets 8 playings, a short one 6; the given notes are labelled as the starting notes',async({page})=>{
+test('excerpts: a long excerpt gets 8 playings, a short one 6; the answer sheet says so in its header',async({page})=>{
   const errors=await open(page,{tab:'lib',set:{play:'six'}});
-  await expect(page.locator('.au-given-h')).toHaveText('Starting notes');
+  await expect(page.locator('#dsSheetT')).toHaveText('Answer sheet');
+  await expect(page.locator('.au-given-h')).toHaveCount(0); // no separate "Starting notes" card
   const ids=await page.evaluate(()=>{const it=Aural.state.LIB.items.filter(x=>x.music);const bars=x=>x.music.split('|').length;return{long:it.find(x=>bars(x)>=17).id,short:it.find(x=>bars(x)<=8).id}});
   await page.evaluate(id=>Aural.openLib(id),ids.long);
   await expect(page.locator('#dsPlayL')).toHaveText('Play · 8 of 8 left');
@@ -278,4 +376,121 @@ test('excerpts: a long excerpt gets 8 playings, a short one 6; the given notes a
   await expect(page.locator('#dsPlayL')).toHaveText('Play · 6 of 6 left');
   await expect(page.locator('#dsFacts')).toContainText('Short');
   expect(errors).toEqual([]);
+});
+
+/* ---------- the answer sheet ---------- */
+// noteheads drawn on the sheet: [{x,y}] in staff spaces, and the layout
+const heads=page=>page.evaluate(()=>{const L=Aural.state.DS.pad.layout;return{L,h:[...document.querySelectorAll('.mpad > svg text.head')].map(t=>{const m=/translate\(([-\d.]+) ([-\d.]+)\)/.exec(t.getAttribute('transform'));return{x:+m[1],y:+m[2]}})}});
+const barOf=(L,x,y)=>{for(const sy of L.systems){if(y<sy.y||y>sy.bottom+1.5)continue;const b=sy.bars.find(z=>x>=z.x0&&x<z.x1);if(b)return{b:b.b,top:sy.staves[0].top}}return null};
+test('answer sheet: an upbeat (Anitra’s Dance): bars numbered with the upbeat marked, the given notes printed in their bars',async({page})=>{
+  const errors=await open(page,{tab:'lib',set:{play:'six',input:'write'}});
+  await page.evaluate(()=>Aural.openLib('grieganitra',true));
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  // the header: bars + upbeat and the playings; no "Starting notes" card
+  await expect(page.locator('#dsFacts')).toContainText('16 bars + upbeat');
+  await expect(page.locator('#dsFacts')).toContainText('8 playings');
+  await expect(page.locator('#dsQuiet')).toBeHidden();
+  // exactly 17 bars, the upbeat marked, the rest numbered 1-16
+  const nums=await page.locator('.mpad > svg text.barno').allTextContents();
+  expect(nums).toEqual(['upbeat',...Array.from({length:16},(_,i)=>String(i+1))]);
+  const {L,h}=await heads(page);
+  expect(L.systems.reduce((a,sy)=>a+sy.bars.length,0)).toBe(17);
+  // printed notes: E (upbeat), the A head of bar 1 (stemless), all of bars 9-16 (45 notes in all); bars 2-8 empty
+  const per={};for(const p of h){const z=barOf(L,p.x,p.y);if(z)per[z.b]=(per[z.b]||0)+1}
+  expect(per[0]).toBe(1);expect(per[1]).toBe(1);
+  for(let b=2;b<=8;b++)expect(per[b]||0).toBe(0);
+  expect(Object.values(per).reduce((a,n)=>a+n,0)).toBe(45);
+  // ample room for the Pencil: at least 14 px a staff space, bars at least 22 staff spaces, no sideways scroll
+  const sp=await page.evaluate(()=>Aural.state.DS.sheet.sp);
+  expect(sp).toBeGreaterThanOrEqual(14);
+  expect(Math.min(...L.systems.flatMap(sy=>sy.bars.map(b=>b.x1-b.x0)))).toBeGreaterThanOrEqual(21.9);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+test('answer sheet: given rhythm (Dvořák 8, bar 11) is printed above the stave, the first note as a head only',async({page})=>{
+  const errors=await open(page,{tab:'lib',set:{play:'six',input:'write'}});
+  await page.evaluate(()=>Aural.openLib('dvorak8mov3',true));
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  await expect(page.locator('#dsFacts')).toContainText('21 bars + upbeat');
+  await expect(page.locator('#dsFacts')).toContainText('8 playings'); // a long excerpt
+  await expect(page.locator('#dsQuiet')).toHaveText('The teacher’s sheet also prints a bass line (not shown yet).');
+  const {L,h}=await heads(page);
+  const inBar=b=>h.map(p=>({p,z:barOf(L,p.x,p.y)})).filter(o=>o.z&&o.z.b===b);
+  // the upbeat: one head, in the stave; bar 11 (index 11): two rhythm notes on a line above the stave; nothing else
+  expect(inBar(0).length).toBe(1);
+  const r=inBar(11);expect(r.length).toBe(2);
+  for(const o of r)expect(o.p.y).toBeLessThan(o.z.top-2);
+  expect(h.length).toBe(3);
+  // the upbeat's head has no stem: no stem line next to it in the sheet
+  const stems=await page.evaluate(()=>{const L=Aural.state.DS.pad.layout,sy=L.systems[0],b=sy.bars[0];return[...document.querySelectorAll('.mpad > svg line')].filter(l=>+l.getAttribute('x1')===+l.getAttribute('x2')&&+l.getAttribute('x1')>b.x0+.5&&+l.getAttribute('x1')<b.x1-.5&&+l.getAttribute('stroke-width')<.13).length});
+  expect(stems).toBe(0);
+  expect(errors).toEqual([]);
+});
+test('answer sheet: excerpts that used to give nothing (given 0) show nothing, or only the printed rhythm; no time signature when none is printed',async({page})=>{
+  const errors=await open(page,{tab:'lib',set:{play:'six',input:'write'}});
+  const was0=LIB.items.filter(x=>x.given===0);
+  expect(was0.map(x=>x.id)).toEqual(expect.arrayContaining(['beethoven3mov4','dvorakserenadewinds4']));
+  await page.evaluate(()=>Aural.openLib('beethoven3mov4',true));
+  await expect(page.locator('.mpad > svg')).toBeVisible();
+  expect((await heads(page)).h.length).toBe(0);
+  await expect(page.locator('.mpad > svg text.barno')).toHaveText(['1','2','3','4','5','6','7','8']);
+  // rhythm only: one quaver above the upbeat, and the sheet says the time signature isn't given
+  await page.evaluate(()=>Aural.openLib('dvorakserenadewinds4',true));
+  await expect(page.locator('#dsFacts')).toContainText('8 bars + upbeat');
+  await expect(page.locator('#dsQuiet')).toContainText('Time signature not given.');
+  const {L,h}=await heads(page);
+  expect(h.length).toBe(1);
+  const z=barOf(L,h[0].x,h[0].y);expect(z.b).toBe(0);expect(h[0].y).toBeLessThan(z.top-2);
+  expect(await page.locator('.mpad > svg text.timesig').count()).toBe(0);
+  expect(errors).toEqual([]);
+});
+test('tap mode: the given notes are filled in and locked; a printed head gets its value, printed rhythm its pitch',async({page})=>{
+  const errors=await open(page,{tab:'lib',set:{play:'six',input:'tap'}});
+  await page.evaluate(()=>Aural.openLib('grieganitra',true));
+  await expect(page.locator('#dsArea .med-score svg')).toBeVisible();
+  const fig=()=>page.evaluate(()=>Aural.state.DS.ed.fig);
+  let f=await fig();
+  // the upbeat's E crotchet: printed in full; bar 1's A: the pitch only (no value yet, not a crotchet placeholder)
+  expect(f.staves[0].bars[0]).toEqual([expect.objectContaining({lock:'all',dur:'q',notes:[expect.objectContaining({step:'E',oct:4})]})]);
+  expect(f.staves[0].bars[1][0]).toMatchObject({lock:'pitch',nov:true,notes:[{step:'A',oct:4}]});
+  expect(f.staves[0].bars[9].every(e=>e.lock==='all')).toBe(true);
+  expect(f.staves[0].bars.slice(2,9).every(b=>b.length===0)).toBe(true);
+  // a given note can't be deleted or moved: select the upbeat's E, Backspace, arrow up
+  const sc=page.locator('#dsArea .med-score');await sc.focus();
+  const select=(b,i)=>page.evaluate(([b,i])=>{Aural.state.DS.ed._st.sel={s:0,b,i,n:0};Aural.state.DS.ed.paint()},[b,i]);
+  await select(0,0);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('ArrowUp');
+  f=await fig();
+  expect(f.staves[0].bars[0][0]).toMatchObject({lock:'all',dur:'q',notes:[{step:'E',oct:4,alter:0}]});
+  await expect(page.locator('#dsArea .med-status')).toContainText('printed on the sheet');
+  // the A head: select it, give it a value (a quaver: key 4); its pitch stays
+  await select(1,0);
+  await page.keyboard.press('4');
+  f=await fig();
+  expect(f.staves[0].bars[1][0].nov).toBeUndefined();
+  expect(f.staves[0].bars[1][0]).toMatchObject({lock:'pitch',dur:'8',notes:[{step:'A',oct:4}]});
+  await page.keyboard.press('ArrowUp'); // the pitch is printed: stays A
+  expect((await fig()).staves[0].bars[1][0].notes[0]).toMatchObject({step:'A',oct:4});
+  // printed rhythm (Dvořák 8, bar 11): there with its value, waiting for a pitch; the value can't change, the pitch can
+  await page.evaluate(()=>Aural.openLib('dvorak8mov3',true));
+  await expect(page.locator('#dsArea .med-score svg')).toBeVisible();
+  f=await fig();
+  const rb=f.staves[0].bars[11];
+  expect(rb.filter(e=>e.lock==='rhythm').map(e=>[e.dur,e.dots])).toEqual([['16',1],['32',0]]);
+  expect(rb.filter(e=>e.lock==='rhythm').every(e=>e.notes[0].ph)).toBe(true);
+  // marking a tapped answer: only what the student enters counts (printed notes never marked)
+  await page.evaluate(()=>{const f=RecallMusic.clone(Aural.state.DS.mel.fig);Aural.state.DS.ed.replace(f)});
+  await page.locator('#dsCheck').click();
+  await expect(page.locator('#dsPct')).toHaveText('100%');
+  const n=await page.evaluate(()=>Aural.state.DS.res.n),all=M.noteCount(planOf({src:'lib',id:'dvorak8mov3'}).fig);
+  expect(n).toBe(all-0); // dvorak8mov3 prints only a head and rhythm: every note is the student's in pitch or value
+  expect(errors).toEqual([]);
+});
+test('practice dictation (no teacher’s sheet): the first note is given, printed in bar 1',async({page})=>{
+  await open(page,{tab:'dict',set:{play:'six',input:'tap'}});
+  await expect(page.locator('#dsArea .med-score svg')).toBeVisible();
+  const f=await page.evaluate(()=>Aural.state.DS.ed.fig);
+  expect(f.staves[0].bars[0].length).toBe(1);expect(f.staves[0].bars[0][0].lock).toBe('all');
+  await expect(page.locator('#dsFacts')).toContainText('6 playings');
 });
