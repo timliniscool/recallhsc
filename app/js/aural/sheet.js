@@ -24,8 +24,8 @@ const M=typeof RecallMusic!=='undefined'?RecallMusic:(typeof require!=='undefine
 if(typeof require!=='undefined'&&!A.parseMusic)require('./notation.js');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const T=e=>M.ticks(e);
-const DUR={w:'w',h:'h',q:'q',e:'8',s:'16',t:'32'};
-const NOTE=/^([A-G])(bb|##|b|#|n|x)?(\d)([whqest])(\.{0,2})(~?)$/,HEAD=/^([A-G])(bb|##|b|#|n|x)?(\d)$/,RHY=/^X([whqest])(\.{0,2})(~?)$/,REST=/^r([whqest])(\.{0,2})$/;
+const DUR={w:'w',h:'h',q:'q',e:'8',s:'16',t:'32',x:'64'}; // x: a hemidemisemiquaver, printed rhythm only
+const NOTE=/^([A-G])(bb|##|b|#|n|x)?(\d)([whqest])(\.{0,2})(~?)$/,HEAD=/^([A-G])(bb|##|b|#|n|x)?(\d)(o?)$/,RHY=/^X([whqestx]?)(\.{0,2})(~?)$/,REST=/^r([whqest])(\.{0,2})$/;
 const PER=3.6,MINBAR=22; // staff spaces per handwritten note; the narrowest bar
 
 /* ---------- the plan ---------- */
@@ -39,11 +39,16 @@ function parseItems(bar,o){
     if(tok===')'){tup=null;continue}
     const tp=tup?[tup,tup===3?2:tup===5||tup===6||tup===7?4:tup===2?3:2]:null;
     if(tok==='_'){out.push({k:'gap'});continue}
-    if((m=RHY.exec(tok))){out.push({k:'rhy',dur:DUR[m[1]],dots:m[2].length,tie:!!m[3],tup:tp});continue}
+    if((m=RHY.exec(tok))){out.push(m[1]?{k:'rhy',dur:DUR[m[1]],dots:m[2].length,tie:!!m[3],tup:tp}:{k:'rhy',nov:true,tup:tp});continue} // X alone: a head with no stem above the stave
     if(tok==='R'){out.push({k:'rest',whole:true});continue}
     if((m=REST.exec(tok))){out.push({k:'rest',dur:DUR[m[1]],dots:m[2].length,tup:tp});continue}
-    if((m=NOTE.exec(tok))){out.push({k:'note',step:m[1],oct:+m[3],dur:DUR[m[4]],dots:m[5].length,tup:tp,tok});continue}
-    if((m=HEAD.exec(tok))){out.push({k:'head',step:m[1],oct:+m[3],tok});continue}
+    // a chord printed with the given note: Eb5q+Eb4+G3 (the extra notes are shown, not marked)
+    const parts=tok.split('+'),main=parts[0],ex=parts.slice(1).map(x=>/^([A-G])(bb|##|b|#|n|x)?(\d)$/.exec(x)).filter(Boolean).map(x=>({step:x[1],acc:x[2]||'',oct:+x[3]}));
+    // a printed head with printed rhythm above it: C4=Xt.
+    const hr=/^(.+)=X([whqestx]?)(\.{0,2})$/.exec(main);
+    if(hr&&(m=HEAD.exec(hr[1]))){out.push({k:'head',step:m[1],oct:+m[3],open:!!m[4],tok:hr[1],above:hr[2]?{dur:DUR[hr[2]],dots:hr[3].length}:{nov:true}});continue}
+    if((m=NOTE.exec(main))){out.push({k:'note',step:m[1],oct:+m[3],dur:DUR[m[4]],dots:m[5].length,tup:tp,tok:main,extra:ex.length?ex:null});continue}
+    if((m=HEAD.exec(main))){out.push({k:'head',step:m[1],oct:+m[3],open:!!m[4],tok:main.replace(/o$/,'')});continue}
     out.push({k:'gap',bad:tok});
   }
   return out;
@@ -54,7 +59,7 @@ function fits(it,e,loose){
   if(!e)return false;
   if(it.k==='rest')return!!e.rest&&(loose||it.whole||(e.dur===it.dur&&(e.dots|0)===it.dots));
   if(e.rest)return false;
-  if(it.k==='rhy')return loose||(e.dur===it.dur&&(e.dots|0)===it.dots);
+  if(it.k==='rhy')return loose||it.nov||(e.dur===it.dur&&(e.dots|0)===it.dots);
   const n=e.notes[0];
   if(it.k==='head')return e.notes.some(x=>x.step===it.step&&x.oct===it.oct);
   return n.step===it.step&&n.oct===it.oct&&(loose||(e.dur===it.dur&&(e.dots|0)===it.dots));
@@ -78,6 +83,12 @@ function plan(entry,fig,o){
   if(bl&&M.CLEFS[bl.clef])f.staves[0].clef=bl.clef;
   const P={fig:f,bars:f.bars,pickup:bl?!!bl.pickup:!!o.pickup,extra:bl&&bl.extra||null,items:[],given:{},count:[],src:bl?'blank':'first'};
   P.time=bl?(bl.time?A.parseTime(bl.time):null):f.time;
+  // what else the sheet prints on the melody stave: C or cut C, repeats and double bars, 1st/2nd-time brackets,
+  // fermatas, a second part (not drawn yet)
+  P.timeSym=bl&&P.time&&(bl.timeSym==='common'||bl.timeSym==='cut')?bl.timeSym:null;
+  P.barlines={};for(const x of bl&&bl.barlines||[]){const z=P.barlines[x.b]=P.barlines[x.b]||{};if(x.start)z.start=x.start;if(x.end)z.end=x.end}
+  P.voltas=(bl&&bl.voltas||[]).map(v=>({from:v.from,to:v.to,n:v.n,closed:!!v.closed}));
+  P.voice2=!!(bl&&bl.voice2);
   const barTxt=bl?bl.music.split('|').map(s=>s.trim()):null;
   for(let s=0;s<N;s++){
     const rows=[];
@@ -86,13 +97,17 @@ function plan(entry,fig,o){
       const end=t||M.barTicksAt(f,b);
       let items;
       if(s>0)items=[{k:'gap'}];
-      else if(bl)items=parseItems(barTxt[b]||'_');
+      else if(bl){items=parseItems(barTxt[b]||'_');const pr=items.filter(it=>it.k!=='gap');for(const fm of bl.fermatas||[])if(fm.b===b){if(fm.k!=null&&pr[fm.k])pr[fm.k].fermata=true;else (P.endFermata=P.endFermata||[]).push(b)}}
       else items=b===0&&E.length?[{k:E[0].rest?'rest':'note',dur:E[0].dur,dots:E[0].dots|0},{k:'gap'}]:[{k:'gap'}];
       let at=s>0?new Map():bl?align(items,E):new Map(b===0&&E.length?[[0,0]]:[]);
       // printed material the melody doesn't have: extra printed rests in a bar of rest are left out; any other mismatch
       // (the sheet is of another version of the excerpt) leaves the bar empty, so nothing contradicts the recording
       const lost=items.map((it,k)=>it.k!=='gap'&&!at.has(k)?k:-1).filter(k=>k>=0);
-      if(lost.length&&lost.every(k=>items[k].k==='rest')&&E.every(e=>e.rest)){items=items.filter((_,k)=>!lost.includes(k));at=align(items,E)}
+      if(lost.length&&lost.every(k=>items[k].k==='rest')&&E.every(e=>e.rest)){
+        // a bar of rest printed with other rests than the transcription's: drawn as printed, given as the melody has it
+        let t0=0;(P.show=P.show||{})[b]=items.filter(it=>it.k==='rest').map(it=>{const ev=standIn(it,f.key);const z={k:'rest',ev,t:t0,i:-1};t0+=T(ev);return z});
+        items=E.map(()=>({k:'rest'}));at=new Map(E.map((_,j)=>[j,j]))}
+      else if(lost.length&&items.every(it=>it.k==='rest'&&it.whole||it.k==='gap')){items=[{k:'gap'}];at=new Map();(P.barRests=P.barRests||[]).push(b)}
       else if(lost.length){items=[{k:'gap'}];at=new Map();(P.mismatch=P.mismatch||[]).push(b)}
       items.forEach((it,k)=>{it.i=at.has(k)?at.get(k):-1;if(it.i>=0){it.t=on[it.i];it.ev=E[it.i]}});
       // melody notes before the first printed item or after the last with no gap marked there: the student writes
@@ -113,8 +128,9 @@ function plan(entry,fig,o){
     }
     P.items.push(rows);
   }
-  P.label=b=>P.pickup?(b===0?'upbeat':String(b)):String(b+1);
-  P.barName=b=>P.pickup&&b===0?'Upbeat':'Bar '+P.label(b);
+  // the teacher's numbering: an upbeat marked, or (firstUnnumbered) a first bar left unnumbered
+  P.label=b=>P.pickup?(b===0?'upbeat':String(b)):bl&&bl.firstUnnumbered?(b===0?'':String(b)):String(b+1);
+  P.barName=b=>P.pickup&&b===0?'Upbeat':P.label(b)?'Bar '+P.label(b):'The first bar';
   P.shown=P.pickup?P.bars-1:P.bars;
   return P;
 }
@@ -130,14 +146,19 @@ function standIn(it,key){
 // the room printed rhythm takes (the student writes a head under each note)
 const rhyW=it=>it.k==='rest'?Math.max(3,1.2+M.ticks(it.ev)/16*2.2):Math.max(3.6,1.2+M.ticks(it.ev)/16*2.2);
 // is the printed rest at k between printed rhythm (or in a tuplet with it)?
+// (a rest in a tuplet with printed rhythm; any other printed rest stays on the stave)
 function rhyRest(items,k){const near=d=>{for(let j=k+d;j>=0&&j<items.length;j+=d){const z=items[j];if(z.k==='gap')return false;if(z.k!=='rest')return z.k==='rhy'}return false};
-  return near(-1)||near(1)&&!!(items[k].ev&&items[k].ev.tup)||near(-1)&&near(1)}
+  return!!(items[k].ev&&items[k].ev.tup)&&(near(-1)||near(1))}
+// printed rhythm drawn with the value the sheet prints (it can differ from the transcription's, e.g. an ornament)
+const showOf=(it,e)=>it.nov?{rhyNov:true}:(it.k==='rhy'||it.k==='note')&&it.dur&&(it.dur!==e.dur||(it.dots|0)!==(e.dots|0))?{showDur:it.dur,showDots:it.dots|0}:{};
 // the display figure: given material as printed, gaps as hidden spacers that take the width to write in
 function display(P,gw){
-  const f=P.fig,cc=M.clefChanges(f),src=[];
-  const D={key:f.key,time:f.time,times:f.times,bars:f.bars,group:f.staves.length>1?'bracket':'none',staves:f.staves.map((st,s)=>{
+  const f=P.fig,src=[],ferm=[];
+  // clef changes, less any to the clef already in force (the sheet may start in the clef the melody changes to)
+  const cc=[];f.staves.forEach((st,s)=>{let c=st.clef;for(const x of M.clefChanges(f).filter(x=>x.s===s).sort((a,b)=>a.b-b.b||a.t-b.t)){if(x.clef!==c)cc.push(x);c=x.clef}});
+  const D={key:f.key,keys:f.keys,time:f.time,times:f.times,bars:f.bars,group:f.staves.length>1?'bracket':'none',staves:f.staves.map((st,s)=>{
     const c=cc.filter(x=>x.s===s).map(x=>({b:x.b,t:x.t,clef:x.clef}));const r={name:'',clef:st.clef,bars:[]};if(c.length)r.cc=c;return r})};
-  P.items.forEach((rows,s)=>{src.push([]);rows.forEach((items,b)=>{
+  P.items.forEach((rows,s)=>{src.push([]);rows.forEach((items0,b)=>{const items=s===0&&P.show&&P.show[b]?P.show[b]:items0;
     const bar=[],map=[];
     items.forEach((it,k)=>{
       const push=e=>{delete e.clef;bar.push(e);map.push(k)};
@@ -147,22 +168,28 @@ function display(P,gw){
         if(!ps.length){if(w!=null&&bar.length){const z=bar[bar.length-1];z.gw=(z.gw||0)+w}return}
         ps.forEach((d,j)=>{const e={dur:d.dur,dots:d.dots,rest:true,hide:true};if(j===0&&w!=null)e.gw=w;else if(w!=null)e.gw=0;push(e)});return}
       const e=clone(it.ev);
-      if(it.k==='rhy'){push({dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true,rhy:true,rtie:!!(e.notes&&e.notes.some(n=>n.tie)),gw:rhyW(it)});return}
-      if(it.k==='head'){e.nov=true;if(e.notes)e.notes.forEach(n=>n.tie=false)}
+      if(it.fermata&&s===0)ferm.push({b,i:bar.length,above:it.k==='rhy'?10:1.6});
+      if(it.k==='rhy'){push(Object.assign({dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true,rhy:true,rtie:!!(e.notes&&e.notes.some(n=>n.tie)),gw:rhyW(it)},showOf(it,e)));return}
+      if(it.k==='head'){e.nov=true;if(it.open)e.openHead=true;if(e.notes)e.notes.forEach(n=>n.tie=false);
+        if(it.above)Object.assign(e,{rhy:true,rtie:false,gw:rhyW(it)},it.above.nov?{rhyNov:true}:(it.above.dur!==it.ev.dur||it.above.dots!==(it.ev.dots|0))?{showDur:it.above.dur,showDots:it.above.dots}:{})}
+      // a tie from a printed note into the space to write in isn't printed
+      if(items[k+1]&&items[k+1].k==='gap'&&e.notes&&!(it.tok&&/~$/.test(it.tok)))e.notes.forEach(n=>n.tie=false); // unless the sheet prints it (~)
+      if(it.k==='note'){Object.assign(e,showOf(it,it.ev));if(it.extra){const km=M.keyMap(M.keyAt(f,b));for(const x of it.extra){const ACCV={'':null,'#':1,'b':-1,'n':0,'x':2,'##':2,'bb':-2};e.notes.push({step:x.step,oct:x.oct,alter:ACCV[x.acc]!=null?ACCV[x.acc]:km[x.step]||0,tie:false})}e.notes.sort((a,c)=>M.dn(a)-M.dn(c))}}
       // a printed rest among printed rhythm is part of that rhythm: drawn on its line above the stave
       if(it.k==='rest'&&rhyRest(items,k)){push({dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true,rhyRest:true,gw:rhyW(it)});return}
       push(e);
     });
     D.staves[s].bars.push(bar);src[s].push(map);
   })});
-  return{D,src};
+  for(const b of P.endFermata||[])ferm.push({b,above:hasRhy(P,b)?10:1.6});
+  return{D,src,ferm};
 }
 const ROOM={above:6,rhy:10.5,below:4.5,between:9,gap:1.2};
-function hasRhy(P,b){return P.items[0][b].some(it=>it.k==='rhy')}
+function hasRhy(P,b){return P.items[0][b].some(it=>it.k==='rhy'||it.above)}
 function drawOpts(P,o,extra){
   return Object.assign({hint:'full',sp:o.sp||15,fixed:true,noTime:!P.time,final:true,shrink:true,tight:true,label:o.label||'Answer sheet',
     room:(si,sy)=>({above:sy.bars.some(x=>hasRhy(P,x.b))?ROOM.rhy:ROOM.above,below:ROOM.below,between:ROOM.between}),sysGap:ROOM.gap,
-    barLabels:b=>P.label(b),rhythmAbove:7},extra);
+    barLabels:b=>P.label(b),rhythmAbove:7,timeSym:P.timeSym,barlines:P.barlines,voltas:P.voltas,barRests:P.barRests},extra);
 }
 // the narrowest each bar can be (its printed material, never under 22 staff spaces) and the share it would like (by
 // how many notes the melody has in it)
@@ -211,9 +238,9 @@ function draw(P,o){
   o=o||{};const width=o.width||800,W=widths(P);
   const sysP=o.breaks&&o.barW?{breaks:o.breaks,sp:o.sp,barW:o.barW}:systems(P,W,width,o);
   const gw=gapWidths(P,W.nat,sysP.barW);
-  const {D,src}=display(P,gw);
+  const {D,src,ferm}=display(P,gw);
   const rm=o.read?applyRead(D,P,o.read,gw,o.status):null;
-  const opts=drawOpts(P,o,{sp:sysP.sp,barW:sysP.barW,breaks:sysP.breaks,stretch:width-.4*sysP.sp,maxW:width+1,marks:o.marks||rm,showOk:!!o.status});
+  const opts=drawOpts(P,o,{sp:sysP.sp,barW:sysP.barW,breaks:sysP.breaks,stretch:width-.4*sysP.sp,maxW:width+1,marks:o.marks||rm,showOk:!!o.status,fermatas:o.read?null:ferm});
   const r=M.render(D,opts);
   return{svg:r.svg,L:r.L,sp:sysP.sp,D,src,breaks:sysP.breaks,barW:sysP.barW,gw,width};
 }
@@ -244,7 +271,7 @@ function applyRead(D,P,read,gw,status){
       mine.forEach(x=>{
         const e=x.e,k2=s+':'+b+':'+out.length;
         if(it.k==='rest'&&s===0&&rhyRest(items,k)){Object.assign(e,{hide:true,rhyRest:true,gw:rhyW(it)})}
-        else if(it.k==='rhy'){e.rhy=true;e.rtie=!!(e.notes&&e.notes.some(n=>n.tie));e.gw=rhyW(it);if(e.notes&&!e.notes.some(n=>n.ph))mk(x,k2)}
+        else if(it.k==='rhy'){e.rhy=true;e.rtie=!!(e.notes&&e.notes.some(n=>n.tie));e.gw=rhyW(it);Object.assign(e,showOf(it,it.ev));if(e.notes&&!e.notes.some(n=>n.ph))mk(x,k2)}
         else if(it.k==='head'){if(!e.nov||status)mk(x,k2)}
         else if(!e.lock)mk(x,k2);
         out.push(e)});

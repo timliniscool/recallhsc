@@ -219,7 +219,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
   function flash(){score.classList.remove('nope');void score.offsetWidth;score.classList.add('nope')}
   function noteFor(s,b,i,pos){
     const bars=fig.staves[s].bars[b],clef=M.clefAt(fig,s,b,i>=bars.length?null:i);
-    const p=M.pitchAt(pos,clef,fig.key,M.barStateBefore(bars,i));
+    const p=M.pitchAt(pos,clef,M.keyAt(fig,b),M.barStateBefore(bars,i));
     if(st.acc!=null){p.alter=st.acc;st.acc=null}
     return{step:p.step,alter:p.alter,oct:p.oct,tie:false};
   }
@@ -370,7 +370,7 @@ ${mode==='edit'?`<details class="med-setup" ${M.isEmpty(fig)?'open':''}><summary
     const it=intent(h);if(!it||it.k==='select'||it.k==='full'||it.x==null)return null;
     const d=it.dur?{dur:it.dur,dots:it.dots|0}:inputDur(),b=it.b!=null?it.b:h.b;
     const bars=fig.staves[h.s].bars[b],i=it.i!=null?it.i:bars.length;
-    const clef=M.clefAt(fig,h.s,b,i>=bars.length?null:i),p=M.pitchAt(h.pos,clef,fig.key,M.barStateBefore(bars,i));
+    const clef=M.clefAt(fig,h.s,b,i>=bars.length?null:i),p=M.pitchAt(h.pos,clef,M.keyAt(fig,b),M.barStateBefore(bars,i));
     const alter=st.acc!=null?st.acc:p.alter;
     return{s:h.s,b,x:it.x,pos:h.pos,dur:d.dur,dots:d.dots,tup:d.tup,acc:st.acc,name:M.pitchName?M.pitchName({step:p.step,oct:p.oct,alter}):p.step+p.oct};
   }

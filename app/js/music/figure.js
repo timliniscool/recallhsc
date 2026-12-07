@@ -41,6 +41,8 @@ const ticks=e=>{const b=DUR_TICKS[e.dur]||16,d=e.dots|0;let t=d===1?b*1.5:d===2?
 const barTicks=time=>Math.round(time[0]*64/time[1]);
 // the time signature (and its length in ticks) in force in bar b, and the clef in force at event i of a stave's bar b
 const timeAt=(f,b)=>f.times&&f.times[b]||f.time;
+// the key signature in force in bar b (a key change: f.keys[b])
+const keyAt=(f,b)=>f.keys&&f.keys[b]!=null?f.keys[b]:f.key;
 const barTicksAt=(f,b)=>barTicks(timeAt(f,b));
 // clef changes come from events (e.clef) or, in a blank copy to write into, from the stave's list cc:[{b,t,clef}].
 // i: event index in bar b (null: the end of the bar, -1: its start)
@@ -134,6 +136,7 @@ function normalise(f){
   const out={v:1,label,id:typeof f.id==='string'&&/^[A-Za-z0-9_]{1,24}$/.test(f.id)?f.id:newId(),key:clampI(f.key,-7,7,0),time,bars,
     group:['auto','brace','bracket','none'].includes(f.group)?f.group:'auto',staves};
   if(Array.isArray(f.times)&&f.times.some(Boolean))out.times=Array.from({length:bars},(_,b)=>{const t=f.times[b];return Array.isArray(t)?[clampI(t[0],1,64,4),[1,2,4,8,16,32].includes(+t[1])?+t[1]:4]:null});
+  if(Array.isArray(f.keys)&&f.keys.some(k=>k!=null&&(k|0)!==out.key))out.keys=Array.from({length:bars},(_,b)=>clampI(f.keys[b]!=null?f.keys[b]:out.key,-7,7,out.key));
   if(f.loose)out.loose=true;
   if(f.src&&typeof f.src==='object'&&['mei'].includes(f.src.fmt)&&typeof f.src.data==='string'&&f.src.data.length<=SRC_MAX&&/<mei[\s>]/.test(f.src.data))out.src={fmt:f.src.fmt,data:f.src.data};
   if(Array.isArray(f.extras))out.extras=f.extras.slice(0,200).map(cleanExtra).filter(Boolean);
@@ -169,7 +172,7 @@ const usedTicks=bar=>Math.round(bar.reduce((a,e)=>a+ticks(e),0)*100)/100;
 const pitchName=n=>n.step+(n.alter===1?'♯':n.alter===-1?'♭':n.alter===2?'𝄪':n.alter===-2?'𝄫':'')+n.oct;
 function eventLabel(e){const d=DUR_NAME[e.dur]+(e.dots?(e.dots===2?' double-dotted':' dotted'):'');return e.rest?d+' rest':d+' '+e.notes.map(pitchName).join('+')}
 
-Object.assign(M,{DYNS,ARTS,STEPS,DURS,DUR_TICKS,DUR_NAME,CLEFS,KEYPOS,KEY_NAMES,SHARP_ORDER,FLAT_ORDER,dn,fromDn,midi,posOf,ticks,barTicks,timeAt,barTicksAt,clefAt,clefChanges,keyMap,beamBeat,
+Object.assign(M,{DYNS,ARTS,STEPS,DURS,DUR_TICKS,DUR_NAME,CLEFS,KEYPOS,KEY_NAMES,SHARP_ORDER,FLAT_ORDER,dn,fromDn,midi,posOf,ticks,barTicks,timeAt,keyAt,barTicksAt,clefAt,clefChanges,keyMap,beamBeat,
   splitTicks,durOfTicks,newId,newFigure,PRESETS,cleanEvent,normalise,clone,groupOf,blankOf,noteCount,isEmpty,pitchAt,barStateBefore,usedTicks,pitchName,eventLabel});
 })(typeof globalThis!=='undefined'?(globalThis.RecallMusic=globalThis.RecallMusic||{}):this.RecallMusic=this.RecallMusic||{});
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallMusic;

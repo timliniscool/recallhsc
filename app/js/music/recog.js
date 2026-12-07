@@ -419,7 +419,7 @@ function read(strokes,L,exp,opts){
     const pair=guidedAlign(E,D,clefs.length?clefs:clef0);const out=[];
     D.forEach((e,i)=>{const x=pair.get(i);let ev=e.ev;
       if(!ev.rest){const exE=x!=null?E[x]:null,state={},clef=x!=null?clefs[x]:clef0;
-        ev={dur:ev.dur,dots:ev.dots,notes:ev.notes.map(n=>settle(n,exE,clef,exp.key,state))};
+        ev={dur:ev.dur,dots:ev.dots,notes:ev.notes.map(n=>settle(n,exE,clef,M.keyAt(exp,b),state))};
         const seen=new Set();ev.notes=ev.notes.filter(n=>{const k=n.step+n.oct;if(seen.has(k))return false;seen.add(k);return true}).sort((a,c)=>M.dn(a)-M.dn(c));
         for(const n of e.ev.notes)overlay.push({x:n.h.x,y:n.h.y,s,b,i:out.length})}
       else overlay.push({x:e.x,y:e.rest.y,s,b,i:out.length,rest:true});

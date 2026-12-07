@@ -82,3 +82,22 @@ test('locked (printed) rests and notes: not written over, not removed',()=>{
   const g=M.normalise({key:0,time:[4,4],bars:1,staves:[{clef:'treble',bars:[[{dur:'q',notes:[{step:'C',oct:5}],lock:'all'}]]}]});
   assert.equal(NI.remove(g,0,0,0).ok,false);
 });
+
+test('what else the teacher prints: C / cut C, repeats and endings, key and clef changes from the melody, printed values',()=>{
+  const svg=id=>S.draw(planOf(LIB.items.find(x=>x.id===id)),{width:806}).svg;
+  assert.ok(LIB.items.filter(x=>x.blank.time==='4/4'||x.blank.time==='2/2').every(x=>'timeSym' in x.blank),'every 4/4 and 2/2 sheet says how its time is printed');
+  assert.match(svg('bizetromahorns'),/&#xE08A;/);assert.doesNotMatch(svg('bizetromahorns'),/&#xE084;/); // C, not 4/4
+  // Carmen: 1 sharp from bar 21, after a double bar
+  const dr=planOf(LIB.items.find(x=>x.id==='bizetcarmen1dragons'));
+  assert.equal(M.keyAt(dr.fig,19),-2);assert.equal(M.keyAt(dr.fig,20),1);assert.equal(dr.barlines[19].end,'double');
+  // La ci darem: treble from bar 8 on, and each line's clef follows it
+  const la=S.draw(planOf(LIB.items.find(x=>x.id==='mozartlacidarem')),{width:806});
+  for(const sy of la.L.systems)assert.equal(M.clefAt(la.D,0,sy.bars[0].b,-1),sy.bars[0].b>=8?'treble':'bass');
+  // op. 17: the sheet starts in bass clef, so the melody's change to bass isn't drawn again
+  assert.equal(S.display(planOf(LIB.items.find(x=>x.id==='beethovenop17'))).D.staves[0].cc,undefined);
+  // printed rhythm keeps its printed value; repeats and 1st/2nd-time brackets
+  const d8=S.display(planOf(LIB.items.find(x=>x.id==='dvorak8mov3'))).D.staves[0].bars[11].filter(e=>e.rhy);
+  assert.deepEqual(d8.map(e=>[e.showDur,e.showDots]),[['32',1],['64',0]]);
+  const tw=planOf(LIB.items.find(x=>x.id==='tchaikovskyswandansenap'));
+  assert.equal(tw.barlines[1].start,'repeat');assert.equal(tw.voltas.length,2);
+});

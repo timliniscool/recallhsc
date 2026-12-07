@@ -25,7 +25,7 @@ function parseMusic(text,o){
   let key=o.key|0;const time=parseTime(o.time)||[4,4],clef=M.CLEFS[o.clef]?o.clef:'treble';
   const src=String(text||'').replace(/\|\||:\||\|:/g,'|').replace(/(\d)\(/g,' $1( ').replace(/\)/g,' ) ');
   const barsTxt=src.split('|').map(s=>s.trim());if(barsTxt.length&&!barsTxt[barsTxt.length-1])barsTxt.pop();
-  const bars=[],times=[];let tied=null,curTime=time,anyTimeChange=false;
+  const bars=[],times=[],keys=[];let tied=null,curTime=time,anyTimeChange=false;
   barsTxt.forEach((bt,b)=>{
     const out=[],state={};let tup=null;
     const km=M.keyMap(key);
@@ -57,7 +57,7 @@ function parseMusic(text,o){
       out.push(e);
     }
     delete out.pendingClef;
-    times.push(curTime);
+    times.push(curTime);keys.push(key);
     bars.push(out);
   });
   // whole-bar rests take the bar's length
@@ -70,6 +70,7 @@ function parseMusic(text,o){
   const pickup=bars.length>1&&M.usedTicks(bars[0])<M.barTicks(times[0])-.01;
   const f={id:o.id||'lib',key:o.key|0,time,bars:bars.length,group:'none',staves:[{name:o.name||'',clef,bars}]};
   if(anyTimeChange)f.times=times;
+  if(keys.some(k=>k!==(o.key|0)))f.keys=keys;
   if(bars.some(b=>b.some(e=>e.tup)))f.loose=true;
   const fig=M.normalise(f);
   if(!fig||!fig.bars)errors.push('no bars');

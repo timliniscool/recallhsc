@@ -455,7 +455,8 @@ function paintFacts(){
   $('dsFacts').innerHTML=bits.map(b=>`<span>${esc(b)}</span>`).join('<span class="au-dot" aria-hidden="true">·</span>');
   const q=[];
   if(!P.time)q.push('Time signature not given.');
-  if(P.extra&&m.fig.staves.length===1)q.push(`The teacher’s sheet also prints ${extraText(P.extra)} (not shown yet).`);
+  if(P.voice2)q.push('The teacher’s sheet also prints a second part on the stave (not shown yet).');
+  if(P.extra&&m.fig.staves.length===1&&!(P.voice2&&/second|same staff|melody staff/i.test(P.extra.split(/\s*\+\s*/)[0])))q.push(`The teacher’s sheet also prints ${extraText(P.extra)} (not shown yet).`);
   $('dsQuiet').hidden=!q.length;$('dsQuiet').textContent=q.join(' ');
 }
 // "bass line (low strings)" -> "a bass line (low strings)"

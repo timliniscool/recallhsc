@@ -16,6 +16,7 @@
 (function(M){
 'use strict';
 const {CLEFS,KEYPOS,ticks,barTicks,keyMap,beamBeat,dn,posOf,groupOf,DUR_TICKS,barTicksAt,timeAt}=M;
+const keyAt=(f,b)=>M.keyAt?M.keyAt(f,b):f.key;
 
 /* ---------- geometry helpers ---------- */
 function catmull(pts,n){ // sample a Catmull-Rom spline through pts
@@ -97,7 +98,7 @@ const spacing=d=>1.35+1.05*Math.log2(1+d/4);
 function eventsOf(fig,s,b){return(fig.staves[s].bars[b])||[]}
 function accidentalPlan(fig,s,b){
   // which notes in this bar print an accidental: [eventIndex][noteIndex] -> alter to print, or null
-  const km=keyMap(fig.key),st={},bar=eventsOf(fig,s,b),out=[];
+  const km=keyMap(keyAt(fig,b)),st={},bar=eventsOf(fig,s,b),out=[];
   let prevTie=b>0?lastTies(fig,s,b-1):{};
   bar.forEach((e,i)=>{
     const row=[];
@@ -127,13 +128,17 @@ function layout(fig,o){
     if(o.ghost&&o.ghost.s===s&&o.ghost.pos!=null){lo=Math.min(lo,o.ghost.pos-4);hi=Math.max(hi,o.ghost.pos+4)}return{lo,hi}});
   const gapMin=o.gap||(noNotes?8:6.5);
   const dynAt=fig.staves.map(st=>!noNotes&&st.bars.some(b=>b.some(e=>e.dyn||e.hp)));
+  const KS=o.tight?.98:1.05,kW=k=>{k=Math.abs(k|0);return k?k*KS+(o.tight?.45:.6):0};
+  // a key change after a barline: naturals for what is cancelled, then the new key
+  const kChange=b=>{if(b<1)return null;const a=keyAt(fig,b-1)|0,n=keyAt(fig,b)|0;if(a===n)return null;const cancel=Math.sign(a)!==Math.sign(n)?Math.abs(a):Math.max(0,Math.abs(a)-Math.abs(n));return{a,n,cancel,w:(cancel+Math.abs(n))*KS+1}};
+  const BL=o.barlines||{};
   // horizontal: per bar, the union of onsets across staves
   const bars=[];
   const clefMarks=[];
   for(let b=0;b<fig.bars;b++){
     const on=new Map(),BT=barTicksAt(fig,b);
     // a new time signature and/or clef at the start of the bar takes room after the barline
-    let pre=timeChange(fig,b,o)?2.8:0;
+    let pre=(timeChange(fig,b,o)?2.8:0)+(kChange(b)?kChange(b).w:0)+(BL[b]&&BL[b].start?1.7:0);
     for(let s=0;s<N;s++){const c0=b>0?M.clefAt(fig,s,b-1,null):fig.staves[s].clef,first=eventsOf(fig,s,b)[0];
       if(b>0&&first&&first.clef&&first.clef!==c0){clefMarks.push({s,b,t:0,clef:first.clef});pre=Math.max(pre,(timeChange(fig,b,o)?2.8:0)+2.4)}
       // a blank copy (writing pad, tap answer): the original's clef changes
@@ -160,16 +165,18 @@ function layout(fig,o){
   // prefix: names, brace/bracket, clef, key, time
   const nameW=Math.max(0,...fig.staves.map(s=>s.name?Math.min(s.name.length,9)*.72+1.4:0));
   const grp=groupOf(fig),grpW=grp==='brace'?1.6:grp==='bracket'?1.3:(N>1?.4:0);
-  const KS=o.tight?.98:1.05,keyN=Math.abs(fig.key|0),keyW=keyN?keyN*KS+(o.tight?.45:.6):0,timeW=o.noTime?0:o.tight?2.55:2.8;
+  const keyW=kW(fig.key),timeW=o.noTime?0:o.tight?2.55:2.8;
   const C0=o.tight?.3:.8,CW=o.tight?2.95:3.4; // the clef's place (tight: an answer sheet, where every staff space counts)
   const prefix1=nameW+grpW+C0+CW+keyW+timeW+(o.tight?.3:.4),prefixN=nameW+grpW+C0+CW+keyW+(o.tight?.3:.4);
+  // a system's prefix carries the key in force at its first bar
+  const prefixAt=b=>nameW+grpW+C0+CW+kW(keyAt(fig,b))+(o.tight?.3:.4);
   // systems: wrap bars to fit maxW
   const maxW=o.maxW?o.maxW/sp:1e9,systems=[];
   // o.cont: a continuation (the writing pad's extra systems): no time signature, the shorter prefix
   let cur={bars:[],prefix:o.cont?prefixN:prefix1,first:!o.cont};
   for(const bar of bars){
     const used=cur.prefix+cur.bars.reduce((a,x)=>a+x.w,0);
-    if(cur.bars.length&&(o.breaks?o.breaks.includes(bar.b):used+bar.w>maxW)){systems.push(cur);cur={bars:[],prefix:prefixN,first:false}}
+    if(cur.bars.length&&(o.breaks?o.breaks.includes(bar.b):used+bar.w>maxW)){systems.push(cur);cur={bars:[],prefix:prefixAt(bar.b),first:false}}
     cur.bars.push(bar);
   }
   systems.push(cur);
@@ -185,16 +192,16 @@ function layout(fig,o){
     const bottom=room?yy+4+room.below:yy+4+Math.max(2.5,(ext[N-1].lo<0?-ext[N-1].lo/2:0)+1.2)+(dynAt[N-1]?2.6:0);
     let x=sy.prefix;const bl=[];
     for(const bar of sy.bars){const w=bar.w*k,sc=k;bl.push({b:bar.b,x0:x,x1:x+w,pre:bar.pre,BT:bar.BT,slots:bar.slots.map(z=>({t:z.t,x:x+z.x*sc}))});x+=w}
-    L.systems.push({y,first:sy.first,prefix:sy.prefix,x0:0,x1:x,staves,bars:bl,bottom});
+    L.systems.push({y,first:sy.first,prefix:sy.prefix,x0:0,x1:x,staves,bars:bl,bottom,keyW:kW(keyAt(fig,sy.bars[0].b))});
     y=bottom+(o.sysGap||1.5);
   }
-  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.C0=C0;L.CW=CW;L.KS=KS;L.nameW=nameW;L.prefixN=prefixN;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
+  L.W=Math.max(...L.systems.map(s=>s.x1))+.3;L.H=y;L.kChange=kChange;L.C0=C0;L.CW=CW;L.KS=KS;L.nameW=nameW;L.prefixN=prefixN;L.grp=grp;L.grpW=grpW;L.keyW=keyW;L.CM=CM;
   // event positions
   for(const sy of L.systems)for(const bar of sy.bars)for(let s=0;s<N;s++){let t=0;eventsOf(fig,s,bar.b).forEach((e,i)=>{const sl=bar.slots.find(z=>z.t===t);L.events.push({s,b:bar.b,i,t,x:sl?sl.x:bar.x0+1.4+(bar.pre||0),dur:ticks(e),sys:L.systems.indexOf(sy)});t=Math.round((t+ticks(e))*1000)/1000})}
   // clef changes: at the bar start, just before their note, or (no notes drawn: the writing pad) in proportion to the beat
-  L.clefMarks=clefMarks.map(c=>{for(const sy of L.systems){const bar=sy.bars.find(z=>z.b===c.b);if(!bar)continue;
+  L.clefMarks=clefMarks.map(c=>{for(const sy of L.systems){const bar=sy.bars.find(z=>z.b===c.b);if(!bar)continue;if(c.t===0&&bar===sy.bars[0])return null;
     const prop=bar.x0+(bar.pre||0)+(bar.x1-bar.x0-(bar.pre||0))*c.t/(bar.BT||64)-1,sl=noNotes?null:bar.slots.find(z=>z.t===c.t);
-    const x=c.t===0?bar.x0+.4+(timeChange(fig,c.b,o)?2.8:0):sl?sl.x-2.4:prop;
+    const x=c.t===0?bar.x0+.4+(timeChange(fig,c.b,o)?2.8:0)+(BL[c.b]&&BL[c.b].start?1.7:0):sl?sl.x-2.4:prop;
     return Object.assign({x,sys:L.systems.indexOf(sy)},c)}return null}).filter(Boolean);
   return L;
 }
@@ -213,7 +220,7 @@ function render(fig,o){
   const text=(x,y,t,sz,extra)=>out.push(`<text transform="translate(${f(x)} ${f(y)}) scale(.1)" font-size="${f(sz*10)}"${extra||''}>${String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</text>`);
   const glyph=(g,x,y,col,o2)=>{o2=o2||{};out.push(`<text class="smufl${o2.cls?' '+o2.cls:''}" transform="translate(${f(x)} ${f(y)}) scale(.1)" font-family="${FONT}" font-size="${f((o2.size||4)*10)}"${o2.anchor?` text-anchor="${o2.anchor}"`:''} fill="${col||COL.ink}">${typeof g==='number'?chr(g):g}</text>`)};
   out.glyph=glyph;
-  const N=fig.staves.length,km=keyMap(fig.key);
+  const N=fig.staves.length,BL=o.barlines||{};
   const LY=o.layers?new Set(o.layers):null,FT=o.faint?new Set(o.faint):null,show=k=>!LY||LY.has(k),lc=(k,c)=>FT&&FT.has(k)?COL.faint:c;
   o._show=show;o._lc=lc;
   for(const sy of L.systems){
@@ -237,11 +244,17 @@ function render(fig,o){
       const sc=lc('sig',COL.ink);
       if(show('sig'))fig.staves.forEach((s,i)=>{
         const top=sy.staves[i].top,x=left+L.C0;
-        clefGlyph(glyph,s.clef,x+.2,top,1,'clef',sc);
-        let kx=left+L.C0+L.CW+.35;const kp=KEYPOS[s.clef]||KEYPOS.treble,n=Math.abs(fig.key|0);
-        for(let k=0;k<n;k++){const pos=(fig.key>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(fig.key>0?SMUFL.sharp:SMUFL.flat,kx+.45-(fig.key>0?.49:.4),yy,sc,{cls:'keysig'});kx+=L.KS}
+        const b0=sy.bars[0].b,ck=M.clefAt?M.clefAt(fig,i,b0,-1):s.clef,key=keyAt(fig,b0)|0;
+        clefGlyph(glyph,ck,x+.2,top,1,'clef',sc);
+        let kx=left+L.C0+L.CW+.35;const kp=KEYPOS[ck]||KEYPOS.treble,n=Math.abs(key);
+        for(let k=0;k<n;k++){const pos=(key>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(key>0?SMUFL.sharp:SMUFL.flat,kx+.45-(key>0?.49:.4),yy,sc,{cls:'keysig'});kx+=L.KS}
         if(sy.first&&!o.noTime){const tx=left+L.C0+L.CW+L.keyW+1.25;
-          glyph(timeGlyphs(fig.time[0]),tx,top+1,sc,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(fig.time[1]),tx,top+3,sc,{anchor:'middle',cls:'timesig'})}
+          if(o.timeSym){glyph(0xE08A,tx,top+2,sc,{anchor:'middle',cls:'timesig'});if(o.timeSym==='cut')line(tx+.05,top-.75,tx+.05,top+4.75,.16,sc)} // C or a cut C
+          else{glyph(timeGlyphs(fig.time[0]),tx,top+1,sc,{anchor:'middle',cls:'timesig'});glyph(timeGlyphs(fig.time[1]),tx,top+3,sc,{anchor:'middle',cls:'timesig'})}}
+        // key changes after a barline in this system
+        for(const bar of sy.bars){const kc=bar===sy.bars[0]?null:L.kChange(bar.b);if(!kc)continue;let x2=bar.x0+.45+(timeChange(fig,bar.b,o)?2.8:0)+(BL[bar.b]&&BL[bar.b].start?1.7:0);
+          for(let k=0;k<kc.cancel;k++){const pos=(kc.a>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(SMUFL.natural,x2+.45-.34,yy,sc,{cls:'keysig'});x2+=L.KS}
+          for(let k=0;k<Math.abs(kc.n);k++){const pos=(kc.n>0?kp.s:kp.f)[k],yy=top+4-pos/2;glyph(kc.n>0?SMUFL.sharp:SMUFL.flat,x2+.45-(kc.n>0?.49:.4),yy,sc,{cls:'keysig'});x2+=L.KS}}
       });
       // time signature changes after a barline
       if(show('sig'))for(const bar of sy.bars)if(timeChange(fig,bar.b,o)){const tm=timeAt(fig,bar.b);fig.staves.forEach((s,i)=>{const top=sy.staves[i].top;
@@ -253,7 +266,22 @@ function render(fig,o){
       // barlines (joined through bracketed/braced staves)
       for(const bar of sy.bars){const last=bar===sy.bars[sy.bars.length-1]&&sy===L.systems[L.systems.length-1];
         if(N>1&&L.grp!=='none')line(bar.x1,top0,bar.x1,botN,.16);else for(const st of sy.staves)line(bar.x1,st.top,bar.x1,st.top+4,.16);
-        if(last&&o.final){line(bar.x1-.55,top0,bar.x1-.55,botN,.16);out.push(`<rect x="${f(bar.x1-.25)}" y="${f(top0)}" width=".5" height="${f(botN-top0)}" fill="${COL.ink}"/>`)}}
+        const bl=BL[bar.b]||{},thick=x=>out.push(`<rect x="${f(x)}" y="${f(top0)}" width=".5" height="${f(botN-top0)}" fill="${COL.ink}"/>`),dots=x=>{for(const st of sy.staves)for(const dy of [1.5,2.5])out.push(`<path d="${circ(x,st.top+dy,.22)}" fill="${COL.ink}"/>`)};
+        if(bl.end==='repeat'){line(bar.x1-.75,top0,bar.x1-.75,botN,.16);thick(bar.x1-.25);dots(bar.x1-1.3)}
+        else if(bl.end==='double')line(bar.x1-.5,top0,bar.x1-.5,botN,.16);
+        else if(last&&o.final){line(bar.x1-.55,top0,bar.x1-.55,botN,.16);thick(bar.x1-.25)}
+        if(bl.start==='repeat'){const x0=bar.x0+(bar===sy.bars[0]?.1:.15);thick(x0);line(x0+.85,top0,x0+.85,botN,.16);dots(x0+1.4)}}
+      // whole-bar rests printed in a bar left for writing (o.barRests: bar indices)
+      for(const bar of sy.bars)if(o.barRests&&o.barRests.includes(bar.b))glyph(SMUFL.restWhole,(bar.x0+bar.x1)/2-.65,top0+1,COL.ink);
+      // first- and second-time brackets
+      for(const v of o.voltas||[]){const bs=sy.bars.filter(z=>z.b>=v.from&&z.b<=v.to);if(!bs.length)continue;
+        const x1=bs[0].x0+.35,x2=bs[bs.length-1].x1-.45,y=top0-3.6,open=!v.closed||bs[bs.length-1].b!==v.to;
+        out.push(`<path d="M${f(x1)} ${f(bs[0].b===v.from?y+1.4:y)}V${f(y)}H${f(x2)}${open?'':`V${f(y+1.4)}`}" fill="none" stroke="${COL.ink}" stroke-width=".12"/>`);
+        if(bs[0].b===v.from)text(x1+.35,y+1.25,v.n,1.25,` font-family="system-ui,-apple-system,Segoe UI,sans-serif" fill="${COL.ink}"`)}
+      // fermatas: over an event (o.fermatas [{b, i (stave 1's event), above (staff spaces above the stave top)}]) or at the bar's end
+      for(const fm of o.fermatas||[]){const bar=sy.bars.find(z=>z.b===fm.b);if(!bar)continue;const ev=fm.i!=null?L.events.find(e=>e.s===0&&e.b===fm.b&&e.i===fm.i):null;
+        const cx=ev?ev.x+HEADW/2:bar.x1-1.3,cy=top0-(fm.above||1.4);
+        out.push(`<path d="M${f(cx-1)} ${f(cy)}A1 .95 0 0 1 ${f(cx+1)} ${f(cy)}L${f(cx+.88)} ${f(cy)}A.88 .8 0 0 0 ${f(cx-.88)} ${f(cy)}Z" fill="${COL.ink}"/><path d="${circ(cx,cy-.25,.16)}" fill="${COL.ink}"/>`)}
     }
     if(hint==='b'||hint==='c'){
       // a faint guide where the clef/key/time area ends (write those before it)
@@ -286,9 +314,11 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
   const st=fig.staves[s],top=sy.staves[s].top,events=st.bars[bar.b]||[],acc=accidentalPlan(fig,s,bar.b),clefs=(L.CM.ev[s][bar.b]||[]);
   const yOf=pos=>top+4-pos/2,BT=barTicksAt(fig,bar.b),beat=beamBeat(timeAt(fig,bar.b));
   // groups for beams
-  let t=0;const info=events.map((e,i)=>{const r={e,i,t,clef:clefs[i]||st.clef,x:(bar.slots.find(z=>z.t===t)||{x:bar.x0+1.4}).x};t=Math.round((t+ticks(e))*1000)/1000;return r});
+  let t=0;const info=events.map((e,i)=>{const r={e,i,t,clef:clefs[i]||st.clef,x:(bar.slots.find(z=>z.t===t)||{x:bar.x0+1.4}).x};t=Math.round((t+ticks(e))*1000)/1000;
+    if(e.showDur)r.e=Object.assign({},e,{dur:e.showDur,dots:e.showDots|0}); // drawn with its printed value
+    return r});
   const groups=[];let g=[];
-  info.forEach(r=>{const beamable=!r.e.rest&&!r.e.nov&&DUR_TICKS[r.e.dur]<=8;
+  info.forEach(r=>{const beamable=!r.e.rest&&!r.e.nov&&(DUR_TICKS[r.e.dur]||1)<=8;
     if(beamable&&g.length&&Math.floor(g[0].t/beat)===Math.floor(r.t/beat))g.push(r);
     else{if(g.length>1)groups.push(g);g=beamable?[r]:[]}});
   if(g.length>1)groups.push(g);
@@ -306,7 +336,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     const beamY=x=>a.y+slope*(x-a.x)+(up?-off:off);
     gr.forEach(r=>stems[r.i]={up,end:beamY(r.x+(up?HEADW-.06:.06)),beamed:true});
     const col=lc('rhythm',colourOf(gr[0].i)),th=.48,gap=.75*(up?1:-1);if(!RH)continue;
-    const levels=r=>({'8':1,'16':2,'32':3}[r.e.dur]||1);
+    const levels=r=>({'8':1,'16':2,'32':3,'64':4}[r.e.dur]||1);
     for(let lv=1;lv<=3;lv++){
       let k=0;
       while(k<gr.length){
@@ -351,7 +381,7 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
     if(HD)for(const z of withAcc){if(lastP!=null&&lastP-z.p<6)col2++;else col2=0;lastP=z.p;
       const ax=x-.75-col2*1.15+(Object.values(shift).some(v=>v<0)?-HEADW:0),ay=yOf(z.p),g2=z.a===1?G.sharp:z.a===-1?G.flat:z.a===0?G.natural:null;
       const an=z.a===1?'sharp':z.a===-1?'flat':z.a===0?'natural':z.a===2?'dsharp':'dflat';out.glyph(SMUFL[an],ax-ACC_W[an]/2-(an==='dflat'?.4:0),ay,col,{cls:'acc'});void g2}
-    if(HD)for(const p of ps)out.glyph(e.nov?SMUFL.headBlack:e.dur==='w'?SMUFL.headWhole:e.dur==='h'?SMUFL.headHalf:SMUFL.headBlack,x+(shift[p]||0)-(e.dur==='w'&&!e.nov?.08:0),yOf(p),col,{size:4*HEAD_K,cls:'head'});
+    if(HD)for(const p of ps)out.glyph(e.nov?(e.openHead?SMUFL.headHalf:SMUFL.headBlack):e.dur==='w'?SMUFL.headWhole:e.dur==='h'?SMUFL.headHalf:SMUFL.headBlack,x+(shift[p]||0)-(e.dur==='w'&&!e.nov?.08:0),yOf(p),col,{size:4*HEAD_K,cls:'head'});
     // dots
     col=lc('rhythm',col0);
     if(e.dots&&RH&&!e.nov)for(const p of ps){const yy=yOf(p%2===0?p+1:p);for(let k=0;k<e.dots;k++)out.push(`<path d="${circ(x+HEADW+.55+k*.55+(Object.values(shift).some(v=>v>0)?HEADW:0),yy,.2)}" fill="${col}"/>`)}
@@ -360,10 +390,10 @@ function drawBar(fig,L,sy,bar,s,o,out,P,use,line,text,f){
       const sx=up?x+HEADW-.06:x+.06,y0=up?yOf(si.lo):yOf(si.hi);
       let y1=stem.end!=null?stem.end:(up?yOf(si.hi)-3.5:yOf(si.lo)+3.5);
       if(stem.end==null){if(up&&y1>top+2)y1=top+2;if(!up&&y1<top+2)y1=top+2} // stems reach the middle line
-      const fl={'8':1,'16':2,'32':3}[e.dur]||0;
+      const fl={'8':1,'16':2,'32':3,'64':4}[e.dur]||0;
       if(fl&&!stem.beamed&&fl>1){y1+=up?-(fl-1)*.6:(fl-1)*.6}
       line(sx,y0+(up?-.15:.15),sx,y1,stemW,col);
-      if(fl&&!stem.beamed)out.glyph(SMUFL['flag'+e.dur+(up?'Up':'Down')],sx-.06,y1,col,{cls:'flag'});
+      if(fl&&!stem.beamed)out.glyph(SMUFL['flag'+(fl>3?'32':e.dur)+(up?'Up':'Down')],sx-.06,y1,col,{cls:'flag'});
     }
     col=lc('expr',col0);
     if(e.dyn&&EX)dynamic(out,text,x,dynY(top,fig,s),e.dyn,col);
@@ -426,7 +456,7 @@ function drawTies(fig,L,o,out,f){
    line above the stave (heads, stems up, beams, flags, dots, ties, tuplet numbers), at their own place in the bar */
 function drawRhythmAbove(fig,L,o,out,P,use,line,text,f){
   const st=fig.staves[0],RY=o.rhythmAbove===true?6:o.rhythmAbove;
-  const vb=st.bars.map(bar=>(bar||[]).map(e=>e.rhy?{dur:e.dur,dots:e.dots|0,tup:e.tup,notes:[{step:'B',oct:4,alter:0,tie:!!e.rtie}]}:e.rhyRest?{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true}:{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true}));
+  const vb=st.bars.map(bar=>(bar||[]).map(e=>e.rhy?{dur:e.dur,dots:e.dots|0,tup:e.tup,showDur:e.showDur,showDots:e.showDots,nov:!!e.rhyNov,notes:[{step:'B',oct:4,alter:0,tie:!!e.rtie}]}:e.rhyRest?{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true}:{dur:e.dur,dots:e.dots|0,tup:e.tup,rest:true,hide:true}));
   if(!vb.some(b=>b.some(e=>!e.hide)))return;
   const vf={key:0,time:fig.time,times:fig.times,bars:fig.bars,staves:[{name:'',clef:'treble',bars:vb}]};
   const VL={CM:clefMap(vf),systems:L.systems.map(sy=>Object.assign({},sy,{staves:[{top:sy.staves[0].top-RY}]})),events:L.events.filter(e=>e.s===0)};
