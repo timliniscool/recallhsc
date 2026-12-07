@@ -23,7 +23,7 @@
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='1c0ebbab97e5';
+const ASSET_HASH='7e92caa428cb';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -47,7 +47,7 @@ const VEROVIO_PATH=new URL('js/vendor/verovio/',self.registration.scope).pathnam
 const DICTATION_PATH=new URL('audio/dictation/',self.registration.scope).pathname;
 // the Aural page's piano samples and sampler (js/vendor/smplr/, audio/): bump when either changes
 const AURAL='recallhsc-aural-1';
-const AURAL_PATHS=['js/vendor/smplr/','audio/piano/'].map(p=>new URL(p,self.registration.scope).pathname);
+const AURAL_PATHS=['js/vendor/smplr/','audio/piano/','audio/ensemble/'].map(p=>new URL(p,self.registration.scope).pathname);
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
@@ -55,7 +55,7 @@ const PRECACHE=[
   'css/app.css','css/views.css','css/arcade.css','css/music.css','css/fonts/recall-notation.woff2','css/fonts/OFL.txt',
   'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/beta-invite.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   'js/music/figure.js','js/music/render.js','js/music/match.js','js/music/editor.js','js/music/musicxml.js','js/music/recog.js','js/music/symnet.js','js/music/pad.js','js/music/music-app.js','js/music/calib.js',
-  'js/music/guide.js','js/music/guide-docs.json','js/music/guide-scores.json',
+  'js/music/ensemble.js','js/music/piecemap.js','js/music/guide.js','js/music/guide-journey.json','js/music/guide-docs.json','js/music/guide-scores.json',
   'js/music/score.js','js/music/vrv.js','js/music/vrv.worker.js','js/vendor/tiny-inflate/tiny-inflate.js',
   'css/aural.css','js/aural/melody.js','js/aural/notation.js','js/aural/sheet.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
   

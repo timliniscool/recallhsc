@@ -44,10 +44,25 @@ def cut(tree, a, b, parts):
     pl = root.find('part-list')
     for e in list(pl):
         if e.tag == 'part-group' or (e.tag == 'score-part' and e.get('id') not in parts): pl.remove(e)
+    # the tempo in force at the first bar (the last <sound tempo> before it, in any part): without it the excerpt
+    # plays at the default 120 crotchets a minute
+    tempo = None
+    for p in root.findall('part'):
+        for m in p.findall('measure'):
+            n = num(m)
+            if n is None or n > a: break
+            for snd in m.iter('sound'):
+                if snd.get('tempo'): tempo = None if n == a else snd.get('tempo')
+            if n == a: break
+        if tempo: break
+    # (the first bar sets its own tempo in some part: nothing to carry)
+    if any(snd.get('tempo') for p in root.findall('part') for m in p.findall('measure') if num(m) == a for snd in m.iter('sound')):
+        tempo = None
     for p in root.findall('part'):
         if p.get('id') not in parts: root.remove(p); continue
         st = {'divisions': None, 'key': None, 'time': None, 'staves': None, 'transpose': None, 'clef': {}}
         shift = {}  # staff number -> octave-shift element in force
+        pizz = False
         kept = []
         for m in list(p.findall('measure')):
             n = num(m)
@@ -63,6 +78,10 @@ def cut(tree, a, b, parts):
                         d = dt.getparent().getparent(); s = (d.findtext('staff') or '1')
                         if dt.get('type') == 'stop': shift.pop(s, None)
                         else: shift[s] = dt
+                    for w in m.iter('words'):   # plucked or bowed, as last marked
+                        t = (w.text or '').lower()
+                        if 'pizz' in t: pizz = True
+                        elif 'arco' in t: pizz = False
                 p.remove(m); continue
             kept.append(m)
         if not kept: raise SystemExit(f'no bars {a}-{b} in {p.get("id")}')
@@ -82,6 +101,13 @@ def cut(tree, a, b, parts):
         if st['transpose'] is not None: at.append(copy.deepcopy(st['transpose']))
         first.insert(0, at)
         pos = 1
+        first_words = ' '.join((w.text or '').lower() for c in list(first)[:firstnote + 1] for w in c.iter('words'))
+        if pizz and 'arco' not in first_words and 'pizz' not in first_words:
+            d = etree.Element('direction', placement='above'); etree.SubElement(etree.SubElement(d, 'direction-type'), 'words').text = '(pizz.)'
+            first.insert(pos, d); pos += 1
+        if tempo and not any(c.tag == 'direction' and c.find('sound[@tempo]') is not None for c in list(first)[:firstnote + 1]):
+            d = etree.Element('direction'); etree.SubElement(etree.SubElement(d, 'direction-type'), 'words').text = ''
+            etree.SubElement(d, 'sound', tempo=tempo); first.insert(pos, d); pos += 1
         for s, e in shift.items():
             d = etree.Element('direction'); dt = etree.SubElement(d, 'direction-type')
             o = etree.SubElement(dt, 'octave-shift', type=e.get('type'), size=e.get('size', '8'), number=e.get('number', '1'))

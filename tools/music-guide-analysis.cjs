@@ -32,7 +32,7 @@ for(let i=0;i<L.length;i++){
   // list items and lines that are only file paths or working notes
   if(/^\s*- .*(`[^`]*[\/][^`]*`|\.png|dump\.py|grid\.py)/.test(s)&&!/Musical quotation/.test(s))continue;
   s=s.replace(/ \(`Transcription[^`]*`[^)]*\)/g,'').replace(/;? ?viola corrections[^|]*verified \([^)]*\)/g,'');
-  if(/<(transpose|words|repeat)>|XML (has|files?)/.test(s)&&/^\s*-/.test(s))continue; // notes on the file encoding
+  if(/<(transpose|words|repeat)>|\bXML (has|files?)\b/.test(s)&&/^\s*-/.test(s))continue; // notes on the file encoding
   s=s.replace(/\|: (.*?) :\|/g,'‖: $1 :‖');
   if(/^- \*\*(Recordings|Claim labels|NSBHS status)\.\*\*/.test(s))continue;
   // 1.1 table: drop the file-name column
@@ -63,6 +63,59 @@ const scores=fs.existsSync(path.join(path.dirname(OUT),'guide-scores.json'))?JSO
 let engraved=0;
 const withScores=L=>L.flatMap(s=>{const m=s.match(/^#+ ([A-Z0-9]+-\d\d) ·/);if(m&&scores[m[1]]){engraved++;return[s,'',`::score ${m[1]}`,'']}return[s]});
 const tidyMd=L=>L.join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+
+/* ---------- plain words: the analysis was written in a shorthand no one reads aloud ---------- */
+const half=s=>s.replace(/(\d)\.5\b/g,'$1½').replace(/(\d)\.25\b/g,'$1¼').replace(/(\d)\.75\b/g,'$1¾').replace(/\b0½/g,'½');
+function plain(s){
+  if(/^::/.test(s))return s;
+  return s
+    .replace(/:? ?`[^`]*`/g,'')                                         // shorthand quotations: the engraving shows the notes
+    .replace(/\bSQ16\b/g,'String Quartet No. 16')
+    .replace(/\bbb\. ?(?=\d)/g,'bars ').replace(/\bb\. ?(?=\d)/g,'bar ').replace(/\bmm?\. (?=\d)/g,'bar ')
+    .replace(/\bcr\. ?([\d.]+(?:\s?[–-]\s?[\d.]+)?)/g,(m,n)=>'crotchet '+half(n))
+    .replace(/\bbeats? ([\d.]+(?:\s?[–-]\s?[\d.]+)?)/g,(m,n)=>m.replace(n,half(n)))
+    .replace(/\bVln I\b/g,'violin 1').replace(/\bVln II\b/g,'violin 2').replace(/\bVla?\b(?!\.)/g,'viola').replace(/\bVc\b/g,'cello')
+    .replace(/\bRec\b/g,'recorder').replace(/\bRH\b/g,'right hand').replace(/\bLH\b/g,'left hand')
+    .replace(/\b([A-G])b(?=\d|[–\-\s,.;:)/+]|$)/g,'$1♭').replace(/\b([A-G])#/g,'$1♯')
+    .replace(/(^|[^\w])Hub\b/g,'$1Music 2 Hub').replace(/Music 2 Music 2 Hub/g,'Music 2 Hub')
+    .replace(/(\S) {2,}/g,'$1 ').replace(/(\S)\s+([.,;])/g,'$1$2')
+    .replace(/(^|[.!?] |\*\* )(bars?|crotchet)\b/g,(m,p,w)=>p+w[0].toUpperCase()+w.slice(1));
+}
+const WORKNAME=/^(?:Sculthorpe )?(?:String Quartet No\. 16|SQ16),? (?:I\. Loneliness|V),? |^\*Élégie\* arr\. Athilat, /;
+// "Quotations to learn": a heading, the engraving, where it is, what it shows
+function bankMd(L){
+  const out=[];
+  for(const s of L){
+    let m;
+    if((m=s.match(/^- \*\*([A-Z0-9]+-\d\d) · (.+?)\*\* — (.*?)\s*$/))){
+      out.push('',`## ${m[2]}`,'');
+      if(scores[m[1]]){engraved++;out.push(`::score ${m[1]}`,'')}
+      out.push(`**Where:** ${m[3].replace(WORKNAME,'')}`,'');continue;
+    }
+    if(/^\s+- `/.test(s))continue;
+    if((m=s.match(/^\s+- \*Proves:\* (.*)$/))){out.push(`**What it shows:** ${m[1]}`,'');continue}
+    out.push(s);
+  }
+  return out;
+}
+// the evidence cards: plain labels, no shorthand line; the engraving only where the bank above doesn't show it
+const LABELS=[['Location','Where'],['What to spot','Look for'],['What to hear','Listen for'],['Comparison','Compare'],['What it proves','What it shows'],['Essay uses','Use it for'],['Uncertainty','Not certain']];
+function cardsMd(L,inBank){
+  const out=[];
+  for(let s of L){
+    let m;
+    if((m=s.match(/^(#+) ([A-Z0-9]+-\d\d) · (.*)$/))){
+      out.push(`${m[1]} ${m[3]}`);
+      if(scores[m[2]]&&!inBank.has(m[2])){engraved++;out.push('',`::score ${m[2]}`)}
+      continue;
+    }
+    if(/^- \*\*Musical quotation:\*\*/.test(s))continue;
+    s=s.replace(/ \*\*Quotation:\*\*.*$/,'');
+    for(const [a,b] of LABELS)s=s.replace(new RegExp(`^(\\s*- )\\*\\*${a}:\\*\\*`),`$1**${b}:**`);
+    out.push(s);
+  }
+  return out;
+}
 const WORKS=[
   ['an-lon','Sculthorpe, Loneliness: score analysis','String Quartet No. 16, I. The quotations to learn, then the whole movement bar by bar.'],
   ['an-fre','Sculthorpe, Freedom: score analysis','String Quartet No. 16, V. The quotations to learn, then the whole movement bar by bar.'],
@@ -71,12 +124,27 @@ const WORKS=[
 ];
 const newDocs=[{id:'an-guide',group:'Score analysis',title:'Writing about the scores',
   line:'How to use the score analyses, NESA marking language, the Sculthorpe synthesis and essay plans.',source:SRC_LINE,
-  md:tidyMd([...lift(secs.s1||[],1),...lift(secs.s2||[],1),...lift(secs.s5||[],1),...lift(secs.s6||[],1)])}];
+  md:tidyMd([...lift(secs.s1||[],1),...lift(secs.s2||[],1),...lift(secs.s5||[],1),...lift(secs.s6||[],1)]
+    .filter(s=>!/^- \*\*(Quotation lines|Quote IDs)\.\*\*/.test(s)&&!/^\s+- (Dots|Ties|Rests|Grace notes|Tuplets|Chords|A line labelled|`LON-`|Numbers 01|Every ID)/.test(s)).map(plain))}];
 WORKS.forEach(([id,title,line],k)=>{
   const bank=(secs['w3'+(k+1)]||[]).slice(1),ana=(secs['w4'+(k+1)]||[]).slice(1);
+  const inBank=new Set(bank.map(s=>(s.match(/^- \*\*([A-Z0-9]+-\d\d) ·/)||[])[1]).filter(Boolean));
+  const body=lift(ana,3).map(s=>s.replace(/^# Complete bar ledger$/,'# Bar-by-bar reference').replace(/^# Priority quotations$/,'# The quotations in detail').replace(/^# Extended evidence bank$/,'# More evidence'));
   newDocs.push({id,group:'Score analysis',title,line,source:SRC_LINE,
-    md:tidyMd(withScores(['# Quotations to learn','',...lift(bank,2),'',...lift(ana,3)]))});
+    md:tidyMd([...['# Quotations to learn','',...bankMd(bank)],'',...cardsMd(body,inBank)].map(plain))});
 });
+// ---------- the plain-English rewrites (one .md per document, written from the text above; --rewrites <folder>) ----------
+{const ri=process.argv.indexOf('--rewrites'),RW=ri>0?process.argv[ri+1]:null;
+ const MAP={'an-lon':'LON','an-fre':'FRE','an-man2':'MAN2','an-fau':'FAU'};
+ for(const d of newDocs){
+   if(RW&&fs.existsSync(path.join(RW,d.id+'.md'))){
+     const md=fs.readFileSync(path.join(RW,d.id+'.md'),'utf8').replace(/\r\n?/g,'\n').replace(/^# .*\n+/,'');
+     const want=(d.md.match(/^::score .+$/gm)||[]).sort().join(),got=(md.match(/^::score .+$/gm)||[]).sort().join();
+     if(want!==got)console.warn(`${d.id}: the rewrite's examples differ from the original (${got.split(',').length} vs ${want.split(',').length})`);
+     d.md=md.trim()+'\n';
+   }
+   if(MAP[d.id])d.md=`::map ${MAP[d.id]}\n\n`+d.md;
+ }}
 // ---------- the guide's order: Top Tier guide, score analyses, notes, then the 2025 student essays ----------
 const data=JSON.parse(fs.readFileSync(OUT,'utf8'));
 const old=data.docs.filter(d=>!/^(analysis|an-)/.test(d.id));

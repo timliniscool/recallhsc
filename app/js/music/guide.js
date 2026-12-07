@@ -34,7 +34,7 @@ function render(src,pfx){
   const L=String(src||'').replace(/\r\n?/g,'\n').split('\n');
   const out=[],heads=[],blocks=[];let i=0,n=0;
   const bid=()=>`${pfx}-b${n++}`;
-  const isStart=s=>/^::score /.test(s)||RE.head.test(s)||RE.hr.test(s)||/^\s*\|/.test(s)||RE.item.test(s)||/^\s*>/.test(s)||RE.fence.test(s);
+  const isStart=s=>/^::(score|map) /.test(s)||RE.head.test(s)||RE.hr.test(s)||/^\s*\|/.test(s)||RE.item.test(s)||/^\s*>/.test(s)||RE.fence.test(s);
   while(i<L.length){
     const s=L[i];
     if(!s.trim()){i++;continue}
@@ -46,6 +46,11 @@ function render(src,pfx){
       i++;
       const id=bid();
       out.push(`<pre class="hgcode" id="${id}" tabindex="0"><code>${escH(code.join('\n'))}</code></pre>`);blocks.push({id,text:code.join(' ')});continue;
+    }
+    if((m=s.match(/^::map ([A-Z0-9]+)\s*$/))){
+      // the piece map (js/music/piecemap.js): drawn once the page is shown
+      const id=bid();out.push(`<figure class="hgmap" id="${id}" data-work="${m[1]}" aria-label="The whole piece"><p class="hgscore-wait">Loading the piece map…</p></figure>`);
+      blocks.push({id,text:'piece map'});i++;continue;
     }
     if((m=s.match(/^::score ([A-Z0-9]+-\d+)\s*$/))){
       // an engraved example from the score (js/music/guide-scores.json), drawn when it scrolls into view
@@ -168,10 +173,21 @@ function paint(){
   const d=doc(SET.gsec);
   $('hgSearch').hidden=!!d&&!query.trim(); // one search field: on the landing page (and while searching)
   if(query.trim()){body.innerHTML=searchHtml(query.trim());return}
-  stopPlay();
+  stopPlay();if(self.MusicPieceMap)MusicPieceMap.stop();
   body.innerHTML=d?docHtml(d):homeHtml();
   body.classList.remove('hgenter');void body.offsetWidth;if(!reduced())body.classList.add('hgenter');
-  if(d){reveal(body);scores(body)}
+  if(d){reveal(body);scores(body);maps(body)}
+}
+// the piece map's pins: each example on the page once (its first appearance), named by the heading above it
+async function maps(root){
+  const figs=[...root.querySelectorAll('.hgmap')];if(!figs.length||!self.MusicPieceMap)return;
+  try{await loadScores()}catch(_){}
+  const seen=new Set(),ex=[];
+  for(const f of root.querySelectorAll('.hgscore')){const id=f.dataset.ex;if(seen.has(id)||!SC||!SC[id])continue;seen.add(id);
+    let h=f.previousElementSibling;while(h&&!/^H[2-4]$/.test(h.tagName))h=h.previousElementSibling;
+    ex.push({id,bar:SC[id].bars[0],name:h?h.textContent:id})}
+  ex.sort((a,b)=>a.bar-b.bar);
+  for(const f of figs)MusicPieceMap.mount(f,f.dataset.work,ex).catch(()=>{f.innerHTML='<p class="hgscore-wait">The piece map couldn’t load.</p>'});
 }
 /* ---------- motion: blocks below the screen rise in as they scroll into view (none with reduced motion) ---------- */
 const reduced=()=>!!self.RECALL_REDUCE||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -230,23 +246,29 @@ let playing=null;
 function stopPlay(){
   if(!playing)return;const p=playing;playing=null;
   try{p.h&&p.h.stop()}catch(_){}
-  if(self.AuralSound)try{AuralSound.stop()}catch(_){}
+  if(self.MusicEnsemble)try{MusicEnsemble.stop()}catch(_){}
   p.timers.forEach(clearTimeout);
   p.f.querySelectorAll('.hgon').forEach(n=>n.classList.remove('hgon'));
   p.f.classList.remove('hgplaying');
   const b=p.f.querySelector('.hgplay');if(b){b.setAttribute('aria-pressed','false');b.querySelector('span').textContent='Play'}
 }
 function play(f){
-  const id=f.dataset.ex,ex=SC&&SC[id];if(!ex||!self.AuralSound)return;
+  const id=f.dataset.ex,ex=SC&&SC[id];if(!ex||!self.MusicEnsemble)return;
   if(playing&&playing.f===f){stopPlay();return}
   stopPlay();
-  AuralSound.unlock();AuralSound.load();
-  const lead=0.15,events=[];
-  for(const [t,ids] of ex.tm)for(const n of ids){const v=ex.p[n];if(v)events.push({t:lead+t/1000,d:v[1]/1000,midi:v[0],vel:0.7})}
-  const h=AuralSound.play(events,{});
-  const p={f,h,timers:[]};playing=p;
+  const lead=0.05,events=[];
+  // each note on its own instrument, plucked where the score says pizz.
+  for(const [t,ids] of ex.tm)for(const n of ids){const v=ex.p[n];if(!v)continue;const fam=(ex.inst&&ex.inst[v[2]])||'piano';
+    events.push({t:lead+t/1000,d:v[1]/1000,midi:v[0],inst:v[3]&&fam!=='piano'&&fam!=='recorder'?fam+'-pizz':fam,vel:.72})}
+  const p={f,h:null,timers:[]};playing=p;
   f.classList.add('hgplaying');
-  const b=f.querySelector('.hgplay');b.setAttribute('aria-pressed','true');b.querySelector('span').textContent='Stop';
+  const b=f.querySelector('.hgplay');b.setAttribute('aria-pressed','true');b.querySelector('span').textContent='Loading…';
+  MusicEnsemble.unlock();
+  MusicEnsemble.play(events,{onReady:()=>{if(playing===p){b.querySelector('span').textContent='Stop';light(f,ex,p,lead)}}})
+    .then(h=>{if(playing===p)p.h=h;else h.stop()})
+    .catch(()=>{if(playing===p){stopPlay();b.querySelector('span').textContent='Couldn’t load the sound'}});
+}
+function light(f,ex,p,lead){
   const svg=f.querySelector('svg');
   const el=n=>svg&&svg.querySelector(`[id="${n}"]`);
   const speed=(self.__AURAL_MOCK__&&self.__AURAL_MOCK__.speed)||1;

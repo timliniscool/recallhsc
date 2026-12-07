@@ -433,12 +433,10 @@ function renderDict(){
 function paintLibHead(){
   const el=$('dsLibH');if(DS.src!=='lib'){el.hidden=true;return}
   const e=DS.mel.entry,p=libProg()[e.id],n=LIB.items.length;
-  const show=DS.showSrc||DS.res;
   el.hidden=false;
   el.innerHTML=`<div class="au-libnav"><button type="button" class="btn small" id="dsPrev" aria-label="Previous excerpt">‹</button><b>Excerpt ${e.n} of ${n}</b><button type="button" class="btn small" id="dsNext" aria-label="Next excerpt">›</button><span class="au-note">Year ${e.year} · ${esc(e.topic)}</span><span class="spacer"></span>${p&&p.done?`<span class="au-done">Done · best ${p.best|0}% · ${p.att|0} attempt${p.att>1?'s':''}</span>`:''}</div>
-<p class="au-src">${show?`<span>${esc(srcLine(e))}</span>`:`<button type="button" class="linkbtn" id="dsShowSrc">Show where it’s from</button> <span class="au-note">(hidden so you don’t recognise it)</span>`}</p>`;
+<p class="au-src"><span>${esc(srcLine(e))}</span></p>`;
   $('dsPrev').onclick=()=>libStep(-1);$('dsNext').onclick=()=>libStep(1);
-  const s=$('dsShowSrc');if(s)s.onclick=()=>{DS.showSrc=true;paintLibHead()};
 }
 function offlineNote(failed){
   const el=$('dsOffline');if(!el)return;
@@ -561,7 +559,7 @@ async function check(){
     layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
   if(d.exam){d.exam.stop=true;d.exam=null}
   stopAll();clearAnswer(d);$('dsAns').hidden=true;paintPlays();
-  showConfirm();
+  markIt(d,got,d.conf);
 }
 /* "This is what I read": the reading drawn in the sheet's bars under each line of the writing, and the tap editor with
    the reading to fix a misread (the printed notes locked). Nothing is marked until "Mark it". */
@@ -608,13 +606,12 @@ function markIt(d,got,c){
   if(redo){restoreMarked(redo)}
   const before={lib:d.src==='lib'?JSON.stringify(libProg()[d.mel.entry.id]||null):null,at:Date.now()};
   d.res=res;d.got=got;
-  // the writing, kept for training the reader: the melody, the blank sheet, the strokes, what was read and what the
-  // student confirmed
+  // the writing, sent only if the student flags a misread: the melody, the blank sheet, the strokes and what was read
   d.take=null;
   if(c){const bl=d.mel.src==='lib'&&d.mel.entry.blank?d.mel.entry.blank.music:null;
     d.take={figure:exp,blank:bl,read:c.first,confirmed:got,strokes:c.strokes,pen:c.pen,layout:c.layout,pct:res.pct,
       src:d.src==='lib'?{lib:d.mel.entry.id,n:d.mel.entry.n}:{practice:d.mel.level,key:d.mel.name},created:redo&&redo.take?redo.take.created:new Date().toISOString()}}
-  d.kept=0;if(d.take&&(SET.keepTakes||(redo&&redo.kept)))d.kept=saveTake(d.take);
+  d.kept=0;
   const h={pct:res.pct,at:before.at,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input};
   if(d.src==='lib'){const e=d.mel.entry;saveLibResult(e.id,res.pct);addHist(Object.assign({m:'lib',id:e.id,n:e.n},h))}
   else addHist(Object.assign({m:'dict',lv:d.mel.level},h));
@@ -632,12 +629,12 @@ function showResult(res,got){
   const d=DS,c=res.counts,w=Math.max(300,($('dsRes').clientWidth||$('auralRoot').clientWidth||700)-14),P=planOf(d.mel);
   const bits=[c.pitch&&`<span class="fk pitch">${c.pitch} wrong pitch</span>`,c.rhythm&&`<span class="fk rhythm">${c.rhythm} wrong rhythm</span>`,c.wrong&&`<span class="fk pitch">${c.wrong} wrong pitch and rhythm</span>`,c.missing&&`<span class="fk missing">${c.missing} missing</span>`,c.extra&&`<span class="fk extra">${c.extra} extra</span>`].filter(Boolean).join('');
   const lib=d.src==='lib',why=SH.explain(P,got,res),fromInk=!!(d.conf||d.marked&&d.marked.take);
-  $('dsRes').innerHTML=`<div class="au-res"><div class="au-steps au-res-top"><button type="button" class="btn" id="dsAgain">Try again</button>${fromInk&&d.conf?'<button type="button" class="btn" id="dsFix2">Fix a misread</button>':''}<span class="spacer"></span><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div>
+  $('dsRes').innerHTML=`<div class="au-res"><div class="au-steps au-res-top"><button type="button" class="btn" id="dsAgain">Try again</button><span class="spacer"></span><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div>
 <div class="frec-sum au-sum"><b class="${res.pass?'ok':'bad'}" id="dsPct">${res.pct}%</b> <span>${res.ok} of ${res.n} notes right</span>${bits}</div>
 ${why.length?`<ul class="au-why" id="dsWhy">${why.map((x,i)=>`<li${i>=6?' hidden':''}>${esc(x.text)}</li>`).join('')}</ul>${why.length>6?`<p><button type="button" class="linkbtn" id="dsWhyAll">Show all ${why.length} bars</button></p>`:''}`:`<p class="au-note" id="dsWhy">Every note you wrote is right.</p>`}
 <div class="frec-cmp stack"><figure><figcaption>The melody (your mistakes coloured)</figcaption><div class="frec-vrv" id="dsRight"></div></figure><figure><figcaption>Your answer</figcaption><div class="au-mine" id="dsMine"></div></figure></div>
 <p class="au-legend"><span class="fk pitch">wrong pitch</span><span class="fk rhythm">wrong rhythm</span><span class="fk missing">missing</span><span class="au-note">Printed notes aren’t marked.</span></p>
-${d.take?(d.kept?`<div class="au-savetake" id="dsTake"><span class="au-note">Your writing is kept on this device to help train the reader. Export it any time from Progress.</span><span class="spacer"></span><button type="button" class="btn small" id="dsDropTake">Don’t keep this one</button></div>`:`<div class="au-savetake" id="dsTake"><span class="au-note">Save your writing and what you confirmed, to help train the reader.</span><span class="spacer"></span><button type="button" class="btn" id="dsSaveTake">Save this take for training</button></div>`):''}
+${d.take&&flagOn()?`<div class="au-savetake" id="dsTake"><span class="au-note">Did it read your writing wrong?</span><span class="spacer"></span><button type="button" class="btn small" id="dsFlag">Flag a misread</button></div>`:''}
 <div class="au-steps">${lib?'':'<button type="button" class="btn" id="dsHearRight" data-play>Play the melody</button>'}<button type="button" class="btn" id="dsHearMine" data-play>Play what I wrote</button></div></div>`;
   engrave($('dsRight'),P.fig,'The melody with your mistakes marked',{width:w,marks:res.marks});
   // the answer in the sheet's bars, coloured by the marking (printed notes black)
@@ -649,14 +646,27 @@ ${d.take?(d.kept?`<div class="au-savetake" id="dsTake"><span class="au-note">You
   $('dsHearMine').onclick=()=>toggle('dsHearMine',()=>playEv(notesOf({fig:mine,tempo:tempoOf(d.mel),pickup:d.mel.pickup,src:'lib'}),{},'dsHearMine'));
   $('dsAgain').onclick=()=>{stopAll();if(lib)openLib(d.mel.entry.id);else{Object.assign(d,{plays:0,res:null,got:null,conf:null,marked:null,take:null});renderDict()}};
   if($('dsWhyAll'))$('dsWhyAll').onclick=e=>{$('dsWhy').querySelectorAll('li[hidden]').forEach(li=>li.hidden=false);e.currentTarget.parentElement.remove()};
-  if($('dsFix2'))$('dsFix2').onclick=()=>{stopAll();d.conf.read=M.clone(got);$('dsRes').innerHTML='';showConfirm()};
   $('dsNext2').onclick=()=>{stopAll();if(lib)libStep(1,true);else newDict();$('dsPlay').focus({preventScroll:true})};
-  if($('dsSaveTake'))$('dsSaveTake').onclick=()=>{const n=saveTake(d.take);const b=$('dsSaveTake');
-    if(!n){b.textContent='Couldn’t save (storage full)';return}
-    b.disabled=true;b.textContent='Saved';d.kept=n;if(d.marked)d.marked.kept=n};
-  if($('dsDropTake'))$('dsDropTake').onclick=()=>{dropTake(d.take);d.kept=0;if(d.marked)d.marked.kept=0;const b=$('dsDropTake');b.disabled=true;b.textContent='Not kept'};
+  if($('dsFlag'))$('dsFlag').onclick=async()=>{const b=$('dsFlag');b.disabled=true;b.textContent='Sending…';
+    const ok=await flagTake(d.take);b.textContent=ok?'Sent. Thank you':'Couldn’t send';if(!ok)b.disabled=false};
   $('dsStatus').textContent=(res.pass?'Well done. ':'')+'Saved to your progress.'+(lib?' Press Play the recording to hear it again.':' Play both versions to hear the difference.');
   paintPlays();
+}
+
+/* ---------- flag a misread: the take goes to the project's write-only feedback table (no name or email) ---------- */
+const cloud=()=>{const c=self.RECALL_CLOUD;return c&&c.url&&c.anonKey&&c.feedback?c:null};
+const flagOn=()=>!!cloud();
+async function flagTake(t){
+  const c=cloud();if(!c||!t)return false;
+  const src=t.src.lib?`aural ${t.src.lib}`:`aural practice ${t.src.practice} ${t.src.key}`;
+  const body={kind:'marking',reason:'misread',mode:'aural',task_type:'dictation',expected:src.slice(0,200),answer:t.blank||null,
+    ok:false,images:[{figure:t.figure,read:t.read,strokes:t.strokes,pen:t.pen,layout:t.layout,pct:t.pct,created:t.created}],
+    device:(/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))?'iPad':'other',
+    app_version:String(self.ASSET_HASH||'').slice(0,40)||null};
+  if(self.__FLAG_LOG__){self.__FLAG_LOG__.push(body);return true}
+  try{const r=await fetch(c.url.replace(/\/$/,'')+'/rest/v1/feedback',{method:'POST',
+      headers:{'apikey':c.anonKey,'Authorization':'Bearer '+c.anonKey,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(body)});
+    return r.ok}catch(_){return false}
 }
 
 /* ---------- saved takes: written dictation answers kept on the device for training the reader ----------
@@ -673,7 +683,7 @@ function saveTake(t){
 function dropTake(t){if(!t)return;const all=takes().filter(x=>x.created!==t.created);try{localStorage.setItem(TAKES_KEY,JSON.stringify(all))}catch(_){}}
 // Progress: the kept writing, always reachable (export, keep on/off)
 function paintTakes(){
-  const el=$('auTakes');if(!el)return;const n=takes().length;
+  const el=$('auTakes');if(!el)return;if(true){el.remove();return}const n=takes().length;
   el.innerHTML=`<h2 class="sh">Writing for the reader</h2>
 <p class="au-note">When you write an answer with the Pencil, the writing and the melody are kept on this device (the newest ${TAKES_MAX}) so you can send them to improve the reader. No name or device details are kept.</p>
 <div class="au-takes"><span><b>${n}</b> ${n===1?'answer':'answers'} kept</span><span class="spacer"></span>
@@ -715,7 +725,7 @@ async function renderProg(){
   const fmt=t=>t?new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';
   el.innerHTML=`<dl class="au-hfacts"><div><dt>Excerpts done</dt><dd>${items.filter(done).length}<small>/${items.length}</small></dd><span>${items.filter(pass).length} at 80% or more</span></div>${yfact(11)}${yfact(12)}</dl>
 <p class="au-note">Year 11 covers the diatonic topics, Year 12 the chromatic, modulating, modal, bass and outer-voice ones. Progress is kept on this device.</p>
-<div id="auTakes"></div>
+
 <h2 class="sh">By topic</h2><div class="au-topics">${topics}</div>
 <h2 class="sh">Every excerpt</h2>
 <div class="seg au-seg" role="radiogroup" aria-label="Show" id="auProgF">${[['all','All'],['y11','Year 11'],['y12','Year 12'],['todo','Not done']].map(([v,l])=>`<button type="button" role="radio" data-f="${v}" class="${progFilter===v?'on':''}" aria-checked="${progFilter===v}">${l}</button>`).join('')}</div>

@@ -461,6 +461,19 @@ CC BY 4.0); shared on the same non-commercial terms as the classifier.
   compressed). Where the engraving can't show the notation (the cello seagull glissandi: LON-04, FRE-06, FRE-09) a crop
   of the printed score is shown under it (`tools/music-guide-scans.py` -> `img/guide/*.webp`). Short excerpts only;
   the scores themselves are never stored here.
+* **Plain English**: the five score-analysis documents are rewritten for students (`--rewrites <folder>` on
+  `music-guide-analysis.cjs` uses those files; each must keep every `::score` line, the tool warns otherwise). The 2025
+  NSBHS essays' claims are collected in a last section of each, checked against the score.
+* **Instruments**: Play uses real recordings (`js/music/ensemble.js`): cello, violin and viola, bowed and plucked (pizz.
+  as marked), and a non-vibrato flute for the tenor recorder, from the University of Iowa Musical Instrument Samples (free
+  for any use), cut by `tools/music-guide-samples.py` into `audio/ensemble/` (~1.3 MB, one note every minor third); the
+  Fauré uses the Aural piano. Excerpts play at the tempo in force at their first bar. Nothing sounds until loaded.
+* **Piece map** (`js/music/piecemap.js`, data `js/music/guide-journey.json` from `tools/music-guide-journey.py`): at the
+  top of each work's analysis, the whole piece on one strip (sections, every note coloured by part, a numbered pin per
+  example). Play plays the whole piece, scheduled 1.5 s ahead; tap or drag to move; a pin scrolls to its example.
+* **Aural**: Check marks at once (the "This is what I read" step and the kept-takes export are gone); after marking,
+  **Flag a misread** sends that take (strokes, pen timing, the reading, the blank) to the feedback table (kind
+  `marking`, reason `misread`; no name). The excerpt's source is always shown.
 * **Motion**: rows and headings rise in, blocks below the screen rise as they scroll in, notes appear left to right
   when an example is drawn. None of it with reduced motion.
 

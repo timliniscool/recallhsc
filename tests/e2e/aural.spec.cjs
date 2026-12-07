@@ -150,128 +150,47 @@ test.describe('writing',()=>{
     const g=await sheetOf(page),P=planOf(await melOf(page)),{strokes}=sheetInk(P,g,o||{});
     return{g,P,strokes,read:readOf(P,g,strokes)};
   }
-  test('practice dictation by hand: read, shown back ("This is what I read"), then marked',async({page})=>{
+  test('practice dictation by hand: read and marked straight away',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort()); // the rule-based reader (deterministic)
     const errors=await open(page,{tab:'dict',set:{play:'free',input:'write'}});
     const {P,strokes,read}=await write(page);
     const want=S.mark(P,read).pct;
     await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
     await page.locator('#dsCheck').click();
-    // not marked yet: the reading, under each line of the writing, and the tap editor to fix it
-    await expect(page.locator('#dsConfT')).toHaveText('This is what I read');
-    await expect(page.locator('#dsCmp > svg')).toBeVisible();
-    await expect(page.locator('#dsFix .med-score svg')).toBeVisible();
-    await expect(page.locator('#dsPct')).toHaveCount(0);
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.aural.hist')||'[]').length)).toBe(0);
-    expect(M.noteCount(await page.evaluate(()=>Aural.state.DS.ed.fig))).toBe(M.noteCount(read));
-    await page.locator('#dsMark').click();
     await expect(page.locator('#dsPct')).toHaveText(want+'%');
+    await expect(page.locator('#dsConfT')).toHaveCount(0);
+    await expect(page.locator('#dsFix2')).toHaveCount(0);
     await expect(page.locator('.frec-cmp figure')).toHaveCount(2);
     await expect(page.locator('#dsMine svg')).toBeVisible();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2m.aural.hist')||'[]').length)).toBe(1);
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(0); // nothing kept on the device
     expect(errors.filter(e=>!/ERR_FAILED/.test(e))).toEqual([]); // the blocked model's requests aside
   });
-  test('Back to writing keeps the writing; a misread fixed in "This is what I read" is never marked wrong, and Fix a misread re-marks',async({page})=>{
+  test('Flag a misread sends the writing and what was read (no name), once',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort());
-    const errors=await open(page,{tab:'lib',set:{play:'free',input:'write'}});
+    await page.addInitScript(()=>{window.__FLAG_LOG__=[]});
+    await open(page,{tab:'lib',set:{play:'free',input:'write'}});
     await page.evaluate(()=>Aural.openLib('humperdinckprelude',true));
-    // bar 3's 2nd note (G) written a step too high: the reader reads A where the student meant G (a misread)
-    const ch=(s,b,i,e)=>{if(s===0&&b===2&&i===1){const c=M.clone(e),q=M.fromDn(M.dn(c.notes[0])+1);Object.assign(c.notes[0],{step:q.step,oct:q.oct,alter:0});return c}};
-    const {P,strokes,read}=await write(page,{change:ch});
-    const res0=S.mark(P,read);
-    expect(res0.counts.pitch).toBe(1);expect(res0.pct).toBeLessThan(100); // read as written: one wrong pitch
-    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
-    await page.locator('#dsCheck').click();
-    await expect(page.locator('#dsConfT')).toBeVisible();
-    // back to writing: the writing is still there, then check again
-    await page.locator('#dsBack').click();
-    await expect(page.locator('.mpad > svg')).toBeVisible();
-    expect(await page.evaluate(()=>Aural.state.DS.pad.strokes.length)).toBe(strokes.length);
-    await page.locator('#dsCheck').click();
-    await expect(page.locator('#dsConfT')).toBeVisible();
-    // the reading shows A in bar 3; fix it in the tap editor: select that note (the 9th event) and move it down a step
-    const idx=P.fig.staves[0].bars[0].length+P.fig.staves[0].bars[1].length+1;
-    expect(await page.evaluate(()=>Aural.state.DS.ed.fig.staves[0].bars[2][1].notes[0].step)).toBe('A');
-    await page.locator('#dsFix .med-score').focus();
-    await page.evaluate(i=>{Aural.state.DS.ed._st.sel={s:0,b:2,i,n:0}},1);
-    await page.keyboard.press('Alt+ArrowDown');
-    expect(await page.evaluate(()=>Aural.state.DS.ed.fig.staves[0].bars[2][1].notes[0].step)).toBe('G');
-    // the drawing of the reading follows the fix
-    await page.locator('#dsMark').click();
-    await expect(page.locator('#dsPct')).toHaveText('100%');
-    await expect(page.locator('#dsWhy')).toHaveText('Every note you wrote is right.');
-    // the take keeps the blank sheet, what was read and what was confirmed (training data)
-    const t=await page.evaluate(()=>Aural.takes().slice(-1)[0]);
-    expect(t.blank).toBe(LIB.items.find(x=>x.id==='humperdinckprelude').blank.music);
-    expect(t.read.staves[0].bars[2][1].notes[0].step).toBe('A');
-    expect(t.confirmed.staves[0].bars[2][1].notes[0].step).toBe('G');
-    expect(t.pct).toBe(100);
-    // Fix a misread: back to the reading, change it again, re-marked (one history entry, one take, one attempt)
-    await page.locator('#dsFix2').click();
-    await expect(page.locator('#dsConfT')).toBeVisible();
-    await page.locator('#dsFix .med-score').focus();
-    await page.evaluate(i=>{Aural.state.DS.ed._st.sel={s:0,b:2,i,n:0}},1);
-    await page.keyboard.press('Alt+ArrowUp');
-    await page.locator('#dsMark').click();
-    await expect(page.locator('#dsPct')).not.toHaveText('100%');
-    await expect(page.locator('#dsWhy')).toContainText('Bar 3: the 2nd note is G, you wrote A');
-    const st=await page.evaluate(()=>({h:JSON.parse(localStorage.getItem('essayRecall2m.aural.hist')),p:JSON.parse(localStorage.getItem('essayRecall2m.aural.lib')).humperdinckprelude,n:Aural.takes().length}));
-    expect(st.h.length).toBe(1);expect(st.p.att).toBe(1);expect(st.n).toBe(1);expect(st.p.best).toBe(st.h[0].pct);
-    expect(errors.filter(e=>!/ERR_FAILED/.test(e))).toEqual([]);
-  });
-  test('a written answer is kept for training by default, with pen timing, and exported from Progress',async({page})=>{
-    await page.route('**/js/music/model/**',r=>r.abort());
-    await open(page,{tab:'dict',set:{play:'free',input:'write'}});
     const {strokes}=await write(page);
-    const pen=strokes.map(s=>s.map((_,i)=>[i*8,.5])),fig=await page.evaluate(()=>Aural.state.DS.mel.fig);
+    const pen=strokes.map(s=>s.map((_,i)=>[i*8,.5]));
     await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
     await page.locator('#dsCheck').click();
-    await page.locator('#dsMark').click();
-    // kept straight away; "Don't keep this one" takes it back
-    await expect(page.locator('#dsTake')).toContainText('kept on this device');
-    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1);
-    await page.locator('#dsDropTake').click();
-    await expect(page.locator('#dsDropTake')).toHaveText('Not kept');
-    expect(await page.evaluate(()=>Aural.takes().length)).toBe(0);
-    // again, and this time keep it
-    await page.locator('#dsAgain').click();
-    await expect(page.locator('.mpad > svg')).toBeVisible();
-    await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
-    await page.locator('#dsCheck').click();
-    await page.locator('#dsMark').click();
-    await expect(page.locator('#dsTake')).toContainText('kept on this device');
-    // export from Progress: the share sheet isn't there in the test browser, so it downloads
+    await expect(page.locator('#dsPct')).toBeVisible();
+    await page.locator('#dsFlag').click();
+    await expect(page.locator('#dsFlag')).toHaveText('Sent. Thank you');
+    await expect(page.locator('#dsFlag')).toBeDisabled();
+    const sent=await page.evaluate(()=>window.__FLAG_LOG__);
+    expect(sent).toHaveLength(1);
+    const f=sent[0];
+    expect([f.kind,f.reason,f.mode,f.task_type]).toEqual(['marking','misread','aural','dictation']);
+    expect(f.expected).toBe('aural humperdinckprelude');
+    expect(f.answer).toBe(LIB.items.find(x=>x.id==='humperdinckprelude').blank.music);
+    expect(f.images[0].strokes).toEqual(strokes);
+    expect(f.images[0].pen).toEqual(pen);
+    expect(Object.keys(f).sort()).toEqual(['answer','app_version','device','expected','images','kind','mode','ok','reason','task_type']); // no user id or name
+    // Progress no longer has the "Writing for the reader" export
     await page.locator('#autab-prog').click();
-    await expect(page.locator('#auExportTakes')).toHaveText('Export 1');
-    await page.evaluate(()=>{delete navigator.share;window.confirm=()=>false});
-    const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#auExportTakes').click()]);
-    expect(dl.suggestedFilename()).toMatch(/^recallhsc-music-takes-\d{8}-\d{4}\.json$/);
-    const data=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
-    expect(data.format).toBe('recallhsc-music-takes');
-    expect(data.takes).toHaveLength(1);
-    const t=data.takes[0];
-    expect(t.strokes).toEqual(strokes);
-    expect(t.pen).toEqual(pen);
-    expect(t.figure).toEqual(fig);
-    expect(t.blank).toBeNull(); // a practice melody: no teacher's sheet (its first note is given)
-    expect(t.confirmed.staves[0].bars.length).toBe(fig.bars);
-    expect(Object.keys(t).sort()).toEqual(['blank','confirmed','created','figure','layout','pct','pen','read','src','strokes']); // nothing about the device
-    expect(t.layout.systems[0].staves.length).toBeGreaterThan(0);
-    expect(t.layout.systems.every(sy=>!sy.extra)).toBe(true); // the fixed sheet: no extra room
-    expect(t.src.practice).toBeDefined();
-    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1); // confirm said no: still on the device
-  });
-  test('keeping writing can be turned off in Progress',async({page})=>{
-    await page.route('**/js/music/model/**',r=>r.abort());
-    await open(page,{tab:'prog',set:{play:'free',input:'write'}});
-    await page.locator('#auKeep [data-k="false"]').click();
-    await expect(page.locator('#auKeep [data-k="false"]')).toHaveAttribute('aria-checked','true');
-    await page.locator('#autab-dict').click();
-    const {strokes}=await write(page);
-    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
-    await page.locator('#dsCheck').click();
-    await page.locator('#dsMark').click();
-    await expect(page.locator('#dsSaveTake')).toBeVisible();
-    expect(await page.evaluate(()=>Aural.takes().length)).toBe(0);
+    await expect(page.locator('#auExportTakes')).toHaveCount(0);
   });
   test('the sheet is fixed: exactly its bars, ink outside the bars goes to the nearest one, nothing grows',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort());
@@ -287,8 +206,8 @@ test.describe('writing',()=>{
     await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),[head,[[x+.5,y],[x+.5,y-3.4]]]);
     expect(await page.evaluate(()=>[Aural.state.DS.pad.layout.systems.length,Aural.state.DS.pad.strokes.length])).toEqual([L.systems.length,2]);
     await page.locator('#dsCheck').click();
-    await expect(page.locator('#dsConfT')).toBeVisible();
-    const got=await page.evaluate(()=>Aural.state.DS.ed.fig);
+    await expect(page.locator('#dsPct')).toBeVisible();
+    const got=await page.evaluate(()=>Aural.state.DS.got);
     const last=got.staves[0].bars[16];
     expect(last.filter(e=>!e.lock).length).toBe(1); // the written note, with the printed ones of the last bar
   });
@@ -299,8 +218,9 @@ test('excerpts: the same order for everyone, the recording streamed, checked, pr
   await expect(page.locator('#dsLibH')).toContainText('Excerpt 1 of 203');
   const first=await page.evaluate(()=>Aural.state.LIB.items[0].id);
   expect(await page.evaluate(()=>Aural.state.DS.mel.entry.id)).toBe(first);
-  // the source is hidden until asked for (or checked)
-  await expect(page.locator('#dsShowSrc')).toBeVisible();
+  // the source line is always shown
+  await expect(page.locator('#dsLibH .au-src span')).not.toBeEmpty();
+
   await expect(page.locator('#dsRef')).toBeHidden();
   await page.locator('#dsPlay').click();
   await expect(page.locator('#dsPlayL')).toHaveText('Play · 5 of 6 left');

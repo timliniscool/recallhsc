@@ -210,3 +210,26 @@ test('score analyses: each evidence card is engraved from the score, Play lights
   expect(await sg.locator('.hgscore-art').innerHTML()).not.toMatch(/seagull effect|TRANSCRIBER|sign printed/);
   expect(errors).toEqual([]);
 });
+
+test('piece map: the whole work on one strip, Play plays it on the instruments, a pin goes to its example',async({page})=>{
+  await page.addInitScript(()=>{window.__AURAL_MOCK__={speed:20}});
+  await page.setViewportSize(IPAD);
+  const errors=await openGuide(page);
+  await open(page,'an-lon');
+  const map=page.locator('.hgmap');
+  await expect(map.locator('.pm-strip canvas')).toBeVisible();
+  await expect(map.locator('.pm-pin')).toHaveCount(15);
+  await expect(map.locator('.pm-legend')).toContainText('Cello');
+  await map.locator('.pm-play').click();
+  await expect(map.locator('.pm-play span')).toHaveText('Pause');
+  await expect(map.locator('.pm-sec')).toHaveText(/Section (A|B|A′)/);
+  await expect.poll(()=>page.evaluate(()=>(window.__AURAL_LOG__||[]).filter(e=>e.kind==='ensemble').length)).toBeGreaterThan(3);
+  expect(await page.evaluate(()=>[...new Set(window.__AURAL_LOG__.filter(e=>e.kind==='ensemble').map(e=>e.inst))])).toContain('violin');
+  await map.locator('.pm-play').click();
+  await expect(map.locator('.pm-play span')).toHaveText(/Play/);
+  // the 4th pin: its example comes into view
+  await map.locator('.pm-pin').nth(3).click();
+  await expect(page.locator('.hgscore.hgflash')).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
