@@ -93,9 +93,9 @@ if(self.FX&&FX.view){const view0=FX.view;
     const pt=point(),nu=page(v);
     // the page being left: kept on screen (fixed, where it was) while it pours into the point it came from
     const oldView=was&&$('view'+was.charAt(0).toUpperCase()+was.slice(1));
-    if(oldView){const y=scrollY;oldView.classList.add('fx4-leaving');oldView.style.top=(-y)+'px';oldView.setAttribute('aria-hidden','true');oldView.inert=true;
+    if(oldView){const y=scrollY;oldView.classList.add('fx4-leaving');oldView.style.top=(-y)+'px';oldView.setAttribute('aria-hidden','true');
       const el=page(was)||oldView;
-      genie(el,from[was]||pt,'in').then(()=>{oldView.classList.remove('fx4-leaving');oldView.style.top='';oldView.removeAttribute('aria-hidden');oldView.inert=false})}
+      genie(el,from[was]||pt,'in').then(()=>{oldView.classList.remove('fx4-leaving');oldView.style.top='';oldView.removeAttribute('aria-hidden')})}
     if(nu){from[v]=pt;
       nu.classList.remove('fx-wipe','fx-sweep','fx-side','fx-fadein'); // the genie replaces the wipe
       requestAnimationFrame(()=>genie(nu,pt,'out'))}

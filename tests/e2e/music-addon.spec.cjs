@@ -27,7 +27,7 @@ const oldKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.star
 
 test('off (the default): no music file loads, and nothing of it shows in the sidebar, menus, Ctrl K or Settings',async({page})=>{
   const urls=watch(page);
-  const errors=await openApp(page);
+  const errors=await openApp(page,{music:false});
   // the idle-time loads have run (handwriting, effects, Don)
   await page.waitForTimeout(3500);
   await expect(page.locator('.side .nav[data-view="mguide"], .side .nav[data-view="aural"]')).toHaveCount(0);
@@ -53,7 +53,7 @@ test('off (the default): no music file loads, and nothing of it shows in the sid
 });
 
 test('turning it on in Settings shows its pages and brings in the music site’s work, keeping both copies',async({page})=>{
-  const errors=await openApp(page,{seed:{lib:MAIN_LIB,'state.x1':{startG:0,g:0,ti:0,learned:[],started:true,marker:'main'}}});
+  const errors=await openApp(page,{seed:{lib:MAIN_LIB,'state.x1':{startG:0,g:0,ti:0,learned:[],started:true,marker:'main'}},music:false});
   await seedOld(page);
   const before=await oldKeys(page);
   await page.evaluate(()=>openSettings('app'));
@@ -99,7 +99,7 @@ test('turning it on in Settings shows its pages and brings in the music site’s
 });
 
 test('?music=1 (the old music site’s redirect) turns it on and brings the work over',async({page})=>{
-  await openApp(page);
+  await openApp(page,{music:false});
   await seedOld(page);
   await page.goto('./?music=1#aural');
   await page.waitForFunction(()=>typeof task!=='undefined'&&task);

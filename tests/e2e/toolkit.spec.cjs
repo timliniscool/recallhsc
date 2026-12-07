@@ -18,8 +18,8 @@ test('every toolkit section is blurred behind the NSBHS password wall',async({pa
     await openToolkit(page,id);
     await expect(page.locator('#tkForm')).toBeVisible();
     await expect(page.locator('#tkTitle')).toHaveText('Warning: this is for NSBHS only!');
-    await expect(page.locator('.tkwall')).toContainText('ask Tim if you do not know');
-    await expect(page.locator('.tkblur')).toHaveCSS('filter',/blur/);
+    await expect(page.locator('#gmain .tkwall')).toContainText('ask Tim if you do not know');
+    await expect(page.locator('#gmain .tkblur')).toHaveCSS('filter',/blur/);
     await page.unrouteAll();
   }
 });

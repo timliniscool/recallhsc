@@ -4,7 +4,9 @@ const NS='essayRecall2.';
 // open the app as a returning visitor (no first-visit popups), optionally with seeded storage
 // music: the HSC Music add-on switched on (js/music/addon.js); figures start as whole-figure recalls (music-figux tests
 // learning them step by step)
+// MUSIC_ADDON=1 runs every test with the add-on switched on (it should change nothing outside music)
 async function openApp(page,{seed,raw,music}={}){
+  if(music===undefined&&process.env.MUSIC_ADDON==='1')music=true;
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('console',m=>{if(m.type()==='error'&&!/favicon|net::ERR_INTERNET_DISCONNECTED/.test(m.text()))errors.push(m.text())});
