@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -150,7 +151,19 @@ jobs:
         with:
           path: _site
           name: github-pages-${{ github.run_attempt }}
-      # Pages sometimes can't find a just-uploaded artifact yet, or fails a deployment for no reason of ours: try twice
+      # The artifact list is slow to show a just-uploaded artifact, and deploying before it shows fails: check every 2 s
+      # (usually a few seconds) instead of failing and then waiting a fixed 45 s
+      - name: Wait until the uploaded site is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 45); do
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '[.artifacts[]|select(.name=="github-pages-${{ github.run_attempt }}")]|length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then echo "visible after $((i*2-2)) s"; exit 0; fi
+            sleep 2
+          done
+          echo "not visible yet; deploying anyway"
+      # Pages still fails a deployment now and then for no reason of ours: try twice
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v4
@@ -159,7 +172,7 @@ jobs:
           timeout: 900000
       - name: Wait, then try the deployment again
         if: steps.deployment.outcome == 'failure'
-        run: sleep 45
+        run: sleep 15
       - id: deployment2
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
