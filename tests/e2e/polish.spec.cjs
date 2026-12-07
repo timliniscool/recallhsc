@@ -40,7 +40,7 @@ test('palette: centred over a clear backdrop, a short list first, then highlight
   const [cw,ch]=await page.evaluate(()=>[document.documentElement.clientWidth,innerHeight]);
   expect(Math.abs(b.x+b.width/2-cw/2)).toBeLessThan(4);expect(Math.abs(b.y+b.height/2-ch/2)).toBeLessThan(4); // centred
   const alpha=await page.evaluate(()=>{const m=getComputedStyle(document.getElementById('cmdk')).backgroundColor.match(/[\d.]+/g);return m.length>3?+m[3]:1});
-  expect(alpha).toBeGreaterThanOrEqual(.35);                                       // the page clearly steps back
+  expect(alpha).toBeGreaterThanOrEqual(.12);                                       // the page steps back (lightly: the glass needs something to show)
   const rows=page.locator('#cmdkList .co');
   expect(await rows.count()).toBeLessThanOrEqual(12);                              // short, not every command
   await expect(page.locator('#cmdkList .cg').first()).toHaveText('Suggested');
@@ -175,7 +175,7 @@ test('the menu sheet never animates by itself (first frame, resize), only when t
 });
 
 test('Focus: turning it on from View sends out the lock-in rings (and not with reduced motion)',async({page})=>{
-  await page.setViewportSize({width:1280,height:800});await openApp(page,{raw:{betaFocus:'0'}});
+  await page.setViewportSize({width:1280,height:800});await openApp(page,{raw:{betaFocus:'0',gfx:'medium'}}); // (High jumps to hyperspeed instead: graphics.spec)
   await page.locator('#btnPanels').click();await page.locator('#mFocusBtn').click();
   await expect(page.locator('.lockin')).toHaveCount(1);
   await expect(page.locator('.lockin b')).toHaveText('Locked in');

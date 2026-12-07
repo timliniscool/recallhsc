@@ -327,6 +327,7 @@ test('a cloud sync or another tab never wipes what is written on the sheet',asyn
   await stroke(page,'pen',0);await stroke(page,'pen',1);
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(2);
   // a sync merge arrives (same position, as happens a few seconds after any save)
+  await page.evaluate(()=>loadSync()); // cloud sync loads when it's used (js/features.js)
   await page.evaluate(()=>{const st=__syncApp.getState(ACTIVE);__syncApp.setState(ACTIVE,{...st,rev:(st.rev|0)+1})});
   expect(await page.evaluate(()=>HW._strokes().length)).toBe(2);
   // another tab moved on: the answer being written stays

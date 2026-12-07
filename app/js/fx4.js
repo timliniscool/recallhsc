@@ -12,7 +12,7 @@
 (function(){
 'use strict';
 const body=document.body,$=id=>document.getElementById(id);
-const on=()=>body.classList.contains('gfx-high')&&body.classList.contains('fx-full')&&!body.classList.contains('reduce')&&!self.RECALL_REDUCE&&
+const on=()=>!self.__FX2_OFF&&body.classList.contains('gfx-high')&&body.classList.contains('fx-full')&&!body.classList.contains('reduce')&&!self.RECALL_REDUCE&&
   !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const anim=(el,k,o)=>{try{return el.animate(k,o)}catch(_){return null}};
 const done=a=>a&&a.finished?a.finished.catch(()=>{}):Promise.resolve();

@@ -158,13 +158,40 @@ test('liquid glass: the essay\'s pill survives switching pages; the dropdowns an
 test('Focus on with High graphics jumps to hyperspeed (the page bends, then is flat again); Medium keeps the Locked in rings',async({page})=>{
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.evaluate(()=>{setGfx('high');SET.focus=false;applyPanels()});
+  await page.waitForFunction(()=>self.FX4&&FX4.on()); // the High page effects (js/fx4.js) load when High is chosen
   await page.locator('#btnPanels').click();await page.locator('#mFocusBtn').click();
+  // first the whole page collapses into a point (the singularity), then the jump
+  await expect(page.locator('body.fx4-sing')).toHaveCount(1);
   await expect(page.locator('.fx-hyper')).toHaveCount(1);
   expect(await page.evaluate(()=>document.body.style.filter)).toContain('fx-hyper');
   await expect(page.locator('.fx-hyper')).toHaveCount(0,{timeout:3000});
   expect(await page.evaluate(()=>document.body.style.filter)).toBe('');
   await page.evaluate(()=>{setGfx('medium');SET.focus=false;applyPanels()});
-  await page.locator('#btnPanels').click();await page.locator('#mFocusBtn').click();
+  // (the View menu can still be open from the first time: open it only if it isn't)
+  if(!await page.locator('#mFocusBtn').isVisible())await page.locator('#btnPanels').click();
+  await page.locator('#mFocusBtn').click();
   await expect(page.locator('.lockin')).toHaveCount(1);
   expect(await page.locator('.fx-hyper').count()).toBe(0);
+});
+
+test('High graphics: a page pours out of a point (genie) and the Rubric guide flies to the next document; none of it with reduced motion',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});await openApp(page);
+  await page.evaluate(()=>setGfx('high'));
+  await page.waitForFunction(()=>self.FX4&&FX4.on());
+  await page.locator('[data-view="stats"]').first().click();await page.waitForTimeout(800);
+  await page.evaluate(()=>setView('guide'));
+  await expect(page.locator('.fx4-genie')).not.toHaveCount(0);
+  await expect(page.locator('.fx4-genie')).toHaveCount(0,{timeout:3000});
+  await expect(page.locator('.view.fx4-leaving')).toHaveCount(0);
+  await page.locator('#gnav [data-g]').nth(2).click();
+  await expect(page.locator('#gmain.fx4-fly')).toHaveCount(1);
+  await expect(page.locator('.fx4-ghost')).toHaveCount(0,{timeout:3000});
+  await expect(page.locator('#gmain')).toBeVisible();
+  // reduced motion: no genie, no flight
+  await page.evaluate(()=>{SET.reduce=true;applyA11y()});
+  await page.evaluate(()=>setView('mem'));
+  await page.waitForTimeout(100);
+  expect(await page.locator('.fx4-genie').count()).toBe(0);
+  await page.evaluate(()=>setView('guide'));await page.locator('#gnav [data-g]').nth(0).click();
+  expect(await page.locator('.fx4-ghost, #gmain.fx4-fly').count()).toBe(0);
 });

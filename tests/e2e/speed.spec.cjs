@@ -67,6 +67,6 @@ test('on an iPad, Match device means no live statistics while typing and none of
   const page=await ctx.newPage();
   await page.addInitScript(()=>{Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})});
   await openApp(page);
-  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),document.body.classList.contains('gfx-medium'),FX2.level()])).toEqual([true,true,'off']);
+  expect(await page.evaluate(()=>[document.body.classList.contains('lite'),document.body.classList.contains('gfx-medium'),self.FX2?FX2.level():'not loaded'])).toEqual([true,true,'not loaded']); // the computer extras (js/fx2.js) don't even load
   await ctx.close();
 });

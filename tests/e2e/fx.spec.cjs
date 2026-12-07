@@ -24,7 +24,7 @@ test('one switch: full on the tablet default, a fade with Low graphics chosen or
   const {ctx,page}=await ipad(browser);
   // the iPad's default lighter visuals (cheap background) doesn't turn the effects down
   // (lighter visuals left on Auto, and on even when the background-cheapening 'lite' class is on, as a tablet gets it)
-  expect(await page.evaluate(()=>[localStorage.getItem('essayRecall2.gfx'),FX.mode(),FX2.level()])).toEqual([null,'full','off']); // the extras never run on an iPad
+  expect(await page.evaluate(()=>[localStorage.getItem('essayRecall2.gfx'),FX.mode(),self.FX2?FX2.level():'not loaded'])).toEqual([null,'full','not loaded']); // the extras never run (or even load) on an iPad
   expect(await page.evaluate(()=>{document.body.classList.add('lite');self.RECALL_LITE=true;return FX.mode()})).toBe('full');
   expect(await page.evaluate(()=>{setGfx('low');return FX.mode()})).toBe('fade');
   expect(await page.evaluate(()=>{setGfx('auto');localStorage.setItem('essayRecall2.autoLite','1');applyA11y();return FX.mode()})).toBe('fade');
