@@ -410,15 +410,18 @@ function read(strokes,L,exp,opts){
     else{let b=0,t=0;for(const e of evs){if(t>=M.barTicksAt(exp,b)-.5&&b<exp.bars-1){b++;t=0}e.b=b;t+=ticks(e.ev)}
       if(cuts.length)notes.push('Barlines didn’t match the number of bars, so bars were filled by note lengths.')}
     for(const e of evs)detected.push(e)}
+  /* Aural dictation (opts.dictation, the answer sheet's one melody line): the bar decoder (js/music/bardec.js) reads
+     the events again as a whole line against the bars; without its tables, exactly as before */
+  const dict=hint==='a'&&opts.dictation&&N===1?dictation(detected,L,exp,opts):null;
   /* guided settle against the expected figure, then pitches */
   const overlay=[];
-  for(let s=0;s<N;s++){for(let b=0;b<exp.bars;b++){
+  for(let s=0;s<N;s++){for(let b=0;b<exp.bars;b++){const barState={};
     const D=detected.filter(e=>e.s===s&&e.b===b).sort((x,y)=>x.x-y.x),E=exp.staves[s].bars[b]||[];
     // the clef in force at each expected event (clef changes inside the figure); unpaired writing: the bar's first clef
     const clefs=E.map((_,i)=>M.clefAt(exp,s,b,i)),clef0=E.length?clefs[0]:M.clefAt(exp,s,b,-1);
     const pair=guidedAlign(E,D,clefs.length?clefs:clef0);const out=[];
     D.forEach((e,i)=>{const x=pair.get(i);let ev=e.ev;
-      if(!ev.rest){const exE=x!=null?E[x]:null,state={},clef=x!=null?clefs[x]:clef0;
+      if(!ev.rest){const exE=x!=null?E[x]:null,state=dict&&dict.carry?barState:{},clef=x!=null?clefs[x]:clef0;
         ev={dur:ev.dur,dots:ev.dots,notes:ev.notes.map(n=>settle(n,exE,clef,M.keyAt(exp,b),state))};
         const seen=new Set();ev.notes=ev.notes.filter(n=>{const k=n.step+n.oct;if(seen.has(k))return false;seen.add(k);return true}).sort((a,c)=>M.dn(a)-M.dn(c));
         for(const n of e.ev.notes)overlay.push({x:n.h.x,y:n.h.y,s,b,i:out.length})}
@@ -435,7 +438,23 @@ function read(strokes,L,exp,opts){
       if(pair){const left=Math.abs(pairY(x,'l')-pairY(pair,'l')),right=Math.abs(pairY(x,'r')-pairY(pair,'r'));ev.hp=left<right?'<':'>'}}
     else{const exE=(exp.staves[near.s].bars[near.b]||[])[i];ev.dyn=exE&&exE.dyn?exE.dyn:'p';ev._dynGuess=true}}
   if(own)for(const o of overlay){const k=own.map([o.x,o.y])[2];const q=own.unmap([o.x,o.y],k);o.x=q[0];o.y=q[1]}
-  return{fig,detected,notes,overlay,groups};
+  const res={fig,detected,notes,overlay,groups};if(dict)res.barDec=dict;
+  return res;
+}
+// the bar decoder on the dictation sheet: each kept event gets its bar, value and head positions (n.pos; settle() still
+// puts a head the reader had on the expected line or space there); events read as noise are dropped. Returns
+// {ms, kept, dropped, carry} or null when the decoder isn't loaded or has nothing to do
+function dictation(detected,L,exp,opts){
+  const BD=typeof globalThis!=='undefined'?globalThis.MusicBarDec:null;if(!BD||!BD.ready())return null;
+  const d=typeof opts.dictation==='object'?opts.dictation:{},t0=Date.now();
+  let res=null;try{res=BD.decode(BD.evidence(detected),{L,exp,len:opts.barTicks?b=>opts.barTicks(0,b):null,full:d.full?b=>d.full(0,b):null,w:d.w})}catch(e){res=null}
+  if(!res)return null;
+  const keep=new Set();
+  for(const r of res){const e=detected[r.i];keep.add(e);e.b=r.b;
+    e.ev=r.rest?{dur:r.dur,dots:r.dots,rest:true}:{dur:r.dur,dots:r.dots,notes:r.heads.map(h=>Object.assign({},e.ev.notes[h.j],{pos:h.pos}))}}
+  const n0=detected.length;
+  for(let i=detected.length-1;i>=0;i--)if(!keep.has(detected[i]))detected.splice(i,1);
+  return{ms:Date.now()-t0,kept:keep.size,dropped:n0-keep.size,carry:d.carry===true}; // carry: a written accidental holds for the bar (off: it did slightly worse)
 }
 // how thin a piece of ink is across its main direction (0 = a line, 1 = round); a line gone over twice is still thin
 function thinOf(P){let mx=0,my=0;for(const q of P){mx+=q[0];my+=q[1]}mx/=P.length;my/=P.length;let a=0,b=0,c=0;
@@ -485,7 +504,7 @@ function guidedAlign(E,D,clefs){
 // space is never pulled onto the expected pitch, so a wrong note stays wrong.
 function settle(n,exE,clef,key,state){
   const bottom=(CLEFS[clef]||CLEFS.treble).bottom;
-  let pos=Math.round(n.pf),target=null;
+  let pos=n.pos!=null?n.pos:Math.round(n.pf),target=null; // n.pos: the bar decoder's choice (dictation)
   if(exE&&exE.notes){let best=null;for(const x of exE.notes){const p=posOf(x,clef),d=Math.abs(p-n.pf);if(!best||d<best.d)best={d,x,p}}if(best&&best.d<=.4){pos=best.p;target=best.x}}
   const p=fromDn(pos+bottom),k=p.step+p.oct;
   let alter=k in state?state[k]:(keyMap(key)[p.step]||0);

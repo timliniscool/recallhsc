@@ -192,6 +192,25 @@ test.describe('writing',()=>{
     await page.locator('#autab-prog').click();
     await expect(page.locator('#auExportTakes')).toHaveCount(0);
   });
+  test('the bar decoder reads dictation writing (its tables load; the symbol model blocked)',async({page})=>{
+    await page.route(/\/js\/music\/model\/(?!bardec\.json)/,r=>r.abort()); // the rule-based reader, with the decoder's tables
+    const errors=await open(page,{tab:'lib',set:{play:'free',input:'write'}});
+    await page.evaluate(()=>Aural.openLib('beethoven3mov4',true));
+    const {P,g,strokes}=await write(page);
+    // what the reader + decoder should make of it, worked out here
+    const BD=require('../../app/js/music/bardec.js');BD.setModel(require('../../app/js/music/model/bardec.json'));
+    const D=S.draw(P,g),hv=S.headValues(strokes,P,D),rest=strokes.filter((_,i)=>!hv.used.has(i)),W=S.write(P);
+    const full=(s,b)=>(P.fig.staves[s].bars[b]||[]).reduce((a,e)=>a+M.ticks(e),0);
+    const rd=M.readInk(rest,D.L,W,{hint:'a',barTicks:(s,b)=>S.writtenTicks(P,W,s,b),dictation:{full}});
+    expect(rd.barDec).toBeTruthy();
+    const want=S.mark(P,S.merge(P,D,rd,hv)).pct;
+    await page.evaluate(()=>{window.__BD__=0;const d=MusicBarDec.decode;MusicBarDec.decode=function(){window.__BD__++;return d.apply(this,arguments)}});
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsPct')).toHaveText(want+'%');
+    expect(await page.evaluate(()=>[MusicBarDec.ready(),window.__BD__])).toEqual([true,1]);
+    expect(errors.filter(e=>!/ERR_FAILED/.test(e))).toEqual([]);
+  });
   test('the sheet is fixed: exactly its bars, ink outside the bars goes to the nearest one, nothing grows',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort());
     await open(page,{tab:'lib',set:{play:'free',input:'write'}});
