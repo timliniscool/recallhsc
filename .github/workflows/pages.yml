@@ -1,10 +1,11 @@
 # Publishes the site to GitHub Pages:
 #   main -> https://timliniscool.github.io/recallhsc/
 #   beta -> https://timliniscool.github.io/recallhsc/beta/   (when the branch exists; not indexed by search engines)
-#   music -> https://timliniscool.github.io/recallhsc/music/   (music essays; the branch was beta-music; /beta/music/ redirects there)
+#   /recallhsc/music/ and /recallhsc/beta/music/ -> redirects to the main site with the HSC Music add-on on (?music=1);
+#     the music branch is no longer published: its features are the main site's Music add-on (js/music/addon.js)
 #   legacy -> https://timliniscool.github.io/recallhsc/legacy/   (the classic design, chosen in Settings; not indexed)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
-# Kept small on purpose: the beta, the classic design and the music site load the main site's handwriting model and
+# Kept small on purpose: the beta and the classic design load the main site's handwriting model and
 # runtime (js/handwriting/hw.worker.js, SHARED_ROOT) instead of carrying copies, so those are left out of them here.
 # Every copy used to be published (~570 MB per deploy), and the big upload made deploys fail at random ("Deployment
 # failed", "No artifacts named github-pages", timeouts).
@@ -12,7 +13,7 @@ name: Pages
 
 on:
   push:
-    branches: [main, beta, music, beta-music, legacy]
+    branches: [main, beta, legacy]
   workflow_dispatch:
 
 permissions:
@@ -49,21 +50,6 @@ jobs:
         with:
           ref: beta
           path: beta
-
-      - name: Check out music (the branch was called beta-music before)
-        id: music
-        run: |
-          for b in music beta-music; do
-            if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" "$b" >/dev/null; then
-              echo "ref=$b" >> "$GITHUB_OUTPUT"; break
-            fi
-          done
-
-      - uses: actions/checkout@v4
-        if: steps.music.outputs.ref != ''
-        with:
-          ref: ${{ steps.music.outputs.ref }}
-          path: beta-music
 
       - name: Check out legacy (if it exists)
         id: legacy
@@ -109,29 +95,31 @@ jobs:
             grep -q 'content="noindex"' _site/beta/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/index.html
             rm -f _site/beta/robots.txt _site/beta/sitemap.xml _site/beta/google*.html
           fi
-          if [ -d beta-music ]; then
-            # the music site: /recallhsc/music/ (it shares the main site's handwriting model at ../models/)
-            rm -rf _site/music
-            publish beta-music _site/music
-            rm -rf _site/music/models
-            share _site/music
-            sed -i -E 's|<meta name="robots" content="[^"]*">|<meta name="robots" content="noindex">|' _site/music/index.html
-            grep -q 'content="noindex"' _site/music/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/music/index.html
-            rm -f _site/music/robots.txt _site/music/sitemap.xml _site/music/google*.html
-            # the old address (/recallhsc/beta/music/) sends people on, and retires the old installed copy there
-            mkdir -p _site/beta/music
-            cat > _site/beta/music/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music has moved</title>
-          <meta http-equiv="refresh" content="0;url=../../music/">
-          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/beta\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../../music/'+location.search+location.hash)</script>
-          <p>RecallHSC Music has moved to <a href="../../music/">/recallhsc/music/</a>.</p>
+          # the music site (/recallhsc/music/, and its older address /recallhsc/beta/music/) is now the main site's Music
+          # add-on: both addresses send people to the main site with the add-on on (?music=1 turns it on and brings their
+          # saved work over), and retire the music site's installed copy (its service worker and offline files)
+          mkdir -p _site/music _site/beta/music
+          cat > _site/music/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music is now part of RecallHSC</title>
+          <meta http-equiv="refresh" content="0;url=../?music=1">
+          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../?music=1'+(location.hash==='#guide'?'#mguide':location.hash))</script>
+          <p>RecallHSC Music is now the Music add-on of <a href="../?music=1">RecallHSC</a>.</p>
           HTML
-            cat > _site/beta/music/sw.js <<'JS'
+          cat > _site/music/sw.js <<'JS'
           self.addEventListener('install',function(){self.skipWaiting()});
-          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/music/')})())});
+          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/?music=1')})())});
           JS
-            sed -i 's/^          //' _site/beta/music/index.html _site/beta/music/sw.js
-          fi
+          cat > _site/beta/music/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music is now part of RecallHSC</title>
+          <meta http-equiv="refresh" content="0;url=../../?music=1">
+          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/beta\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../../?music=1'+(location.hash==='#guide'?'#mguide':location.hash))</script>
+          <p>RecallHSC Music is now the Music add-on of <a href="../../?music=1">RecallHSC</a>.</p>
+          HTML
+          cat > _site/beta/music/sw.js <<'JS'
+          self.addEventListener('install',function(){self.skipWaiting()});
+          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/?music=1')})())});
+          JS
+          sed -i 's/^          //' _site/music/index.html _site/music/sw.js _site/beta/music/index.html _site/beta/music/sw.js
           if [ -d legacy ]; then
             # the classic design: /recallhsc/legacy/ (with its own copy of the handwriting model, which its code expects)
             rm -rf _site/legacy
@@ -142,7 +130,7 @@ jobs:
             rm -f _site/legacy/robots.txt _site/legacy/sitemap.xml _site/legacy/google*.html
           fi
           touch _site/.nojekyll
-          du -sh _site _site/beta _site/music _site/legacy 2>/dev/null || true
+          du -sh _site _site/beta _site/legacy 2>/dev/null || true
 
       - uses: actions/configure-pages@v5
       # one artifact name per attempt: re-running a failed deploy otherwise finds two "github-pages" artifacts and fails again
