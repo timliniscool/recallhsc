@@ -32,7 +32,8 @@ const wait=ms=>sleep(MOCK?Math.max(5,ms/(MOCK.speed||50)):ms);
    excerpts four times (10 s, 30 s, 1 min, 2 min). */
 const EXAM={plays:6,pauses:[10,30,60,60,120,120]};
 // excerpt length by bars: short (up to 8), medium (9–16), long (17 or more). Long excerpts get 8 playings, the rest 6.
-const lenClass=m=>!m?'medium':m.bars<=8?'short':m.bars<=16?'medium':'long';
+const fullBars=m=>m.bars-(m.pickup?1:0); // the upbeat is not a bar of its own
+const lenClass=m=>!m?'medium':fullBars(m)<=8?'short':fullBars(m)<=16?'medium':'long';
 const LEN_NAME={short:'Short',medium:'Medium',long:'Long'};
 const playsOf=m=>lenClass(m)==='long'?8:6;
 const pausesOf=m=>playsOf(m)===8?[10,30,60,60,60,60,120,120]:EXAM.pauses;
@@ -182,9 +183,9 @@ function build(){
 </div>
 <p class="au-status" id="dsStatus" role="status" aria-live="polite"></p>
 <div class="au-ans" id="dsAns">
-<div class="au-wide au-wide-text"><div class="au-sheet-h"><div class="au-sheet-t"><h2 class="au-h2" id="dsSheetT">Answer sheet</h2><p class="au-facts" id="dsFacts"></p></div></div>
+<div><div class="au-sheet-h"><div class="au-sheet-t"><h2 class="au-h2" id="dsSheetT">Answer sheet</h2><p class="au-facts" id="dsFacts"></p></div></div>
 <p class="au-quiet" id="dsQuiet" hidden></p></div>
-<div class="au-tools au-wide au-wide-text" id="dsFoot"></div>
+<div class="au-tools" id="dsFoot"></div>
 <div class="au-area au-wide" id="dsArea"></div>
 </div>
 <div id="dsConf"></div>
@@ -578,14 +579,14 @@ function showConfirm(){
   const d=DS,c=d.conf;if(!c)return;const P=planOf(d.mel);
   const again=!!d.res;
   $('dsConf').innerHTML=`<section class="au-conf" aria-labelledby="dsConfT">
-<div class="au-conf-h au-wide au-wide-text"><div><h2 class="au-h2" id="dsConfT">This is what I read</h2><p class="au-note">Check it against your writing, line by line. If I misread a note, fix it below: a fix here is never marked as your mistake.</p></div>
+<div class="au-conf-h"><div><h2 class="au-h2" id="dsConfT">This is what I read</h2><p class="au-note">Check it against your writing, line by line. If I misread a note, fix it below: a fix here is never marked as your mistake.</p></div>
 <div class="au-conf-b"><button type="button" class="btn" id="dsBack">${again?'Back to the marks':'Back to writing'}</button><button type="button" class="btn primary" id="dsMark">${again?'Mark it again':'Mark it'}</button></div></div>
-${c.notes&&c.notes.length?`<p class="au-note au-wide au-wide-text">${c.notes.map(esc).join(' ')}</p>`:''}
+${c.notes&&c.notes.length?`<p class="au-note">${c.notes.map(esc).join(' ')}</p>`:''}
 <div class="au-cmp au-wide" id="dsCmp">${confSvg(d,c.read)}</div>
-<div class="au-wide au-wide-text"><h3 class="au-h3">Fix a misread</h3>
+<div><h3 class="au-h3">Fix a misread</h3>
 <p class="au-note">Tap a note to select it, then change it with the buttons, or tap the stave to add one. The printed notes are fixed.</p></div>
 <div class="au-wide" id="dsFix"></div>
-<div class="au-conf-f au-wide au-wide-text"><button type="button" class="btn" id="dsBack2">${again?'Back to the marks':'Back to writing'}</button><button type="button" class="btn primary" id="dsMark2">${again?'Mark it again':'Mark it'}</button></div></section>`;
+<div class="au-conf-f"><button type="button" class="btn" id="dsBack2">${again?'Back to the marks':'Back to writing'}</button><button type="button" class="btn primary" id="dsMark2">${again?'Mark it again':'Mark it'}</button></div></section>`;
   d.ed=M.createEditor($('dsFix'),{fig:c.read,mode:'answer',render:edRender(d),onChange:f=>{c.read=M.clone(f);$('dsCmp').innerHTML=confSvg(d,c.read)}});
   $('dsBack').onclick=()=>{if(d.ed){d.ed.destroy();d.ed=null}
     if(again){c.read=M.clone(d.got);$('dsConf').innerHTML='';renderDict();return}

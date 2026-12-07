@@ -368,7 +368,7 @@ test('excerpts: a long excerpt gets 8 playings, a short one 6; the answer sheet 
   const errors=await open(page,{tab:'lib',set:{play:'six'}});
   await expect(page.locator('#dsSheetT')).toHaveText('Answer sheet');
   await expect(page.locator('.au-given-h')).toHaveCount(0); // no separate "Starting notes" card
-  const ids=await page.evaluate(()=>{const it=Aural.state.LIB.items.filter(x=>x.music);const bars=x=>x.music.split('|').length;return{long:it.find(x=>bars(x)>=17).id,short:it.find(x=>bars(x)<=8).id}});
+  const ids=await page.evaluate(()=>{const it=Aural.state.LIB.items.filter(x=>x.music);const bars=x=>x.music.split('|').length-(x.blank&&x.blank.pickup?1:0);return{long:it.find(x=>bars(x)>=17).id,short:it.find(x=>bars(x)<=8).id}});
   await page.evaluate(id=>Aural.openLib(id),ids.long);
   await expect(page.locator('#dsPlayL')).toHaveText('Play · 8 of 8 left');
   await expect(page.locator('#dsFacts')).toContainText('Long');
@@ -388,7 +388,8 @@ test('answer sheet: an upbeat (Anitra’s Dance): bars numbered with the upbeat 
   await expect(page.locator('.mpad > svg')).toBeVisible();
   // the header: bars + upbeat and the playings; no "Starting notes" card
   await expect(page.locator('#dsFacts')).toContainText('16 bars + upbeat');
-  await expect(page.locator('#dsFacts')).toContainText('8 playings');
+  await expect(page.locator('#dsFacts')).toContainText('Medium'); // the upbeat is not counted as a bar
+  await expect(page.locator('#dsFacts')).toContainText('6 playings');
   await expect(page.locator('#dsQuiet')).toBeHidden();
   // exactly 17 bars, the upbeat marked, the rest numbered 1-16
   const nums=await page.locator('.mpad > svg text.barno').allTextContents();
