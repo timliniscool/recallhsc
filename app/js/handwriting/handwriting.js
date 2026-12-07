@@ -567,6 +567,10 @@ if(typeof hint==='function'){
   };
   hint=hwHint;const hb=$('btnHint');if(hb)hb.onclick=hwHint;
 }
-self.HW={modelVersion:MODEL_VERSION,_fitHeight:fitHeight,_toCard:toCard,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,deviceClass,_penMode:penMode,_started:()=>!!W,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
+// read pictures of handwriting that aren't on the sheet (the music add-on reads a written instrument name and figure
+// number with it): [{blob,width}] -> the texts, one per picture
+function readBlobs(blobs,expected){return checkLines(blobs.map((b,i)=>({key:'x'+(++seq)+':'+i,blob:b.blob,width:b.width})),expected||'',null).then(r=>r.texts)}
+self.HW={modelVersion:MODEL_VERSION,readBlobs,_fitHeight:fitHeight,
+_toCard:toCard,_quickRead:quickRead,_lastReport:()=>last,_sendSample:sendSample,_scribbled:scribbled,_rule:()=>[RULE,RULE0],setErase,_erase:eraseAt,task:reset,on:()=>on,hasInk:()=>on&&strokes.length>0,setOn,deviceClass,_penMode:penMode,_started:()=>!!W,setPaper,_strokes:()=>strokes,_lines:lineGroups,_pre:preEncode,_saving:v=>{if(v!=null)saving=!!v;return saving},_redraw:redraw,_img:lineImage};
 setPaper(paper);apply();
 })();

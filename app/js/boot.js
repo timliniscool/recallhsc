@@ -2,10 +2,12 @@
 /* ---------- views: Memorise (the essay), Stats, Rubric guide ----------
    Each view is a history entry (#stats, #guide), so the browser's Back button and the iPad's back swipe go back to
    the essay instead of leaving the app. Opening a view that's already showing adds nothing. */
-const VIEWS=['mem','guide','stats'];
-const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return VIEWS.includes(v)&&v!=='mem'?v:null};
+// mguide (Music HSC guide) and aural (sight-singing and dictation): the music add-on's views, only while it's on
+const VIEWS=['mem','guide','stats','mguide','aural'];
+const viewOk=v=>VIEWS.includes(v)&&(!['mguide','aural'].includes(v)||!!(self.MusicAddon&&MusicAddon.on()));
+const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return viewOk(v)&&v!=='mem'?v:null};
 function setView(v,opt){
-if(!VIEWS.includes(v))v='mem';
+if(!viewOk(v))v='mem';
 const was=SET.view;
 SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
@@ -16,7 +18,10 @@ if(!(opt&&opt.history===false)){
   const want=v==='mem'?'':'#'+v;
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
 }
+if(self.MusicAddon)MusicAddon.view(v,was); // builds a music view on first show; stops its audio when leaving
 if(v==='guide')renderGuide();
+else if(v==='mguide'||v==='aural'){}
+
 else if(v==='stats'){if(self.Shell)Shell.statsShown();}
 else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
 if(was!==v)scrollTo(0,0);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://fcnqhlcumstgoyfovuzt.supabase.co wss://fcnqhlcumstgoyfovuzt.supabase.co https://timliniscool.goatcounter.com https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#f4f9ff">
 <meta name="color-scheme" content="light dark">
@@ -361,6 +361,9 @@
 <p class="snote" id="installHelp" hidden></p>
 <p class="snote" id="offlineNote"></p>
 </section>
+<section class="scard" aria-labelledby="sgAddons"><h3 id="sgAddons">Add-ons</h3>
+<label class="set"><span class="sl"><span class="st">Music add-on</span><small>HSC Music: the Music HSC guide, Aural, notated music figures in essays and the music handwriting reader. Loads only when you use it</small></span><input type="checkbox" class="sw" id="sMusic"></label>
+</section>
 <section class="scard" aria-labelledby="sgPriv"><h3 id="sgPriv">Privacy</h3>
 <label class="set" id="hwSampleRow" hidden><span class="sl"><span class="st">Share handwriting samples</span><small>On unless you switch it off. Pictures of your writing and what it should say, to improve the reader. Anonymous unless you’re signed in. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></small></span><input type="checkbox" class="sw" id="sHwSamples"></label>
 <label class="set" id="statsRow"><span class="sl"><span class="st">Anonymous usage stats</span><small>Page visits and features used. No cookies, never your essays</small></span><input type="checkbox" class="sw" id="sStats"></label>
@@ -459,7 +462,9 @@
 <script src="js/workers/worker-manager.js"></script>
 <script src="js/engine/recall.js"></script>
 <script src="js/toolkit.js"></script>
+<script src="js/music/addon.js"></script>
 <script src="js/app.js"></script>
+
 <script src="js/lazy.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/fx.js"></script>

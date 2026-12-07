@@ -8,11 +8,17 @@
    - Handwriting model (models/) and its runtime (js/vendor/transformers/: ONNX Runtime's .wasm and .mjs loaders,
      Transformers.js): never precached. Cache-first, on first use only, in their own cache that survives app updates
      (named by model version), so a new app version never downloads them again.
+   - The HSC Music add-on (off unless switched on in Settings): none of its files are precached. Its scripts, styles
+     and guide data load on demand and are kept in the shell cache the first time (shell() below). Its heavy parts get
+     their own caches that survive app updates, filled on first use: the music symbol model (js/music/model/, MUSICSYM),
+     the Verovio engraver (js/vendor/verovio/, ~7.4 MB, VEROVIO), and the Aural piano and ensemble samples with their
+     sampler (audio/piano/, audio/ensemble/, js/vendor/smplr/, AURAL). The dictation recordings (audio/dictation/,
+     ~270 MB) are never cached or intercepted: they always stream from the network.
    - Everything else (including any cloud-sync / Supabase requests): not intercepted, never cached.
    Scope: only requests under this worker's own directory (/recallhsc/ on GitHub Pages). */
 'use strict';
 const VERSION='2.0.0';
-const ASSET_HASH='d0a3c4f62678';
+const ASSET_HASH='7e46885a4db7';
 // main (/recallhsc/) and beta (/recallhsc/beta/) share one origin and so one Cache Storage: each site's shell cache is
 // named after its own scope, so updating one never deletes the other's offline copy
 const SITE=new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'root';
@@ -22,12 +28,18 @@ const FONTS='recallhsc-fonts-v1';
 // cache, kept across app updates and replaced only when it's renamed. Bump this together with MODEL_VERSION in
 // js/handwriting/handwriting.js, and ALSO whenever anything in js/vendor/transformers/ changes.
 const MODEL='recallhsc-model-'+SITE+'@r8'; // per site, like the shell: one site's update never deletes another's model
+// the music add-on's runtime caches (see above). Not 'recallhsc-model-…': model caches are pruned by that prefix.
+// MUSICSYM: bump with MODEL_REV in js/music/symnet.js. VEROVIO: bump with VER in js/music/vrv.js. AURAL: bump when the
+// samples or the sampler change.
+const MUSICSYM='recallhsc-musicsym-s5';
+const VEROVIO='recallhsc-verovio-6.4.1';
+const AURAL='recallhsc-aural-1';
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
   'js/workers/worker-manager.js','js/workers/compute.worker.js',
   'css/app.css','css/views.css','css/arcade.css',
-  'js/theme-boot.js','js/intro.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/fx.js','js/fx2.js','js/fx3.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
+  'js/theme-boot.js','js/intro.js','js/music/addon.js','js/app.js','js/pet.js','js/game.js','js/shell.js','js/fx.js','js/fx2.js','js/fx3.js','js/viewport.js','js/boot.js','js/a11y/dialogs.js','js/pwa/pwa.js','js/analytics.js','js/feedback.js','js/toolkit.js','js/toolkit.vault.json','js/handwriting/handwriting.js','js/handwriting/hw.worker.js','privacy.html','js/sync/config.js','js/sync/conflict.js','js/sync/sync.js',
   
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-32.png',
   'img/adapt-5.png','img/adapt-6.png',
@@ -49,7 +61,8 @@ self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     // remove only this site's old shells (and the unscoped shell names used before sites were separated);
     // the other site's shell and other caches on the origin are left alone
-    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL)||/^recallhsc-model-r\d/.test(k))await caches.delete(k);
+    for(const k of await caches.keys())if((((k.startsWith('recallhsc-shell-'+SITE+'@')&&k!==SHELL)||/^recallhsc-shell-\d/.test(k)))||(k.startsWith('recallhsc-model-'+SITE+'@')&&k!==MODEL)||/^recallhsc-model-r\d/.test(k)||
+      (k.startsWith('recallhsc-musicsym-')&&k!==MUSICSYM)||(k.startsWith('recallhsc-verovio-')&&k!==VEROVIO)||(k.startsWith('recallhsc-aural-')&&k!==AURAL))await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -76,9 +89,16 @@ self.addEventListener('fetch',e=>{
   if(url.pathname===scope.pathname+'beta'||url.pathname.startsWith(scope.pathname+'beta/'))return;
   // the classic design (/recallhsc/legacy/) has its own service worker and files too
   if(url.pathname===scope.pathname+'legacy'||url.pathname.startsWith(scope.pathname+'legacy/'))return;
-  // the music trial (/beta/music/) has its own service worker
+  // /music/ (the old music site, now a redirect to ?music=1) has its own small worker
   if(url.pathname===scope.pathname+'music'||url.pathname.startsWith(scope.pathname+'music/'))return;
   if(url.pathname.startsWith(scope.pathname+'models/')||url.pathname.startsWith(scope.pathname+'js/vendor/transformers/')){e.respondWith(cacheFirst(req,MODEL));return}
+  // the music add-on's heavy files: their own caches; the dictation recordings always come from the network
+  const rel=url.pathname.slice(scope.pathname.length);
+  if(rel.startsWith('audio/dictation/'))return;
+  if(rel.startsWith('js/music/model/')){e.respondWith(cacheFirst(req,MUSICSYM));return}
+  if(rel.startsWith('js/vendor/verovio/')){e.respondWith(cacheFirst(req,VEROVIO));return}
+  if(rel.startsWith('js/vendor/smplr/')||rel.startsWith('audio/piano/')||rel.startsWith('audio/ensemble/')){e.respondWith(cacheFirst(req,AURAL));return}
+
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
 });
