@@ -17,7 +17,7 @@ const body=document.body,$=id=>document.getElementById(id),UA=navigator.userAgen
 const IPAD=/iPad/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
 const PHONE=!IPAD&&(/iPhone|iPod/.test(UA)||/Android.*Mobile/.test(UA)||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600));
 const full=()=>body.classList.contains('fx-full')&&!self.RECALL_REDUCE;
-const glassOn=()=>body.classList.contains('fx-pc')&&!body.classList.contains('gfx-low')&&!body.classList.contains('hc');
+const glassOn=()=>body.classList.contains('fx-pc')&&body.classList.contains('gfx-high')&&!body.classList.contains('hc'); // backdrop blurs cost GPU time: High only
 const spring=(a,b,o)=>self.FX&&FX.spring?FX.spring(a,b,o):[a,b];
 const anim=(el,k,o)=>{try{return el.animate(k,o)}catch(_){return null}};
 

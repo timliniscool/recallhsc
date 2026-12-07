@@ -1487,6 +1487,7 @@ function applyA11y(){
   document.body.classList.toggle('dark',dark);document.documentElement.classList.toggle('dark',dark||!!SET.gamify);
   const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=dark||SET.gamify?'#131312':'#f4f9ff';
   if(window.bgRepaint)bgRepaint();
+  if(self.loadFx4&&self.FX3)loadFx4(); // the High-graphics page effects (js/fx4.js) load when High is chosen
 }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{if(SET.reduce==null)applyA11y()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(SET.theme==null){applyA11y();drawSpark()}});

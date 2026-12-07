@@ -22,6 +22,9 @@ const mode=()=>body.classList.contains('fx-off')?'off':body.classList.contains('
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const CAN_SCALE=!!(window.CSS&&CSS.supports&&CSS.supports('scale','1')&&Element.prototype.animate);
 if(CAN_SCALE)root.classList.add('fx-scale'); // the CSS :active squash gives way to the spring only where it can run
+// computers (a mouse or trackpad, not a touch device): the glass banners (css) and the extras in js/fx2.js and js/fx3.js,
+// which load once the page is idle (js/features.js)
+{const UA=navigator.userAgent;if(!(/iPad|iPhone|iPod|Android/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)||!matchMedia('(hover:hover) and (pointer:fine)').matches))body.classList.add('fx-pc')}
 
 /* a damped spring from a to b, sampled for a linear-eased keyframe animation (WAAPI runs it off the main thread) */
 function spring(a,b,{zeta=.36,w=24,ms=560,n=28}={}){
