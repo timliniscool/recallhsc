@@ -23,7 +23,7 @@ function create(host,fig,o){
   const wrap=document.createElement('div');wrap.className='mpad';wrap.setAttribute('role','group');
   wrap.setAttribute('aria-label','Writing area: write the figure with Apple Pencil, then press Check. More staves appear below as you write.');
   host.appendChild(wrap);
-  let mw=0,sp=12,base=null,L=null,nExtra=1,strokes=[],cur=null,penSeen=penKnown(),dpr=1,exEl=null;
+  let mw=0,sp=12,base=null,L=null,nExtra=1,strokes=[],meta=[],cur=null,curM=null,t0=0,penSeen=penKnown(),dpr=1,exEl=null;
   const cv=document.createElement('canvas'),cx=cv.getContext('2d');
   function layout(){
     const w=Math.max(300,host.clientWidth-2);
@@ -60,10 +60,12 @@ function create(host,fig,o){
       cx.lineWidth=Math.max(1.6,.16*scale())*dpr;cx.beginPath();cx.moveTo(s[0][0]*k,s[0][1]*k);for(let i=1;i<s.length;i++)cx.lineTo(s[i][0]*k,s[i][1]*k);cx.stroke();
     }
   }
+  // time since the first stroke (ms) and pen pressure, per point
+  const tp=e=>{const now=e.timeStamp||performance.now();if(!t0)t0=now;return[Math.round(now-t0),+(e.pressure||0).toFixed(2)]};
   const at=e=>{const r=wrap.getBoundingClientRect(),u=L.W/r.width;return[(e.clientX-r.left)*u,(e.clientY-r.top)*u]};
   let pid=null,scrolling=null,erasing=false,locked=false,mkEl=null;
   // eraser: touching a stroke removes it (the Eraser button turns it on; a pencil's eraser end too, where reported)
-  const eraseAt=p=>{const n=strokes.length;strokes=strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));if(strokes.length!==n){redraw();o.onInk&&o.onInk(strokes.length)}};
+  const eraseAt=p=>{const n=strokes.length,keep=strokes.map(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.45));strokes=strokes.filter((_,i)=>keep[i]);meta=meta.filter((_,i)=>keep[i]);if(strokes.length!==n){redraw();o.onInk&&o.onInk(strokes.length)}};
   wrap.addEventListener('pointerdown',e=>{
     if(locked)return; // marked: the ink is kept as it was written
     if(e.pointerType==='pen'){if(!penSeen){penSeen=true;wrap.style.touchAction='';try{localStorage.setItem(PEN_KEY,'1')}catch(_){}}wrap.classList.add('pen')}
@@ -73,7 +75,7 @@ function create(host,fig,o){
     wrap._ptype=e.pointerType;if(e.pointerType==='pen')wrap.style.touchAction='none';
     e.preventDefault();pid=e.pointerId;try{wrap.setPointerCapture(pid)}catch(_){}
     if(erasing||e.button===5||(e.buttons&32)){cur=null;wrap._er=1;eraseAt(at(e));return}
-    wrap._er=0;cur=[at(e)];redraw();
+    wrap._er=0;cur=[at(e)];curM=[tp(e)];redraw();
   });
   wrap.addEventListener('pointermove',e=>{
     if(e.pointerId===pid&&wrap._er){eraseAt(at(e));return}
@@ -81,11 +83,11 @@ function create(host,fig,o){
     // Apple Pencil hover (newer iPads) sends moves with nothing pressed: never draw then; the stroke ends
     if(e.pointerType!=='mouse'&&!(e.buttons&1)&&!(e.pressure>0)){end(e);return}
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of evs){const p=at(q),l=cur[cur.length-1],d=Math.hypot(p[0]-l[0],p[1]-l[1]);
-      if(d>3){if(cur.length>1)strokes.push(cur.map(v=>[+v[0].toFixed(3),+v[1].toFixed(3)]));cur=[p];continue} // a jump: a new stroke, not a stray line
-      if(d>.03)cur.push(p)}
+      if(d>3){if(cur.length>1){strokes.push(cur.map(v=>[+v[0].toFixed(3),+v[1].toFixed(3)]));meta.push(curM)}cur=[p];curM=[tp(q)];continue} // a jump: a new stroke, not a stray line
+      if(d>.03){cur.push(p);curM.push(tp(q))}}
     redraw();
   });
-  function end(e){if(e.pointerId!==pid)return;pid=null;if(penSeen)wrap.style.touchAction='';if(cur&&cur.length){strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));cur=null;grow();o.onInk&&o.onInk(strokes.length)}cur=null;redraw()}
+  function end(e){if(e.pointerId!==pid)return;pid=null;if(penSeen)wrap.style.touchAction='';if(cur&&cur.length){strokes.push(cur.map(p=>[+p[0].toFixed(3),+p[1].toFixed(3)]));meta.push(curM);cur=null;grow();o.onInk&&o.onInk(strokes.length)}cur=null;redraw()}
   wrap.addEventListener('pointerup',end);wrap.addEventListener('pointercancel',end);
   // two fingers scroll (finger-drawing mode, where one finger writes): the stroke the first finger began is dropped
   const mid=t=>({y:(t[0].clientY+t[1].clientY)/2,x:(t[0].clientX+t[1].clientX)/2});
@@ -119,16 +121,16 @@ function create(host,fig,o){
       const marks=(over||[]).map(m=>`<circle cx="${m.x.toFixed(2)}" cy="${m.y.toFixed(2)}" r=".95" fill="none" stroke="${M.COL[m.status]||M.COL.ok}" stroke-width=".22" opacity=".9"/>`).join('');
       return`<svg xmlns="http://www.w3.org/2000/svg" class="mscore" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${(W*10).toFixed(2)}" height="${(H*10).toFixed(2)}" style="width:100%;height:auto;max-width:${(W*16).toFixed(2)}px" role="img" aria-label="Your writing">${body}<g>${paths}</g><g>${marks}</g></svg>`;
     },
-    undo(){if(locked)return;strokes.pop();redraw()},
+    undo(){if(locked)return;strokes.pop();meta.pop();redraw()},
     // after Check: no more writing, and the marking drawn in place over the ink
     lock(v){locked=!!v;wrap.classList.toggle('locked',locked)},
     mark(items){if(mkEl)mkEl.remove();mkEl=null;if(!items||!L)return;
       const el=document.createElementNS('http://www.w3.org/2000/svg','svg');el.setAttribute('class','mpad-marks');el.setAttribute('viewBox',`0 0 ${L.W.toFixed(2)} ${L.H.toFixed(2)}`);el.setAttribute('preserveAspectRatio','none');el.setAttribute('aria-hidden','true');
       el.innerHTML=marksSVG(items);wrap.appendChild(el);mkEl=el;wrap.classList.add('marked')},
     setEraser(v){erasing=!!v;wrap.classList.toggle('erasing',erasing)},get erasing(){return erasing},
-    clear(){if(locked)return;strokes=[];if(nExtra!==1){nExtra=1;extra();fit()}redraw()},
-    setStrokes(s){strokes=s.map(x=>x.slice());grow();redraw()},
-    get layout(){return L},get strokes(){return strokes},get extraSystems(){return nExtra},
+    clear(){if(locked)return;strokes=[];meta=[];t0=0;if(nExtra!==1){nExtra=1;extra();fit()}redraw()},
+    setStrokes(s,m){strokes=s.map(x=>x.slice());meta=strokes.map((_,i)=>m&&m[i]?m[i].slice():null);grow();redraw()},
+    get layout(){return L},get strokes(){return strokes},get meta(){return meta},get extraSystems(){return nExtra},
     destroy(){removeEventListener('resize',onResize);if(ro)ro.disconnect();wrap.remove()},
   };
 }

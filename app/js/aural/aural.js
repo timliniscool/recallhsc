@@ -48,7 +48,7 @@ function loadSet(){
   if(s.tempo!=='auto'){s.tempo=Math.max(40,Math.min(160,s.tempo|0||80))}
   if(!['exam','six','free'].includes(s.play))s.play='six';
   if(!['piano','voice'].includes(s.tone))s.tone='piano';
-  s.pulse=!!s.pulse;s.rec=!!s.rec;
+  s.pulse=!!s.pulse;s.rec=!!s.rec;s.keepTakes=s.keepTakes!==false; // written answers are kept for training unless turned off
   if(s.input!=='write'&&s.input!=='tap')s.input=(self.RecallPen||navigator.maxTouchPoints>1)?'write':'tap';
   return s;
 }
@@ -541,13 +541,14 @@ async function check(){
     const am=M.attemptMarks(exp,got);ink=d.pad.snapshot((rd.overlay||[]).map(o=>Object.assign({},o,{status:am[o.s+':'+o.b+':'+o.i]||'extra'})));
     // the writing itself, kept until the result is left, so it can be saved for training the reader
     const L=d.pad.layout;
-    d.take={figure:exp,read:got,strokes:d.pad.strokes.map(s=>s.slice()),
+    d.take={figure:exp,read:got,strokes:d.pad.strokes.map(s=>s.slice()),pen:(d.pad.meta||[]).map(m=>m?m.slice():null),
       layout:{W:L.W,H:L.H,systems:(L.systems||[]).map(sy=>({y:sy.y,x0:sy.x0,x1:sy.x1,prefix:sy.prefix,extra:!!sy.extra,staves:sy.staves,bars:(sy.bars||[]).map(b=>({b:b.b,x0:b.x0,x1:b.x1}))}))}};
   }
   if(d.exam){d.exam.stop=true;d.exam=null}
   stopAll();
   const res=M.match(exp,got);d.res=res;d.got=got;d.ink=ink;
   if(d.take){if(ink)Object.assign(d.take,{pct:res.pct,src:d.src==='lib'?{lib:d.mel.entry.id,n:d.mel.entry.n}:{practice:d.mel.level,key:d.mel.name},created:new Date().toISOString()});else d.take=null}
+  d.kept=0;if(d.take&&SET.keepTakes)d.kept=saveTake(d.take);
   if(d.src==='lib'){const e=d.mel.entry;saveLibResult(e.id,res.pct);addHist({m:'lib',pct:res.pct,id:e.id,n:e.n,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input})}
   else addHist({m:'dict',pct:res.pct,lv:d.mel.level,key:d.mel.name,time:timeStr(d.mel),bars:d.mel.bars,plays:d.plays,play:SET.play,how:SET.input});
   clearAnswer(d);$('dsAns').hidden=true;
@@ -561,7 +562,7 @@ function showResult(res,got,ink){
   $('dsRes').innerHTML=`<div class="au-res"><div class="frec-sum au-sum"><b class="${res.pass?'ok':'bad'}" id="dsPct">${res.pct}%</b> <span>${c.ok} of ${res.n} notes right</span>${bits}</div>
 <div class="frec-cmp stack"><figure><figcaption>The melody (your mistakes coloured)</figcaption><div class="frec-vrv" id="dsRight"></div></figure><figure><figcaption>${ink?'Your writing':'Your answer'}</figcaption>${ink||'<div class="frec-vrv" id="dsMine"></div>'}</figure></div>${note}
 <p class="au-legend"><span class="fk pitch">wrong pitch</span><span class="fk rhythm">wrong rhythm</span><span class="fk missing">missing</span></p>
-${ink&&d.take?`<div class="au-savetake" id="dsTake"><span class="au-note">${res.pct<100?'Read wrong? Save your writing so the reader can learn from it.':'Save your writing to help train the reader.'}</span><span class="spacer"></span><button type="button" class="btn${res.pct<100?' primary':''}" id="dsSaveTake">Save this take for training</button><span id="dsTakeOut"></span></div>`:''}
+${ink&&d.take?(d.kept?`<div class="au-savetake" id="dsTake"><span class="au-note">Your writing is kept on this device to help train the reader. Export it any time from Progress.</span><span class="spacer"></span><button type="button" class="btn small" id="dsDropTake">Don’t keep this one</button></div>`:`<div class="au-savetake" id="dsTake"><span class="au-note">${res.pct<100?'Read wrong? Save your writing so the reader can learn from it.':'Save your writing to help train the reader.'}</span><span class="spacer"></span><button type="button" class="btn${res.pct<100?' primary':''}" id="dsSaveTake">Save this take for training</button></div>`):''}
 <div class="au-steps">${lib?'':'<button type="button" class="btn" id="dsHearRight" data-play>Play the melody</button>'}<button type="button" class="btn" id="dsHearMine" data-play>Play what I wrote</button><span class="spacer"></span><button type="button" class="btn" id="dsAgain">Try again</button><button type="button" class="btn primary" id="dsNext2">${lib?'Next excerpt':'Next melody'}</button></div></div>`;
   engrave($('dsRight'),d.mel.fig,'The melody with your mistakes marked',{width:w,marks:res.marks});
   const mine=M.normalise(Object.assign({},got,{id:'aumine'}));
@@ -572,8 +573,8 @@ ${ink&&d.take?`<div class="au-savetake" id="dsTake"><span class="au-note">${res.
   $('dsNext2').onclick=()=>{stopAll();if(lib)libStep(1,true);else newDict();$('dsPlay').focus({preventScroll:true})};
   if($('dsSaveTake'))$('dsSaveTake').onclick=()=>{const n=saveTake(d.take);const b=$('dsSaveTake');
     if(!n){b.textContent='Couldn’t save (storage full)';return}
-    b.disabled=true;b.classList.remove('primary');b.textContent='Saved';d.take=null;paintTakes()};
-  paintTakes();
+    b.disabled=true;b.classList.remove('primary');b.textContent='Saved';d.take=null};
+  if($('dsDropTake'))$('dsDropTake').onclick=()=>{dropTake(d.take);d.take=null;d.kept=0;const b=$('dsDropTake');b.disabled=true;b.textContent='Not kept'};
   $('dsStatus').textContent=(res.pass?'Well done. ':'')+'Saved to your progress.'+(lib?' Press Play the recording to hear it again.':' Play both versions to hear the difference.');
   paintPlays();
 }
@@ -589,10 +590,17 @@ function saveTake(t){
   while(all.length){try{localStorage.setItem(TAKES_KEY,JSON.stringify(all));return all.length}catch(_){all.shift()}}
   return 0;
 }
+function dropTake(t){if(!t)return;const all=takes().filter(x=>x.created!==t.created);try{localStorage.setItem(TAKES_KEY,JSON.stringify(all))}catch(_){}}
+// Progress: the kept writing, always reachable (export, keep on/off)
 function paintTakes(){
-  const el=$('dsTakeOut');if(!el)return;const n=takes().length;
-  el.innerHTML=n?`<button type="button" class="btn" id="dsExportTakes">Export ${n} saved take${n===1?'':'s'}</button>`:'';
-  if(n)$('dsExportTakes').onclick=exportTakes;
+  const el=$('auTakes');if(!el)return;const n=takes().length;
+  el.innerHTML=`<h2 class="sh">Writing for the reader</h2>
+<p class="au-note">When you write an answer with the Pencil, the writing and the melody are kept on this device (the newest ${TAKES_MAX}) so you can send them to improve the reader. No name or device details are kept.</p>
+<div class="au-takes"><span><b>${n}</b> ${n===1?'answer':'answers'} kept</span><span class="spacer"></span>
+<div class="seg au-seg" role="radiogroup" aria-label="Keep my writing" id="auKeep">${[[true,'Keep my writing'],[false,'Don’t keep it']].map(([v,l])=>`<button type="button" role="radio" data-k="${v}" class="${SET.keepTakes===v?'on':''}" aria-checked="${SET.keepTakes===v}">${l}</button>`).join('')}</div>
+<button type="button" class="btn primary" id="auExportTakes"${n?'':' disabled'}>Export${n?` ${n}`:''}</button></div>`;
+  $('auKeep').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;SET.keepTakes=b.dataset.k==='true';saveSet();paintTakes()};
+  $('auExportTakes').onclick=()=>exportTakes().then(paintTakes);
 }
 const pad2=n=>String(n).padStart(2,'0');
 function takesFileName(d){d=d||new Date();return `recallhsc-music-takes-${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`}
@@ -627,6 +635,7 @@ async function renderProg(){
   const fmt=t=>t?new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';
   el.innerHTML=`<dl class="au-hfacts"><div><dt>Excerpts done</dt><dd>${items.filter(done).length}<small>/${items.length}</small></dd><span>${items.filter(pass).length} at 80% or more</span></div>${yfact(11)}${yfact(12)}</dl>
 <p class="au-note">Year 11 covers the diatonic topics, Year 12 the chromatic, modulating, modal, bass and outer-voice ones. Progress is kept on this device.</p>
+<div id="auTakes"></div>
 <h2 class="sh">By topic</h2><div class="au-topics">${topics}</div>
 <h2 class="sh">Every excerpt</h2>
 <div class="seg au-seg" role="radiogroup" aria-label="Show" id="auProgF">${[['all','All'],['y11','Year 11'],['y12','Year 12'],['todo','Not done']].map(([v,l])=>`<button type="button" role="radio" data-f="${v}" class="${progFilter===v?'on':''}" aria-checked="${progFilter===v}">${l}</button>`).join('')}</div>
@@ -634,7 +643,7 @@ async function renderProg(){
 <div id="auHist"></div>`;
   $('auProgF').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;progFilter=b.dataset.f;renderProg()};
   $('auList').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openLib(b.dataset.open)};
-  renderHist($('auHist'));
+  paintTakes();renderHist($('auHist'));
 }
 function renderHist(el){
   const h=hist();

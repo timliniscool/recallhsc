@@ -144,33 +144,56 @@ test.describe('writing',()=>{
     await expect(page.locator('.frec-cmp figure')).toHaveCount(2);
     expect(await page.locator('.frec-cmp figure').nth(1).locator('circle[stroke]').count()).toBeGreaterThan(0);
   });
-  test('a written answer can be saved for training and exported as one file',async({page})=>{
+  test('a written answer is kept for training by default, with pen timing, and exported from Progress',async({page})=>{
     await page.route('**/js/music/model/**',r=>r.abort());
     await open(page,{tab:'dict',set:{play:'free',input:'write'}});
     await expect(page.locator('.mpad > svg')).toBeVisible();
     const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
-    const strokes=ink(M,fig,L,{seed:5});
-    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),strokes);
+    const strokes=ink(M,fig,L,{seed:5}),pen=strokes.map(s=>s.map((_,i)=>[i*8,.5]));
+    await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
     await page.locator('#dsCheck').click();
-    await expect(page.locator('#dsExportTakes')).toHaveCount(0);
-    await page.locator('#dsSaveTake').click();
-    await expect(page.locator('#dsSaveTake')).toHaveText('Saved');
-    await expect(page.locator('#dsExportTakes')).toHaveText('Export 1 saved take');
-    // the export: the share sheet isn't there in the test browser, so it downloads
+    // kept straight away; "Don't keep this one" takes it back
+    await expect(page.locator('#dsTake')).toContainText('kept on this device');
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1);
+    await page.locator('#dsDropTake').click();
+    await expect(page.locator('#dsDropTake')).toHaveText('Not kept');
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(0);
+    // again, and this time keep it
+    await page.locator('#dsAgain').click();
+    await expect(page.locator('.mpad > svg')).toBeVisible();
+    await page.evaluate(([s,m])=>Aural.state.DS.pad.setStrokes(s,m),[strokes,pen]);
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsTake')).toContainText('kept on this device');
+    // export from Progress: the share sheet isn't there in the test browser, so it downloads
+    await page.locator('#autab-prog').click();
+    await expect(page.locator('#auExportTakes')).toHaveText('Export 1');
     await page.evaluate(()=>{delete navigator.share;window.confirm=()=>false});
-    const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#dsExportTakes').click()]);
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#auExportTakes').click()]);
     expect(dl.suggestedFilename()).toMatch(/^recallhsc-music-takes-\d{8}-\d{4}\.json$/);
     const data=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
     expect(data.format).toBe('recallhsc-music-takes');
     expect(data.takes).toHaveLength(1);
     const t=data.takes[0];
     expect(t.strokes).toEqual(strokes);
+    expect(t.pen).toEqual(pen);
     expect(t.figure).toEqual(fig);
+    expect(Object.keys(t).sort()).toEqual(['created','figure','layout','pct','pen','read','src','strokes']); // nothing about the device
     expect(t.layout.systems[0].staves.length).toBeGreaterThan(0);
-    expect(typeof t.pct).toBe('number');
     expect(t.src.practice).toBeDefined();
-    // kept on the device (the export didn't clear it: confirm said no)
-    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1);
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(1); // confirm said no: still on the device
+  });
+  test('keeping writing can be turned off in Progress',async({page})=>{
+    await page.route('**/js/music/model/**',r=>r.abort());
+    await open(page,{tab:'prog',set:{play:'free',input:'write'}});
+    await page.locator('#auKeep [data-k="false"]').click();
+    await expect(page.locator('#auKeep [data-k="false"]')).toHaveAttribute('aria-checked','true');
+    await page.locator('#autab-dict').click();
+    await expect(page.locator('.mpad > svg')).toBeVisible();
+    const [L,fig]=await page.evaluate(()=>[Aural.state.DS.pad.layout,Aural.state.DS.mel.fig]);
+    await page.evaluate(s=>Aural.state.DS.pad.setStrokes(s),ink(M,fig,L,{seed:5}));
+    await page.locator('#dsCheck').click();
+    await expect(page.locator('#dsSaveTake')).toBeVisible();
+    expect(await page.evaluate(()=>Aural.takes().length)).toBe(0);
   });
 });
 
