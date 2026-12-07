@@ -73,7 +73,7 @@ function vItems(text){
   const out=[];
   String(text).split(/\n\s*\n/).forEach((para,pi)=>{
     if(pi)out.push({br:true,orig:'',norm:''});
-    para.split(/\s+/).filter(Boolean).forEach(tok=>out.push({orig:tok,norm:vFold(tok)}));
+    para.split(/\s+/).filter(Boolean).forEach(t0=>E.figPieces(t0).forEach(tok=>{const f=E.figOf(tok);out.push(f?{orig:tok,norm:'',fig:f}:{orig:tok,norm:vFold(tok)})}));
   });
   return out;
 }

@@ -2,7 +2,7 @@
    Pure functions shared by the page, the compute worker and the tests. Loaded as a classic script (window /
    worker global: RecallEngine) or required from Node (module.exports). Code moved verbatim from index.html. */
 (function(E){
-const {items,tokens,mdClean,FN,BREAK}=E;
+const {items,tokens,mdClean,FN,BREAK,figOf}=E;
 const ABBR=/^(?:e\.g|i\.e|etc|vs|cf|al|Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|ch|pp|p|vol|no|ed|eds|fig|approx|c|ca)\.$/i;
 /* Mixed quote marks (an essay pasted from several places: “curly open … straight close" or the reverse) are common.
    A straight " that looks like a closing mark (straight after a word, before a space, punctuation or the end) closes
@@ -165,6 +165,36 @@ return top.map(m=>origPhrase(sents[m.gs[0]].text,m.k));
 /* Essays: topic sentence / quote / analysis units (detectStructure).
 Creative pieces: headings and short poetic lines become their own units; full-piece recalls land at the
 end of each section or every ~120 words; any "Reflection" section is analysed like an essay. */
+/* Figures. splitFigs cuts a paragraph's sentences at every figure token: the text before it, the token on its own,
+then the rest. Punctuation left straight after a token ("…line [[fig:a]].") joins the text before it.
+withFigs runs the usual per-paragraph analysis on the text sentences only (run() fills out[]), then interleaves the
+figures where they stood: role 'figure', no words, and the unit/checkpoint end of the text right before a figure
+moves onto the figure so the figure stays in the unit that quotes it. */
+function splitFigs(ss){
+const out=[];
+for(const s of ss){
+if(s.indexOf('[[fig:')<0){out.push(s);continue}
+for(const pc of s.split(/([[fig:[A-Za-z0-9_]{1,24}]])/)){
+const t=pc.trim();if(!t)continue;
+if(!figOf(t)&&!tokens(t).length){let k=out.length-1;while(k>=0&&figOf(out[k]))k--;if(k>=0)out[k]=out[k]+t;continue} // stray punctuation
+out.push(t);
+}
+}
+return out;
+}
+function withFigs(all,p,out,into,run){
+run();
+let j=0;
+all.forEach((t,s)=>{
+const f=figOf(t);
+if(!f){const x=out[j++];x.s=s;into.push(x);return}
+const prev=into.length&&into[into.length-1].p===p?into[into.length-1]:null,x={p,s,text:t,wc:0,role:'figure',fig:f,unitEnd:false,cp:false};
+if(prev&&prev.unitEnd){x.unitEnd=true;prev.unitEnd=false}
+if(prev&&prev.cp&&prev.role!=='ts'){x.cp=true;prev.cp=false}
+if(s===all.length-1)x.unitEnd=true;
+into.push(x);
+});
+}
 function parseEssay(text,kind){
 let paras=[],meta=[];
 if(kind==='creative'){
@@ -188,9 +218,13 @@ const clean=mdClean(text);
 const blocks=(/\n\s*\n/.test(clean)?clean.split(/\n\s*\n+/):clean.split(/\n+/)).map(p=>p.replace(/\s+/g,' ').trim()).filter(Boolean);
 paras=blocks.map(splitSentences).filter(ss=>ss.length);meta=paras.map(()=>'essay');
 }
+// figures: each [[fig:ID]] token becomes its own entry, right after the text before it (see splitFigs)
+paras=paras.map(splitFigs);
 const sents=[],pstart=[];let since=0;
-paras.forEach((ss,p)=>{
+paras.forEach((all,p)=>{
 pstart[p]=sents.length;const m=meta[p],nextHead=meta[p+1]==='heading'||p===paras.length-1;
+const ss=all.filter(t=>!figOf(t)),into=sents;const out=[];
+withFigs(all,p,out,into,()=>{const sents=out;
 if(m==='essay'){
 const{roles,unitEnd}=detectStructure(ss);
 ss.forEach((t,s)=>sents.push({p,s,text:t,wc:tokens(t).length,role:roles[s],unitEnd:unitEnd[s],cp:roles[s]==='ts'||unitEnd[s]||s===ss.length-1}));
@@ -214,6 +248,7 @@ const wc=tokens(t).length;since+=wc;
 const last=s===ss.length-1,cp=m!=='heading'&&last&&(since>=120||nextHead);
 if(cp)since=0;
 sents.push({p,s,text:t,wc,role:m==='heading'?'heading':m==='lines'?'line':'prose',unitEnd:cp,cp});
+});
 });
 });
 return{paras,sents,pstart,total:sents.reduce((a,x)=>a+x.wc,0),kind:kind||'essay',formulaic:isFormulaic(sents),motifs:kind==='creative'?markMotifs(sents):[],style:kind==='creative'?pieceStyle(sents):''};
@@ -247,6 +282,6 @@ const d=Math.abs((i+1)-n/2);if(d<bestD){bestD=d;best=i+1}
 }
 return best<0?null:[w.slice(0,best).join(' '),w.slice(best).join(' ')];
 }
-Object.assign(E,{ABBR,splitSentences,quotedWords,TECH,ANALYSIS_RX,VERB_RX,outsideQuoteWords,hasQuote,TECH_RX,detectStructure,HEAD_RX,looksHeading,looksCreative,discScore,looksDiscursive,detectKind,TURN_RX,ANEC_RX,REFL_RX,ABSTRACT_RX,PAST_RX,PRES_RX,tagMoves,origPhrase,pieceStyle,markMotifs,parseEssay,isFormulaic,splitSentence});
+Object.assign(E,{ABBR,splitSentences,quotedWords,TECH,ANALYSIS_RX,VERB_RX,outsideQuoteWords,hasQuote,TECH_RX,detectStructure,HEAD_RX,looksHeading,looksCreative,discScore,looksDiscursive,detectKind,TURN_RX,ANEC_RX,REFL_RX,ABSTRACT_RX,PAST_RX,PRES_RX,tagMoves,origPhrase,pieceStyle,markMotifs,parseEssay,isFormulaic,splitSentence,splitFigs});
 })(typeof globalThis!=='undefined'?(globalThis.RecallEngine=globalThis.RecallEngine||{}):this.RecallEngine=this.RecallEngine||{});
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallEngine;
