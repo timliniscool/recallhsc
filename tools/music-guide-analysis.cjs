@@ -150,6 +150,10 @@ const data=JSON.parse(fs.readFileSync(OUT,'utf8'));
 const old=data.docs.filter(d=>!/^(analysis|an-)/.test(d.id));
 const by=Object.fromEntries(old.map(d=>[d.id,d]));
 const aural=by.aural;
+// the Top Tier guide, formatted (introduction, past HSC questions, the concept pages; the author's words kept)
+{const ri=process.argv.indexOf('--rewrites'),RW=ri>0?process.argv[ri+1]:null,f=RW&&path.join(RW,'aural.md');
+ if(aural&&f&&fs.existsSync(f)){aural.md=fs.readFileSync(f,'utf8').replace(/\r\n?/g,'\n').trim()+'\n';
+   aural.source='Top Tier guide to Music 2: HSC Music, The Aural Exam (introduction, past HSC questions and the concept pages)';delete aural.note}}
 if(aural){aural.title='Top Tier guide to Music 2';aural.group='Top Tier guide';
   aural.line='The aural exam, concept by concept: what to listen for and how to write about it. The best place to start.'}
 const essays=by.essays;
