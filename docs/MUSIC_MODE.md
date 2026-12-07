@@ -447,6 +447,22 @@ CC BY 4.0); shared on the same non-commercial terms as the classifier.
 * Rendering: a small Markdown renderer (headings, lists, tables, emphasis; HTML is escaped). Contents per document: a
   column at 1280 px and wider, otherwise a **Contents** button that opens a sheet. Search matches every word inside one
   paragraph, list, table or heading across all documents. Tests: `tests/e2e/music-guide.spec.cjs`.
+* **Order and groups** (landing page headings): *Top Tier guide* (the aural-exam guide, the best place to start), *Score
+  analysis*, *Notes and guides*, and last the *2025 NSBHS student essays* (kept, but they contain errors; the score
+  analyses correct them). Set by `tools/music-guide-analysis.cjs`, run after `music-guide.cjs`.
+* **Score analyses**: `node tools/music-guide-analysis.cjs "<HSC Music 2 Score Analysis and Essay Evidence.md>"` adds five
+  documents (writing about the scores, then one per work: Loneliness, Freedom, Re-Invention No. 2, Élégie). Text as
+  written; working notes are left out (file paths, verification and provenance lines, sources read, disputed details,
+  the verification appendix).
+* **Engraved examples**: each evidence card (LON-, FRE-, MAN2-, FAU-) shows its bars engraved by Verovio, with Play (the
+  aural piano) lighting each note as it sounds. `node tools/music-guide-scores.cjs "<folder with the four .musicxml
+  study scores>"` cuts only those bars and parts (`tools/music-guide-excerpts.py`: clef, key, time and 8va in force are
+  carried in; layout breaks and editorial notes dropped) into `js/music/guide-scores.json` (MEI + note timings, ~95 KB
+  compressed). Where the engraving can't show the notation (the cello seagull glissandi: LON-04, FRE-06, FRE-09) a crop
+  of the printed score is shown under it (`tools/music-guide-scans.py` -> `img/guide/*.webp`). Short excerpts only;
+  the scores themselves are never stored here.
+* **Motion**: rows and headings rise in, blocks below the screen rise as they scroll in, notes appear left to right
+  when an example is drawn. None of it with reduced motion.
 
 ## Aural (sight-singing and melodic dictation)
 

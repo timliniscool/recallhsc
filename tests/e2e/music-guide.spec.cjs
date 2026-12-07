@@ -17,11 +17,11 @@ async function openGuide(page,doc){
   const errors=await openApp(page,{seed:{settings:{gsec:doc||'home'}}});
   // the sidebar is a sheet on narrower screens: open the view the way its tab does
   await page.evaluate(()=>setView('guide'));
-  await expect(page.locator(doc?'#hgBody .hgdoc':'#hgBody .hgrows')).toBeVisible();
+  await expect(page.locator(doc?'#hgBody .hgdoc':'#hgBody .hgrows').first()).toBeVisible();
   return errors;
 }
 const open=async(page,id)=>{await page.locator(`.hgrows [data-go="${id}"]`).click();await expect(page.locator('#hgTitle')).toHaveText(DOCS.find(d=>d.id===id).title)};
-const home=async page=>{await page.locator('.hgback').click();await expect(page.locator('.hgrows')).toBeVisible()};
+const home=async page=>{await page.locator('.hgback').click();await expect(page.locator('.hgrows').first()).toBeVisible()};
 // raw Markdown left in the visible text (code panels are monospace on purpose and are skipped)
 const rawMarkdown=page=>page.evaluate(()=>{
   const c=document.querySelector('.hgbody').cloneNode(true);c.querySelectorAll('pre').forEach(e=>e.remove());
@@ -37,7 +37,12 @@ test('the music site shows the Music HSC guide: a landing page of documents, not
   await expect(page.locator('#gnav')).toBeHidden(); // no strip of tabs: the rows are the navigation
   const rows=page.locator('.hgrows li');
   await expect(rows).toHaveCount(DOCS.length);
-  expect(DOCS.length).toBeLessThanOrEqual(10);
+  expect(DOCS.length).toBeLessThanOrEqual(16);
+  // grouped: the Top Tier guide first, the score analyses next, the 2025 NSBHS student essays last
+  const heads=await page.locator('.hggh').allInnerTexts();
+  expect(heads.map(h=>h.toLowerCase())).toEqual(['top tier guide','score analysis','notes and guides','2025 nsbhs student essays']);
+  await expect(rows.first().locator('b')).toHaveText('Top Tier guide to Music 2');
+  await expect(rows.last().locator('b')).toHaveText('2025 student essays and notes');
   for(const [i,d] of DOCS.entries()){
     await expect(rows.nth(i).locator('b')).toHaveText(d.title);
     await expect(rows.nth(i).locator('span')).toHaveText(d.line);
@@ -176,3 +181,32 @@ for(const branch of ['main','beta']){
     expect(await page.locator('body').innerText()).not.toContain('Music HSC guide');
   });
 }
+
+test('score analyses: each evidence card is engraved from the score, Play lights the notes, and the seagull shows the printed score',async({page})=>{
+  await page.addInitScript(()=>{window.__AURAL_MOCK__={speed:20}});
+  await page.setViewportSize(IPAD);
+  const errors=await openGuide(page);
+  await open(page,'an-lon');
+  const cards=page.locator('.hgscore');
+  await expect(cards).toHaveCount(15);
+  const first=cards.first();
+  await first.scrollIntoViewIfNeeded();
+  await expect(first).toHaveClass(/hgready/,{timeout:60000});
+  await expect(first.locator('svg g.note').first()).toBeVisible();
+  await expect(first.locator('figcaption')).toContainText('LON-01 · Bars 0–1 · Violin I');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  // playback: the button turns into Stop, notes light up, the sounds go to the piano
+  await first.locator('.hgplay').click();
+  await expect(first.locator('.hgplay')).toHaveAttribute('aria-pressed','true');
+  await expect(first.locator('.hgon').first()).toBeAttached();
+  await expect(first.locator('.hgplay')).toHaveAttribute('aria-pressed','false',{timeout:15000});
+  expect(await page.evaluate(()=>window.__AURAL_LOG__.filter(e=>e.midi).length)).toBeGreaterThan(5);
+  // the cello's seagull glissando: the printed bars as well
+  const sg=page.locator('.hgscore[data-ex="LON-04"]');
+  await sg.scrollIntoViewIfNeeded();
+  await expect(sg.locator('.hgscan img')).toBeVisible({timeout:60000});
+  expect(await sg.locator('.hgscan img').evaluate(i=>i.complete&&i.naturalWidth>500)).toBe(true);
+  // no editorial notes from the transcription inside the engraving
+  expect(await sg.locator('.hgscore-art').innerHTML()).not.toMatch(/seagull effect|TRANSCRIBER|sign printed/);
+  expect(errors).toEqual([]);
+});

@@ -34,7 +34,7 @@ function render(src,pfx){
   const L=String(src||'').replace(/\r\n?/g,'\n').split('\n');
   const out=[],heads=[],blocks=[];let i=0,n=0;
   const bid=()=>`${pfx}-b${n++}`;
-  const isStart=s=>RE.head.test(s)||RE.hr.test(s)||/^\s*\|/.test(s)||RE.item.test(s)||/^\s*>/.test(s)||RE.fence.test(s);
+  const isStart=s=>/^::score /.test(s)||RE.head.test(s)||RE.hr.test(s)||/^\s*\|/.test(s)||RE.item.test(s)||/^\s*>/.test(s)||RE.fence.test(s);
   while(i<L.length){
     const s=L[i];
     if(!s.trim()){i++;continue}
@@ -46,6 +46,12 @@ function render(src,pfx){
       i++;
       const id=bid();
       out.push(`<pre class="hgcode" id="${id}" tabindex="0"><code>${escH(code.join('\n'))}</code></pre>`);blocks.push({id,text:code.join(' ')});continue;
+    }
+    if((m=s.match(/^::score ([A-Z0-9]+-\d+)\s*$/))){
+      // an engraved example from the score (js/music/guide-scores.json), drawn when it scrolls into view
+      const id=bid();
+      out.push(`<figure class="hgscore" id="${id}" data-ex="${m[1]}"><div class="hgscore-art" aria-busy="true"><span class="hgscore-wait">Engraving ${m[1]}…</span></div><figcaption><button type="button" class="btn hgplay" data-play="${m[1]}" aria-pressed="false" disabled>${icon('play')}<i class="hgstop" aria-hidden="true"></i><span>Play</span></button><span class="hgscore-cap"></span></figcaption></figure>`);
+      blocks.push({id,text:m[1]});i++;continue;
     }
     if((m=s.match(RE.head))){
       const level=Math.min(6,m[1].length+1),id=bid(),h=inline(m[2]);
@@ -116,9 +122,10 @@ function setNav(){
 /* ---------- views ---------- */
 const $=id=>document.getElementById(id);
 const icon=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+function groups(){const g=[];for(const d of DATA){const k=d.group||'';if(!g.length||g[g.length-1][0]!==k)g.push([k,[]]);g[g.length-1][1].push(d)}return g}
 function homeHtml(){
   return `<header class="hghome"><h1 id="hgTitle">${LABEL}</h1></header>
-<ul class="hgrows">${DATA.map(d=>`<li><button type="button" data-go="${d.id}"><b>${escH(d.title)}</b><span>${escH(d.line||'')}</span></button></li>`).join('')}</ul>`;
+${groups().map(([g,ds])=>`<section class="hggroup${/NSBHS/.test(g)?' hgcare':''}">${g?`<h2 class="hggh">${escH(g)}</h2>`:''}<ul class="hgrows">${ds.map(d=>`<li style="--i:${DATA.indexOf(d)}"><button type="button" data-go="${d.id}"><b>${escH(d.title)}</b><span>${escH(d.line||'')}</span></button></li>`).join('')}</ul></section>`).join('')}`;
 }
 // contents: the sections only (the top two heading levels a document uses)
 function tocHtml(heads){
@@ -161,8 +168,96 @@ function paint(){
   const d=doc(SET.gsec);
   $('hgSearch').hidden=!!d&&!query.trim(); // one search field: on the landing page (and while searching)
   if(query.trim()){body.innerHTML=searchHtml(query.trim());return}
+  stopPlay();
   body.innerHTML=d?docHtml(d):homeHtml();
+  body.classList.remove('hgenter');void body.offsetWidth;if(!reduced())body.classList.add('hgenter');
+  if(d){reveal(body);scores(body)}
 }
+/* ---------- motion: blocks below the screen rise in as they scroll into view (none with reduced motion) ---------- */
+const reduced=()=>!!self.RECALL_REDUCE||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let revealIO=null;
+function reveal(root){
+  if(revealIO)revealIO.disconnect();
+  if(reduced()||!self.IntersectionObserver)return;
+  const vh=innerHeight;
+  revealIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add('hgin');revealIO.unobserve(e.target)}},{rootMargin:'0px 0px -6% 0px'});
+  for(const el of root.querySelectorAll('.hgbody>*')){if(el.getBoundingClientRect().top<vh)continue;el.classList.add('hgrise');revealIO.observe(el)}
+}
+
+/* ---------- engraved examples: drawn with Verovio when they come near the screen; Play lights each note as it sounds ---------- */
+let SC=null,scLoad=null,scoreIO=null;
+const loadScores=()=>scLoad||(scLoad=fetch('js/music/guide-scores.json').then(r=>{if(!r.ok)throw new Error('scores');return r.json()}).then(d=>SC=d.ex).catch(e=>{scLoad=null;throw e}));
+const barsText=b=>b[0]===b[1]?`Bar ${b[0]}`:`Bars ${b[0]}–${b[1]}`;
+function scores(root){
+  if(scoreIO)scoreIO.disconnect();
+  const figs=[...root.querySelectorAll('.hgscore')];if(!figs.length)return;
+  const go=f=>{if(f._drawn)return;f._drawn=true;draw(f)};
+  if(!self.IntersectionObserver){figs.forEach(go);return}
+  scoreIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){scoreIO.unobserve(e.target);go(e.target)}},{rootMargin:'600px 0px'});
+  figs.forEach(f=>scoreIO.observe(f));
+}
+async function draw(f){
+  const id=f.dataset.ex,art=f.querySelector('.hgscore-art'),cap=f.querySelector('.hgscore-cap'),btn=f.querySelector('.hgplay');
+  try{
+    await loadScores();const ex=SC[id];if(!ex)throw new Error('missing');
+    cap.textContent=`${id} · ${barsText(ex.bars)} · ${ex.parts.join(', ')}`;
+    if(!self.MusicVrv)throw new Error('engraver');
+    const width=Math.max(280,art.clientWidth||600);
+    const svg=await MusicVrv.svg(ex.mei,{width});
+    if(!f.isConnected)return;
+    art.innerHTML=svg.replace(/<svg\b/,`<svg role="img" aria-label="${escH(id+', '+barsText(ex.bars).toLowerCase()+', '+ex.parts.join(' and '))}"`);
+    art.classList.add('vrv');art.removeAttribute('aria-busy');
+    const root=art.querySelector('svg');if(root){root.removeAttribute('width');root.removeAttribute('height')}
+    // the notes appear left to right
+    if(!reduced()&&root){
+      const box=root.getBoundingClientRect();
+      for(const n of root.querySelectorAll('g.note,g.rest')){const r=n.getBoundingClientRect();n.style.setProperty('--d',Math.round(Math.max(0,(r.left-box.left)/Math.max(1,box.width))*700)+'ms')}
+      art.classList.add('hgdraw');
+    }
+    if(ex.scan&&!f.querySelector('.hgscan')){
+      const fig=document.createElement('div');fig.className='hgscan';
+      fig.innerHTML=`<img src="${escH(ex.scan.src)}" alt="${escH(ex.scan.cap)}" loading="lazy" decoding="async"><p>${escH(ex.scan.cap)}</p>`;
+      art.after(fig);
+    }
+    f.classList.add('hgready');
+    btn.disabled=!ex.tm.length;
+  }catch(e){
+    art.removeAttribute('aria-busy');
+    art.innerHTML=`<p class="hgscore-wait">${navigator.onLine===false?'This example is engraved once you are online.':'This example couldn’t be engraved.'}</p>`;
+  }
+}
+let playing=null;
+function stopPlay(){
+  if(!playing)return;const p=playing;playing=null;
+  try{p.h&&p.h.stop()}catch(_){}
+  if(self.AuralSound)try{AuralSound.stop()}catch(_){}
+  p.timers.forEach(clearTimeout);
+  p.f.querySelectorAll('.hgon').forEach(n=>n.classList.remove('hgon'));
+  p.f.classList.remove('hgplaying');
+  const b=p.f.querySelector('.hgplay');if(b){b.setAttribute('aria-pressed','false');b.querySelector('span').textContent='Play'}
+}
+function play(f){
+  const id=f.dataset.ex,ex=SC&&SC[id];if(!ex||!self.AuralSound)return;
+  if(playing&&playing.f===f){stopPlay();return}
+  stopPlay();
+  AuralSound.unlock();AuralSound.load();
+  const lead=0.15,events=[];
+  for(const [t,ids] of ex.tm)for(const n of ids){const v=ex.p[n];if(v)events.push({t:lead+t/1000,d:v[1]/1000,midi:v[0],vel:0.7})}
+  const h=AuralSound.play(events,{});
+  const p={f,h,timers:[]};playing=p;
+  f.classList.add('hgplaying');
+  const b=f.querySelector('.hgplay');b.setAttribute('aria-pressed','true');b.querySelector('span').textContent='Stop';
+  const svg=f.querySelector('svg');
+  const el=n=>svg&&svg.querySelector(`[id="${n}"]`);
+  const speed=(self.__AURAL_MOCK__&&self.__AURAL_MOCK__.speed)||1;
+  for(const [t,ids] of ex.tm){
+    p.timers.push(setTimeout(()=>{for(const n of ids){const e=el(n);if(!e)continue;e.classList.add('hgon');const v=ex.p[n];p.timers.push(setTimeout(()=>e.classList.remove('hgon'),Math.max(120,v[1])/speed))}},(lead*1000+t)/speed));
+  }
+  const last=ex.tm.length?ex.tm[ex.tm.length-1]:[0,[]];
+  const tail=Math.max(0,...last[1].map(n=>(ex.p[n]||[0,0])[1]));
+  p.timers.push(setTimeout(()=>{if(playing===p)stopPlay()},(lead*1000+last[0]+tail+200)/speed));
+}
+
 function jump(id){
   const el=document.getElementById(id);if(!el)return;
   el.scrollIntoView({block:'start',behavior:self.RECALL_REDUCE?'auto':'smooth'});
@@ -194,6 +289,7 @@ function go(id,then){
   if(then)requestAnimationFrame(then);else scrollTo({top:0,behavior:'auto'});
 }
 function onClick(e){
+  const pb=e.target.closest('[data-play]');if(pb){const f=pb.closest('.hgscore');if(f)play(f);return}
   const t=e.target.closest('[data-jump],[data-go],[data-hit],#hgTocBtn,#hgSheetX');if(!t)return;
   const sheet=$('hgSheet');
   if(t.id==='hgTocBtn'){if(sheet&&sheet.showModal){sheet.showModal();const a=sheet.querySelector('a');if(a)a.focus()}return}
@@ -209,7 +305,7 @@ document.addEventListener('click',e=>{const s=$('hgSheet');if(s&&s.open&&e.targe
 self.GUIDE_LABEL=LABEL;
 if(typeof GNAV!=='undefined')GNAV.length=0; // the English modules never show here, not even in Ctrl K before the docs load
 self.renderGuide=renderGuide;
-self.MusicGuide={render,load,LABEL};
+self.MusicGuide={render,load,LABEL,stopPlay};
 // the docs come from the service worker's cache: load them when the page is idle, so Ctrl K lists them too
 (self.requestIdleCallback||(f=>setTimeout(f,1500)))(()=>load().catch(()=>{}));
 })();
