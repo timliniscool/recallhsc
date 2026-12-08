@@ -10,7 +10,7 @@
 'use strict';
 const root=document.documentElement,body=document.body,$=id=>document.getElementById(id);
 let source=()=>{const v=window.visualViewport;return v?{h:v.height,top:v.offsetTop,ih:innerHeight}:{h:innerHeight,top:0,ih:innerHeight}};
-let raf=0,kb=0,open=false;
+let raf=0,kb=0,open=false,last='',dockY=null;
 const editing=()=>{const a=document.activeElement;return !!a&&((a.id==='ta'&&!body.classList.contains('hw'))||a.matches&&a.matches('input[type=text],input:not([type]),input[type=email],textarea,[contenteditable=true]'))};
 function measure(){
   raf=0;
@@ -19,17 +19,20 @@ function measure(){
   // a real on-screen keyboard (at least 260px), not Safari's bars or the small floating shortcut/AutoFill bar that
   // iPadOS shows with a Pencil or hardware keyboard: the dock only rides up for a real keyboard
   const now=kb>260&&editing();
-  root.style.setProperty('--vvh',h+'px');root.style.setProperty('--vvt',top+'px');root.style.setProperty('--kb',(now?kb:0)+'px');
+  // written only when they change: a new value on the root restyles the whole page, and Safari sends viewport events
+  // all the time while the keyboard is up
+  const vals=h+'|'+top+'|'+(now?kb:0);
+  if(vals!==last){last=vals;root.style.setProperty('--vvh',h+'px');root.style.setProperty('--vvt',top+'px');root.style.setProperty('--kb',(now?kb:0)+'px')}
   if(now!==open){open=now;body.classList.toggle('kb',open)}
   placeDock(v);
   if(open)keepCaret();
 }
 function placeDock(v){
   const d=$('dock');if(!d)return;
-  if(!open){d.style.transform='';return}
+  if(!open){if(dockY!==null){dockY=null;d.style.transform=''}return}
   // fixed to the top of the layout viewport, moved down to sit on the keyboard (iOS ignores bottom:0 here)
   const y=Math.round(v.top+v.h-d.offsetHeight);
-  d.style.transform=`translateY(${y}px)`;
+  if(y!==dockY){dockY=y;d.style.transform=`translateY(${y}px)`}
 }
 /* scroll the page so the caret (or the focused field) is inside the visible part, clear of the top bar and the dock */
 function keepCaret(){
@@ -49,7 +52,9 @@ if(window.visualViewport){visualViewport.addEventListener('resize',kick);visualV
 addEventListener('resize',kick);
 addEventListener('orientationchange',()=>setTimeout(kick,250));
 document.addEventListener('focusin',kick);document.addEventListener('focusout',()=>setTimeout(kick,60));
-document.addEventListener('input',e=>{if(open&&e.target&&e.target.id==='ta')requestAnimationFrame(keepCaret)},true);
+// the answer box: the app calls keepCaret() after placing its caret (js/app.js placeCaret), in the same frame;
+// other fields here
+document.addEventListener('input',e=>{if(open&&e.target&&e.target.id!=='ta')requestAnimationFrame(keepCaret)},true);
 measure();
 self.RecallViewport={measure,keepCaret,state:()=>({kb,open}),_source(fn){source=fn;measure()}};
 })();

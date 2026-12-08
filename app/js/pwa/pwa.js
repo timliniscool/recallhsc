@@ -102,7 +102,10 @@ async function register(){
     reg=await navigator.serviceWorker.register('sw.js',{scope:'./'});
     // Opening the site: a newer version found now (or within the first few seconds, before any typing) is switched to
     // straight away, so every visit starts on the latest. Once the student is using the site, it offers Update instead.
-    const offer=w=>{if(!navigator.serviceWorker.controller)return;if(justOpened()){waiting=w;applyUpdate()}else showUpdate(w)};
+    // At most once per visit (this tab): if the switch didn't take (an iPad can be slow to hand over), it offers the
+    // Update button instead of reloading again and again
+    const AUTO='essayRecall2.autoUpdated',auto=()=>{try{if(sessionStorage.getItem(AUTO))return false;sessionStorage.setItem(AUTO,'1');return true}catch(_){return false}};
+    const offer=w=>{if(!navigator.serviceWorker.controller)return;if(justOpened()&&auto()){waiting=w;applyUpdate()}else showUpdate(w)};
     if(reg.waiting)offer(reg.waiting);
     reg.addEventListener('updatefound',()=>{
       const w=reg.installing;if(!w)return;

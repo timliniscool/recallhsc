@@ -107,6 +107,15 @@ test.describe('iPad',()=>{
     await page.evaluate(()=>{placeCaret();RecallViewport.keepCaret()});await page.waitForTimeout(80);
     const r=await page.evaluate(()=>{const c=document.getElementById('caret').getBoundingClientRect(),d=document.getElementById('dock').getBoundingClientRect(),t=document.querySelector('.top').getBoundingClientRect();return{c:c.bottom,top:c.top,d:d.top,h:t.bottom}});
     expect(r.c).toBeLessThanOrEqual(r.d);expect(r.top).toBeGreaterThanOrEqual(0);
+    // the hidden input moves only when the caret goes to another line, not on every key (each move made iPadOS
+    // re-sync its keyboard, and typing lagged far behind)
+    expect(await page.evaluate(()=>TOUCH_ONLY())).toBe(true);
+    await page.evaluate(()=>{taSet('');ta.dispatchEvent(new Event('input'))});await page.keyboard.type('Leadership',{delay:20});await page.waitForTimeout(150);
+    const tf=()=>page.evaluate(()=>document.getElementById('ta').style.transform);
+    const t0=await tf();await page.keyboard.type(' is',{delay:20});await page.waitForTimeout(60);
+    expect(await tf()).toBe(t0);
+    await page.locator('#ta').fill((text+' ').repeat(3));await page.waitForTimeout(60);
+    expect(await tf()).not.toBe(t0);
     // the real input never makes iPadOS zoom in (16px or more)
     expect(await page.evaluate(()=>parseFloat(getComputedStyle(document.getElementById('ta')).fontSize))).toBeGreaterThanOrEqual(16);
     // keyboard away: back to normal

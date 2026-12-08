@@ -69,3 +69,18 @@ test('opening the site switches to a newer version by itself (no button needed)'
     await expect(page.locator('#updBar')).toHaveCount(0);
   }finally{fs.writeFileSync(swPath,orig)}
 });
+
+test('it switches by itself at most once per visit: after that it offers Update instead of reloading again',async({page})=>{
+  await openApp(page);
+  await page.evaluate(()=>navigator.serviceWorker.ready);
+  await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await page.evaluate(()=>sessionStorage.setItem('essayRecall2.autoUpdated','1')); // it already switched once in this tab
+  const fs=require('fs'),swPath=require('path').join(__dirname,'..','..','app','sw.js'),orig=fs.readFileSync(swPath,'utf8');
+  fs.writeFileSync(swPath,orig.replace(/const ASSET_HASH='[^']*'/,"const ASSET_HASH='e2etestonce'"));
+  try{
+    await page.reload();
+    await page.evaluate(()=>{window.__stay=1});
+    await expect(page.locator('#updBar')).toBeVisible({timeout:20000});
+    expect(await page.evaluate(()=>window.__stay)).toBe(1); // no reload happened
+  }finally{fs.writeFileSync(swPath,orig)}
+});

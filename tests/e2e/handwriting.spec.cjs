@@ -172,6 +172,17 @@ test('the reader\'s progress card: stage, an always-visible %, MB, one-off; neve
   await page.evaluate(()=>__send({type:'ready',device:'wasm'}));
   await expect(card).toBeHidden();
 });
+test('switching handwriting off closes the reader (its model leaves memory); using it again starts a new one',async({page})=>{
+  await page.addInitScript(()=>{const Real=window.Worker;window.__made=0;window.__ended=0;window.Worker=function(url,o){if(!String(url).includes('hw.worker'))return new Real(url,o);
+    window.__made++;const w={onmessage:null,terminate(){window.__ended++},postMessage(m){if(m.type==='load')setTimeout(()=>w.onmessage&&w.onmessage({data:{type:'ready',device:'wasm'}}),5)}};return w}});
+  await openApp(page);
+  await page.evaluate(()=>HW.setOn(true));
+  await page.waitForFunction(()=>window.__made===1);
+  await page.evaluate(()=>HW.setOn(false));
+  expect(await page.evaluate(()=>[__made,__ended])).toEqual([1,1]);
+  await page.evaluate(()=>HW.setOn(true));
+  await page.waitForFunction(()=>window.__made===2);
+});
 // regression: the card used to depend on a 'downloaded before' flag shared with the main site (one origin), while each
 // site keeps its own copy of the model, so the beta downloaded with no % at all after the main site had
 test('the card shows the download even when the main site already downloaded its own copy',async({page})=>{

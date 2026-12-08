@@ -507,7 +507,13 @@ function setOn(v){
   if(on&&!was&&typeof SET!=='undefined'&&SET.gamify&&typeof setGame==='function'){document.body.classList.remove('hw');setGame(false)} // normal mode only
   apply();
   if(on){reader();if(!was){put(OFFER,'no');if(self.track)track('hw-on');if(self.announce)announce('Handwriting on. Write your answer on the sheet, then press Check.')}}
-  else if(was&&self.focusTa)focusTa();
+  else if(was){if(self.focusTa)focusTa();release()}
+}
+// handwriting switched off: close the reader so its model (well over 100 MB) doesn't sit in the iPad's memory while
+// the student types (Safari reloads a page that uses too much). It starts again when handwriting is used.
+function release(){
+  if(!W||waiting.size||on)return;
+  try{W.terminate()}catch(_){}W=null;ready=false;clearInterval(dog);clearTimeout(slowT);clearTimeout(preT);sent.clear();loading(null);
 }
 function reset(){strokes=[];cur=null;tStart=0;clearTimeout(preT);if(erasing)setErase(false);redraw();clearReading();say('');busy=false;pad.classList.remove('busy');document.body.classList.remove('hwmarked');resultsOnTop(false);sheet.classList.remove('redpen');note.classList.remove('red');pageH=0;page.style.height='';if(on){ruling();grow();toCard()}$('hwDone').disabled=false}
 sw.onclick=()=>setOn(!on);

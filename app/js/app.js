@@ -338,23 +338,34 @@ prompt.innerHTML=`<div class="recall"><div class="ico">${ic(task.drill==='essay'
 function renderTyped(){
 // shown with its line breaks (marking ignores them)
 typedEl.textContent=/\n/.test(taAll())?taAll().replace(/[ \t]*\n[ \t]*/g,'\n'):typed;
-typebox.classList.toggle('empty',!typed);
-$('phd').textContent=(task&&task.type==='build'?'Start typing…':'Type from memory…')+(TOUCH_ONLY()&&!document.activeElement.isSameNode(ta)?' (tap here for the keyboard)':'');
-requestAnimationFrame(placeCaret);
+// only what changed is written: on an iPad every DOM write while typing is paid for on each key
+if(typebox.classList.contains('empty')===!!typed)typebox.classList.toggle('empty',!typed);
+setText($('phd'),(task&&task.type==='build'?'Start typing…':'Type from memory…')+(TOUCH_ONLY()&&!document.activeElement.isSameNode(ta)?' (tap here for the keyboard)':''));
+if(!caretRaf)caretRaf=requestAnimationFrame(placeCaret);
 const U=tokens(typed).length,N=task?task.T.length:1;
-$('meterFill').style.transform=`scaleX(${Math.min(1,U/N)})`;
-$('btnCheck').disabled=!(phase==='type'&&typed.trim());
-const wc=document.querySelector('.foot .wc');if(wc)wc.textContent=`${U} of ${N} words`;
+const mt=`scaleX(${Math.min(1,U/N)})`,mf=$('meterFill');if(mf.style.transform!==mt)mf.style.transform=mt;
+const dis=!(phase==='type'&&typed.trim()),bc=$('btnCheck');if(bc.disabled!==dis)bc.disabled=dis;
+const wc=document.querySelector('.foot .wc');if(wc)setText(wc,`${U} of ${N} words`);
 }
+function setText(el,t){if(el&&el.textContent!==t)el.textContent=t}
+let caretRaf=0,taY=null;addEventListener('resize',()=>{taY=null});
 function placeCaret(){
+caretRaf=0;
 // centre the caret on the marker's own text box, so it lines up whatever the font or line height
 const y=mark.offsetTop+(mark.offsetHeight-caret.offsetHeight)/2;
 caret.style.transform=`translate(${mark.offsetLeft}px,${Math.round(y)}px)`;
 const over=mark.offsetTop+44-typebox.clientHeight;
 if(over>typebox.scrollTop)typebox.scrollTop=over;
 // the real (invisible) input follows the caret: iPadOS scrolls the focused field into view above the keyboard, so the
-// line being typed stays visible however long the answer gets
-if(!document.body.classList.contains('plain')&&typebox.offsetParent&&typebox.offsetParent===ta.offsetParent){const x=Math.max(0,Math.min(typebox.offsetLeft+typebox.clientWidth-2,typebox.offsetLeft+mark.offsetLeft)),y=typebox.offsetTop+mark.offsetTop-typebox.scrollTop;ta.style.transform=`translate(${Math.round(x)}px,${Math.round(Math.max(typebox.offsetTop,y))}px)`}
+// line being typed stays visible however long the answer gets. On touch screens it moves only when the caret goes to
+// another line: each move of the focused field makes iPadOS re-measure it and re-sync its keyboard, which on every key
+// made typing lag far behind
+if(!document.body.classList.contains('plain')&&typebox.offsetParent&&typebox.offsetParent===ta.offsetParent){
+  const ty=Math.round(Math.max(typebox.offsetTop,typebox.offsetTop+mark.offsetTop-typebox.scrollTop));
+  if(!TOUCH_ONLY()||ty!==taY){taY=ty;const x=TOUCH_ONLY()?typebox.offsetLeft:Math.max(0,Math.min(typebox.offsetLeft+typebox.clientWidth-2,typebox.offsetLeft+mark.offsetLeft));ta.style.transform=`translate(${Math.round(x)}px,${ty}px)`}
+}
+// with an on-screen keyboard up, keep the line being typed in view (same frame, layout already up to date)
+if(self.RecallViewport&&RecallViewport.state().open&&document.activeElement===ta)RecallViewport.keepCaret();
 }
 /* the result's buttons take the place of Check: a double tap on Check must not land on Retry or Next straight away */
 let checkTapAt=0;const settled=fn=>(...a)=>{if(performance.now()-checkTapAt<500)return;return fn(...a)};
@@ -424,7 +435,7 @@ liveSoon();
 if(e.isComposing||composing){renderTyped();return}
 taTrim();
 if(task.type==='build'&&SET.hide&&typed.length)prompt.classList.add('veil');
-typebox.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>typebox.classList.add('idle'),600);
+if(typebox.classList.contains('idle'))typebox.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>typebox.classList.add('idle'),600);
 renderTyped();
 Pet.event('type');
 if(motionOn()&&window.bgPulse)requestAnimationFrame(()=>{const r=caret.getBoundingClientRect();bgPulse(r.left,r.top+10,del?'239,68,68':'56,189,248',del?.5:.35)}); // after placeCaret's layout: no extra layout per key
@@ -818,7 +829,8 @@ $('btnCheck').onclick=()=>{checkTapAt=performance.now();if(phase==='type'&&typed
 
 /* ---------- tap-to-pick mode (phones): choose each next word from three ---------- */
 const IS_PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
-const TOUCH_ONLY=()=>matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
+const MQ_COARSE=matchMedia('(pointer:coarse)'),MQ_FINE=matchMedia('(any-pointer:fine)'); // live, made once (this is asked on every key)
+const TOUCH_ONLY=()=>MQ_COARSE.matches&&!MQ_FINE.matches;
 const choiceOn=()=>SET.choice==null?IS_PHONE:!!SET.choice;
 let cIdx=0,cWords=[],VOCAB=null,VOCAB_FOR=null;
 function setChoice(on){SET.choice=on;saveSettings();if(SEG2.sChoice)SEG2.sChoice();applyChoice();if(phase==='type'){cIdx=0;typed='';taSet('');renderTyped();renderPrompt();renderFoot()}renderChoices();if(!on)focusTa()}
