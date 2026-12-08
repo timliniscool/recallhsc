@@ -38,7 +38,7 @@ const titleOf=t=>{const w=t.trim().split(/\s+/).slice(0,6).join(' ');return w.le
    null = follow the device), hc (high contrast), plainInput (standard text box instead of the styled one),
    fs (text size multiplier), keys (keyboard shortcuts on/off). Older saved settings simply lack them. */
 const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep'],focus:false,view:'mem',gsec:'common',
-  mode:'standard',reduce:null,lite:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,figHint:'a',study:'chunks',theme:null,v:3};
+  mode:'standard',reduce:null,lite:null,bare:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,figHint:'a',study:'chunks',theme:null,v:3};
 const DEFSTATS=()=>({modes:{},att:0,pass:0,words:0,chars:0,time:0,accSum:0,keys:0,bs:0,wpmSum:0,wpmN:0,bestWpm:0,bestBurst:0,flawless:0,rhythmSum:0,rhythmN:0,hes:0,longestPause:0,
 missed:{},typos:{},fails:{},slipSum:0,slipN:0,recAtt:0,recPass:0,bldAtt:0,bldPass:0,hours:{},cps:0,hist:[],retries:0,tasks:0,figAtt:0,figPass:0,firstLetter:0,firstLetterN:0,taskMs:{build:[0,0],para:[0,0],essay:[0,0]}});
 const DEFSTATE=()=>({startG:0,g:0,ti:0,learned:[],started:false,stats:DEFSTATS()});
@@ -84,6 +84,7 @@ o.delay=Math.min(4,Math.max(.5,o.delay));o.strict=Math.min(100,Math.max(60,o.str
 o.mode=RecallEngine.modeOf(o.mode);
 if(typeof o.reduce!=='boolean')o.reduce=null;
 if(typeof o.lite!=='boolean')o.lite=null; // lighter visuals: null = auto (on when this device is measured to be slow)
+if(typeof o.bare!=='boolean')o.bare=null; // tablet mode: null = on for tablets and phones (bareOn)
 for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
 if(!['a','b','c'].includes(o.figHint))o.figHint='a';
@@ -556,7 +557,7 @@ const fmtClock=s=>{s=Math.round(s||0);return s<3600?`${Math.floor(s/60)}:${Strin
    Shown from View > Live stats (and the palette), remembered; on by default on wide screens only. */
 const LIVE_KEY='essayRecall2.liveLine';
 const LiveLine={
-  on(){let v=null;try{v=localStorage.getItem(LIVE_KEY)}catch(_){}return v==null?innerWidth>=1024&&!IS_PHONE_UA:v==='1'},
+  on(){if(self.RECALL_BARE)return false;let v=null;try{v=localStorage.getItem(LIVE_KEY)}catch(_){}return v==null?innerWidth>=1024&&!IS_PHONE_UA:v==='1'},
   set(v){try{localStorage.setItem(LIVE_KEY,v?'1':'0')}catch(_){}applyPanels();renderLiveLine();announce(v?'Live stats on.':'Live stats off.')},
 };
 self.LiveLine=LiveLine;
@@ -1531,13 +1532,19 @@ function measureKey(t0){
 }
 const motionOn=()=>gfxLevel()==='high'&&!self.RECALL_REDUCE&&!self.RECALL_LITE; // background ripples: High graphics, not reduced motion
 const reduceOn=()=>SET.reduce==null?matchMedia('(prefers-reduced-motion: reduce)').matches:SET.reduce;
+/* Tablet mode (Settings > Display; on by default on tablets and phones): the barest page, so the keyboard keeps up.
+   No motion at all (as reduced motion), Low graphics, no Don, no extra effects (js/fx3.js, js/fx4.js aren't even
+   loaded, js/features.js), no live statistics while typing. The opening still plays (it reads the student's own
+   reduced-motion choice only). */
+const bareOn=()=>SET.bare==null?TABLET:!!SET.bare;
 function applyA11y(){
-  const red=reduceOn();
+  const bare=bareOn();document.body.classList.toggle('bare',bare);self.RECALL_BARE=bare;
+  const red=reduceOn()||bare;
   document.body.classList.toggle('reduce',red);self.RECALL_REDUCE=red;
-  const lite=liteOn();document.body.classList.toggle('lite',lite);self.RECALL_LITE=lite;
+  const lite=liteOn()||bare;document.body.classList.toggle('lite',lite);self.RECALL_LITE=lite;
   // the light theme's faint glow: off when lighter visuals are switched on (or turned on because typing was slow), not
   // merely because this is a tablet (the glow is a static picture, it costs nothing while typing)
-  const gl=gfxLevel();for(const k of GFX_LEVELS)document.body.classList.toggle('gfx-'+k,gl===k);
+  const gl=bare?'low':gfxLevel();for(const k of GFX_LEVELS)document.body.classList.toggle('gfx-'+k,gl===k);
   document.body.classList.toggle('noglow',gl==='low');
   // the signature effects (js/fx.js): reduced motion removes them; lighter visuals switched on (or turned on because
   // typing was slow) turns each into a simple fade; the tablet default of lighter visuals leaves them as they are
@@ -1591,6 +1598,8 @@ CS('sEssay','essay');CS('sHide','hide');CS('sHintFirst','hintFirst');
 const A=(id,key)=>{const el=$(id);el.checked=!!SET[key];el.onchange=()=>{SET[key]=el.checked;saveSettings();applyA11y();if(key==='plainInput'){renderTyped();focusTa()}}};
 A('sHc','hc');A('sKeys','keys');
 seg2('sPlain',()=>!!SET.plainInput,v=>{SET.plainInput=v;saveSettings();applyA11y();renderTyped();focusTa()});
+seg2('sBare',()=>bareOn(),v=>{SET.bare=v;saveSettings();applyA11y();renderLiveLine();
+  if(!v){if(!self.FX3)lazyScript('js/fx3.js').then(()=>self.loadFx4&&loadFx4()).catch(()=>{});if(Pet._stub)lazyScript('js/pet.js').then(()=>{const p=$('pet');if(p)p.style.visibility=''}).catch(()=>{})}});
 const fsEl=$('sFs');fsEl.value=SET.fs;$('oFs').textContent=Math.round(SET.fs*100)+'%';fill(fsEl);
 fsEl.oninput=()=>{SET.fs=+fsEl.value;$('oFs').textContent=Math.round(SET.fs*100)+'%';fill(fsEl);applyA11y();saveSettings()};
 const rv=()=>SET.reduce==null?'auto':SET.reduce?'on':'off';

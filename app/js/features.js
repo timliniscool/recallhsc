@@ -33,15 +33,21 @@ self.loadSync=()=>lazyScript(SYNC).then(()=>{if(self.RecallSyncUI)RecallSyncUI.r
 if(typeof self.openSettings==='function'){const open0=self.openSettings;
   self.openSettings=function(){const r=open0.apply(this,arguments);if(!self.RecallSyncUI)loadSync().catch(()=>{});return r}}
 
+/* ---------- tablet mode ---------- */
+// on by default on tablets and phones (js/app.js bareOn): no Don and no extra effects, not even loaded
+let set={};try{set=JSON.parse(get('essayRecall2.settings')||'{}')||{}}catch(_){}
+const TABLET=/iPad|iPhone|iPod|Android/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const BARE=set.bare===true||(set.bare!==false&&TABLET);
+
 /* ---------- effects ---------- */
 // extras for computers (js/fx2.js); liquid glass, haptics and hyperspeed (js/fx3.js); the High-graphics page effects (js/fx4.js)
-later.push(()=>lazyScript(TOUCHDEV?['js/fx3.js']:['js/fx2.js','js/fx3.js']).then(()=>self.loadFx4&&loadFx4()));
+if(!BARE)later.push(()=>lazyScript(TOUCHDEV?['js/fx3.js']:['js/fx2.js','js/fx3.js']).then(()=>self.loadFx4&&loadFx4()));
 self.loadFx4=()=>{if(document.body.classList.contains('gfx-high')&&!document.body.classList.contains('reduce'))return lazyScript('js/fx4.js').catch(()=>{});return Promise.resolve()};
 
 /* ---------- Don the falcon ---------- */
 const pet=document.getElementById('pet');
 if(pet)pet.style.visibility='hidden'; // an empty box until Don's script is here
-later.push(()=>lazyScript('js/pet.js').finally(()=>{if(pet)pet.style.visibility=''}));
+if(!BARE)later.push(()=>lazyScript('js/pet.js').finally(()=>{if(pet)pet.style.visibility=''}));
 
 // self.__idleLoaded: everything above that waits for idle is here (the browser tests wait for it)
 whenIdle(()=>Promise.all(later.map(f=>f().catch(()=>{})))
