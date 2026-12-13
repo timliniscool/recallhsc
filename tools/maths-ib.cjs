@@ -10,11 +10,11 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 
 const LEVELS={
   1:'Beginner: a standard integral done with one technique (a substitution, by parts, partial fractions).',
-  2:'Beginner+: two techniques in a row, or a standard integral in disguise, as in school bee finals.',
-  3:'Intermediate: needs one idea beyond the textbook (a symmetry, the King\'s rule, a trig identity), as in university qualifiers.',
-  4:'Advanced: university bee finals; clever substitutions, series, or differentiating under the integral sign.',
-  5:'Olympiad: hard integrals from olympiad-level bees and resource packs; several ideas combined.',
-  6:'Olympiad final: the hardest rounds; special functions, contour-style tricks and long chains of ideas.'};
+  2:'Beginner+: two techniques in a row, or a standard integral in disguise.',
+  3:'Intermediate: needs one idea beyond the textbook (a symmetry, the King\'s rule, a trig identity, long partial fractions).',
+  4:'Advanced: clever substitutions, series, or differentiating under the integral sign.',
+  5:'Olympiad: several ideas combined; hard definite integrals, floors and nested radicals.',
+  6:'Olympiad final: the hardest; special values and functions and long chains of ideas.'};
 const TIER={BEGINNER:1,INTERMEDIATE:2,ADVANCED:3,OLYMPIAD:5};
 const LATE=/FINALS|SEMIFINALS|QUARTERFINALS|BRACKET/; // the later rounds: one level up
 const ROUND={QUALIFIERS:'Qualifier','REGULAR ROUND':'Regular round',QUARTERFINALS:'Quarterfinal',SEMIFINALS:'Semifinal',FINALS:'Final',BRACKET:'Bracket'};
@@ -53,6 +53,7 @@ function build(ocr,fixes,out){
   const MACROS=Function('return '+fs.readFileSync(path.join(__dirname,'..','app','js','maths','maths.js'),'utf8').match(/const MACROS=(\{[\s\S]*?\});/)[1])();
   const ok=t=>{try{katex.renderToString(t,{throwOnError:true,displayMode:true,strict:'ignore',macros:Object.assign({},MACROS)});return true}catch(_){return false}};
   const ANS=/Mark Scheme|Crossnumber|Crossword|ANSWER|SOLUTION/i; // answer sheets: not questions
+  const lf=path.join(fdir,'levels.jsonl'),lev=new Map(fs.existsSync(lf)?fs.readFileSync(lf,'utf8').split('\n').filter(Boolean).map(l=>{const r=JSON.parse(l);return[r.crop,r.level]}):[]);
   let dropped=0;const sf=path.join(fdir,'suspect2.jsonl'); // the crops flagged by ib_check.cjs (answer sheets already removed)
   const sus=new Set(fs.existsSync(sf)?fs.readFileSync(sf,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l).crop):[]);
   const rows=fs.readFileSync(ocr,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)).filter(r=>r.page>=0&&!ANS.test(r.file));
@@ -64,16 +65,24 @@ function build(ocr,fixes,out){
       .replace(/\\rfloor\s*(?:\\mathrm\{n\}|n)\s*(?=\(|\\left\()/g,'\\ln')            // ⌋n( : a misread ln(
       .replace(/(?<![\\a-zA-Z])(Sin|Cos|Tan|Sec|Csc|Cot|Ln)(?=\s*[\(\^{\\])/g,c=>'\\'+c.toLowerCase());
     if(/d\s*X\b/.test(t)||(/\bd\s*x\b/.test(t)&&/(?<![\\a-zA-Z])X(?![a-zA-Z])/.test(t)))t=t.replace(/d\s*X\b/g,"dx").replace(/(?<![\\a-zA-Z])X(?![a-zA-Z])/g,"x"); // a capital X misread for the variable x
+    t=t.replace(/\\times(?!\s*\d)/g,' x ').replace(/\\chi\b/g,'x'); // OCR reads the variable x as × or χ
     t=t.replace(/\\mathrm\{d\}/g,'d').replace(/\\,d\s*x/g,'\\,dx').replace(/\s+/g,' ').trim();
     if(!ok(t)){dropped++;continue}
     const norm=r.file+'|'+t.replace(/\s|\\[,;!: ]|\\mathrm|\\left|\\right/g,'');
     if(seen.has(norm))continue;seen.add(norm); // an answer slide repeats its question
     const w=where(r.file);num[r.file]=(num[r.file]||0)+1;
+    // a contest's level comes from its round, but its example and warm-up slides are easy: ∫x² dx is not level 6
+    const core=t.replace(/\\[,;!: ]|\s|\\mathrm\{d\}|d\s*[a-z]$/g,'');
+    if(/^\\int(x\^\{?2\}?|e\^\{x\^\{2\}\}|_\{0\}\^\{1\}S)$/.test(core))continue; // the demo slide, a non-elementary joke, a reference to an earlier answer
+    if(/^\\int\\sqrt\{\\tan\(?x\)?\}$/.test(core))w.level=6; // the user's call: ∫√tan x is level 6
+    else if(lev.has(r.crop))w.level=lev.get(r.crop); // graded by how hard the integral is, not by the round it came from
+    else if(w.level>=5&&core.length<16)w.level=core.length<12?2:3;
     qs.push({id:crypto.createHash('sha1').update('ib '+norm).digest('hex').slice(0,12),course:'ib',topic:'Integration Bee',subtopic:null,
       level:w.level,marks:null,source:w.source,ref:'Q'+num[r.file],oos:false,shape:'short',body:'\\['+t+'\\]',crop:r.crop});
   }
   fs.writeFileSync(path.join(out,'bank-ib.json'),JSON.stringify({v:1,course:'ib',levels:LEVELS,questions:qs.map(({crop,...q})=>q)}));
   console.log('left out (unreadable or not re-read):',dropped);
+  if(process.env.IB_MAP)fs.writeFileSync(process.env.IB_MAP,qs.map(q=>JSON.stringify({id:q.id,crop:q.crop,level:q.level,latex:q.body.slice(2,-2)})).join('\n')); // for re-checking against the crops
   return qs;
 }
 if(require.main===module){
