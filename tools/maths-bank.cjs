@@ -109,7 +109,10 @@ function shapeOf(body){
   return top>=4?'long':'multi';
 }
 // onDrawings(name, raw): each problem with drawings, by the name its pictures are saved under (tools/maths-tikz.cjs)
-function parse(tex,file,figDir,onDrawings){
+// opt: {tag, set, rows}: a second collection (the trial papers): tag keeps its picture names apart ("adv-t3.12"),
+// set marks its questions, rows (problem label -> its source-index CSV row) give the source, question and format
+function parse(tex,file,figDir,onDrawings,opt){
+  opt=opt||{};
   const qs=[];let course=null,topic=null,sub=null,level=null,chap=0,pno=0;
   const has=f=>figDir&&fs.existsSync(path.join(figDir,f));
   const start=tex.search(/\\part\{/);if(start>0)tex=tex.slice(start); // after the preamble (which mentions problem itself)
@@ -125,12 +128,20 @@ function parse(tex,file,figDir,onDrawings){
     pno++;const label=chap+'.'+pno; // as the PDF numbers it ("Problem 3.12")
     if(!course||!topic){console.warn(`${file}: problem ${label} is outside a course/topic, skipped`);continue} // (a level can be missing: level null)
     // a drawing's picture: the SVG compiled from its TikZ (tools/maths-tikz.cjs), else the cut-out from the PDF
-    const cut=k=>{const n=`${course}-${label}${k?'-'+(k+1):''}`;return has(n+'.svg')?n+'.svg':n+'.webp'};
-    if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw)){needs.push(`${course}-${label}`);if(onDrawings)onDrawings(`${course}-${label}`,raw)}
+    const fig=`${course}-${opt.tag||''}${label}`,cut=k=>{const n=`${fig}${k?'-'+(k+1):''}`;return has(n+'.svg')?n+'.svg':n+'.webp'};
+    if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw)){needs.push(fig);if(onDrawings)onDrawings(fig,raw)}
     const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
     const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
-    qs.push({id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
-      source:a[0].trim()||null,ref:a[1].trim()||null,oos:!!a[2].trim(),body,shape:shapeOf(body)});
+    // the reference may link to the paper: \href{url}{2023 Trial Q3}
+    let ref=a[1].trim()||null,url=null;const h=ref&&/^\\href\{([^}]*)\}\{([\s\S]*)\}$/.exec(ref);if(h){url=h[1];ref=h[2].trim()}
+    let source=a[0].trim()||null,shape=shapeOf(body);
+    const row=opt.rows&&opt.rows.get(label);
+    if(row){const s=[row['school or competition'],row.year,row.paper].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||ref}
+      if(/multiple choice/i.test(row.format||''))shape='mc';url=url||row['source URL']||null}
+    const q={id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
+      source,ref,oos:!!a[2].trim(),body,shape};
+    if(url)q.url=url;if(opt.set)q.set=opt.set;
+    qs.push(q);
   }
   return qs;
 }
@@ -143,7 +154,26 @@ function levelsOf(tex){
   const o={};for(const r of m[1].split('\\\\')){const c=/^\s*(\d)\s*&\s*([\s\S]+?)\s*$/.exec(r);if(c)o[c[1]]=c[2].replace(/~/g,' ').replace(/\s+/g,' ').trim()}
   return Object.keys(o).length?o:null;
 }
-function build(dir,out){
+// a CSV (quoted fields allowed) -> rows as objects by header
+function csv(s){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<s.length;i++){const c=s[i];
+    if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===',')(row.push(f),f='');else if(c==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  const head=rows.shift()||[];return rows.filter(r=>r.length>1).map(r=>Object.fromEntries(head.map((h,i)=>[h.trim(),(r[i]||'').trim()])));
+}
+// the trial-paper collection: <name>.tex beside <name>-source-index.csv
+function trials(dir,figDir,onDrawings){
+  const out=[];if(!dir||!fs.existsSync(dir))return out;
+  for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
+    const c=path.join(dir,f.replace(/\.tex$/,'-source-index.csv')),rows=new Map();
+    if(fs.existsSync(c))for(const r of csv(fs.readFileSync(c,'utf8')))rows.set(r.problem,r);
+    out.push(...parse(fs.readFileSync(path.join(dir,f),'utf8'),f,figDir,onDrawings,{tag:'t',set:'trial',rows}));
+  }
+  return out;
+}
+function build(dir,out,trialDir){
   const banks=[],seen=new Set(),byCourse={},figDir=path.join(out,'fig');let levels=null;
   for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
     const tex=fs.readFileSync(path.join(dir,f),'utf8');
@@ -151,6 +181,10 @@ function build(dir,out){
     for(const q of parse(tex,f,figDir))if(!seen.has(q.id)){seen.add(q.id);(byCourse[q.course]=byCourse[q.course]||[]).push(q)}
     if(!levels)levels=levelsOf(tex);
   }
+  // the trial papers join the same banks; their chapters must be the books' topics
+  const topics=new Set(Object.values(byCourse).flat().map(q=>q.course+'|'+q.topic)),odd=new Set();let added=0;
+  for(const q of trials(trialDir,figDir)){if(!topics.has(q.course+'|'+q.topic))odd.add(q.course+': '+q.topic);if(!seen.has(q.id)){seen.add(q.id);added++;(byCourse[q.course]=byCourse[q.course]||[]).push(q)}}
+  if(trialDir)console.log('trial papers: '+added+' added'+(odd.size?'; chapters not in the books: '+[...odd].join('; '):''));
   for(const[c,list]of Object.entries(byCourse)){
     const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,levels,questions:list}));
     banks.push({file:name,course:c,count:list.length,levels});
@@ -165,7 +199,7 @@ function build(dir,out){
   fs.writeFileSync(path.join(out,'banks.json'),JSON.stringify({v:1,banks},null,1));
   return banks;
 }
-module.exports={parse,htmlOf,pieces,COURSES};
+module.exports={parse,htmlOf,pieces,COURSES,trials,csv};
 /* node tools/maths-bank.cjs [source folder] [out]          builds the banks
    node tools/maths-bank.cjs --needs [source folder] [out]  lists the problems with drawings
    Default source: ../training/math/Problems in HSC Mathematics. Order: tools/maths-figs.py (included figures),
@@ -174,6 +208,6 @@ if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  const r=build(dir,out);
+  const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier'));
   if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }

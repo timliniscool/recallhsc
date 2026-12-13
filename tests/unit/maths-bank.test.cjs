@@ -52,3 +52,12 @@ test('ticks and flags from two devices add up; the later change to a question wi
   const p=C.mergePrefs({mode:'standard',mq:{a1:[1,5]}},{mode:'strict',mq:{b2:[2,6]}},false);
   assert.deepStrictEqual([p.mode,p.mq],['strict',{a1:[1,5],b2:[2,6]}]);
 });
+
+test('trial papers: \\href refs become ref + url, the CSV gives source, question and multiple choice',()=>{
+  const B=require('../../tools/maths-bank.cjs');
+  const tex='\\part{Mathematics Advanced}\\chapter{Working with functions}\\section{Level 1}\n\\begin{problem}{North Sydney Girls}{\\href{https://x.example/p.pdf}{2023 Trial Q3}}{}\nWhat is $1+1$?\n\\end{problem}\n\\begin{problem}{Riverview}{\\href{https://x.example/r.pdf}{2022 Trial Q16(c)}}{}\nFind $x$.\n\\end{problem}';
+  const rows=new Map(B.csv('problem,format,school or competition,year,paper,original question\n1.1,Multiple choice,North Sydney Girls,2023,Trial,Q3\n"1.2","Written response","Riverview, Sydney",2022,Trial,Q16(c)\n').map(r=>[r.problem,r]));
+  const [a,b]=B.parse(tex,'t.tex',null,null,{tag:'t',set:'trial',rows});
+  assert.deepStrictEqual([a.source,a.ref,a.url,a.shape,a.set],['North Sydney Girls 2023 Trial','Q3','https://x.example/p.pdf','mc','trial']);
+  assert.deepStrictEqual([b.source,b.ref,b.shape],['Riverview, Sydney 2022 Trial','Q16(c)','short']);
+});

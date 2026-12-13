@@ -117,7 +117,7 @@ function pickHtml(){
 /* ---------- the questions ---------- */
 function sourceLine(q){
   const s=q.source?(q.source==='HSC'?'HSC '+q.ref:q.source+(q.ref?', '+q.ref:'')):'';
-  return s?esc(s.replace(/\\(?=[#&%_$])/g,'')):'';
+  return (s?esc(s.replace(/\\(?=[#&%_$])/g,'')):'')+(/^https:\/\//.test(q.url||'')?(s?' · ':'')+`<a class="mx-paper" href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">the paper</a>`:'');
 }
 // where the question sits, from the bank's own labels (so moving a question updates it)
 const catLine=q=>[...new Set([COURSE[q.course]||q.course.toUpperCase(),q.topic,q.subtopic,q.level?'Level '+q.level:''].filter(Boolean))].map(esc).join(' · ');

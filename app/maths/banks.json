@@ -4,7 +4,7 @@
   {
    "file": "bank-adv.json",
    "course": "adv",
-   "count": 823,
+   "count": 1321,
    "levels": {
     "1": "Routine: a single direct application of a standard technique.",
     "2": "Standard textbook or mid-paper HSC question.",
@@ -17,7 +17,7 @@
   {
    "file": "bank-mx1.json",
    "course": "mx1",
-   "count": 996,
+   "count": 1418,
    "levels": {
     "1": "Routine: a single direct application of a standard technique.",
     "2": "Standard textbook or mid-paper HSC question.",
@@ -30,7 +30,7 @@
   {
    "file": "bank-mx2.json",
    "course": "mx2",
-   "count": 1581,
+   "count": 1936,
    "levels": {
     "1": "Routine: a single direct application of a standard technique.",
     "2": "Standard textbook or mid-paper HSC question.",

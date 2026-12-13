@@ -125,3 +125,4 @@ body.dark .mx-oos{color:#fda29b;background:rgba(240,68,56,.16);border-color:rgba
 .mx-note{margin:2px 14px 8px;font:400 .75rem/1.4 var(--sans);color:var(--faint)}
 .mx-ddb:disabled{opacity:.45;cursor:default;color:var(--muted)}
 .mx-q{scroll-margin-top:76px}
+.mx-paper{color:inherit;text-decoration:underline;text-decoration-color:var(--line-3);text-underline-offset:2px;font-style:normal}.mx-paper:hover{color:var(--accent-ink);text-decoration-color:currentColor}
