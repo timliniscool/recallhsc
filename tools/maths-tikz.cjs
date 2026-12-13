@@ -73,15 +73,16 @@ module.exports={toSvg,drawings,standalonePreamble,bin};
 
 if(require.main===module)(async()=>{
   const a=process.argv.slice(2),opt=k=>{const i=a.indexOf(k);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
-  const jobs=+(opt('--jobs')||3),only=(opt('--only')||'').split(',').filter(Boolean);
+  const jobs=+(opt('--jobs')||3),only=(opt('--only')||'').split(',').filter(Boolean),trialDir=opt('--trials'); // --trials <folder>: the trial-paper files, named as the bank names them
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   if(!bin())console.warn('TinyTeX not found (looked in ~/TinyTeX, %APPDATA%/TinyTeX and TINYTEX_BIN); trying latex on PATH');
   const {parse}=require('./maths-bank.cjs'),figDir=path.join(out,'fig');fs.mkdirSync(figDir,{recursive:true});
   const work=[];
-  for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
-    const tex=fs.readFileSync(path.join(dir,f),'utf8');if((tex.match(/\\part\{/g)||[]).length>1)continue;
+  for(const[d0,o]of[[dir,undefined],...(trialDir?[[trialDir,{tag:'t',set:'trial',rows:new Map()}]]:[])])
+  for(const f of fs.readdirSync(d0).filter(f=>/\.tex$/.test(f)).sort()){
+    const tex=fs.readFileSync(path.join(d0,f),'utf8');if((tex.match(/\\part\{/g)||[]).length>1)continue;
     const pre=standalonePreamble(tex),fb=MIN+book(defs(tex))+'\n';
-    parse(tex,f,null,(name,raw)=>drawings(raw).forEach((d,k)=>{const n=name+(k?'-'+(k+1):'');if(!only.length||only.includes(n)||only.includes(name))work.push({n,d,pre,fb})}));
+    parse(tex,f,null,(name,raw)=>drawings(raw).forEach((d,k)=>{const n=name+(k?'-'+(k+1):'');if(!only.length||only.includes(n)||only.includes(name))work.push({n,d,pre,fb})}),o);
   }
   const seen=new Set(),todo=work.filter(w=>!seen.has(w.n)&&seen.add(w.n));
   console.log(todo.length+' drawings, '+jobs+' at a time');

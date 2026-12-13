@@ -159,8 +159,8 @@ function parse(tex,file,figDir,onDrawings,opt){
     let ref=a[1].trim()||null,url=null;const h=ref&&/^\\href\{([^}]*)\}\{([\s\S]*)\}$/.exec(ref);if(h){url=h[1];ref=h[2].trim()}
     let source=a[0].trim()||null,shape=shapeOf(body);
     const row=opt.rows&&opt.rows.get(label);
-    if(row){const s=[row['school or competition']||row.source,row.year,row.paper].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||ref}
-      if(/multiple choice/i.test(row.format||''))shape='mc';url=url||row['source URL']||null}
+    if(row){const s=[row['school or competition']||row.source,row.year,row.paper||row.paper_kind].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||(row.q?(/^\d/.test(row.q)?'Q':'')+row.q:null)||ref}
+      if(/multiple choice/i.test(row.format||''))shape='mc';url=url||row['source URL']||row.url||null}
     const q={id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
       source:plainRef(source),ref:plainRef(ref),oos:!!a[2].trim(),body,shape};
     if(url)q.url=url;if(opt.set)q.set=opt.set;
@@ -239,7 +239,7 @@ if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  // the trial-paper questions (training/math/btier2) are left out for now: pass their folder to include them
-  const r=build(dir,out,a[2]||null);
+  // the trial and school-assessment questions (training/math/btier3, part 2); part 1 (btier2) stays out unless passed
+  const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier3'));
   if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }
