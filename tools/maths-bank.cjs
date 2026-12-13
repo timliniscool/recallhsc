@@ -52,6 +52,10 @@ function textHtml(t){
   h=h.replace(/\\(re)?newcommand\{?\\[a-zA-Z]+\}?\{[^}]*\}|\\setlength\{?\\[a-zA-Z]+\}?\{[^}]*\}/g,'');
   h=h.replace(/\\(%|\$|&amp;|#|_|\{|\})/g,(_,c)=>c);
   h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
+  // text-mode symbols written outside maths
+  h=h.replace(/\\texttt\{([^{}]*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
+    .replace(/\\blacksquare\b/g,'■').replace(/\\square\b/g,'□').replace(/\\times\b/g,'×').replace(/\\geq?\b/g,'≥').replace(/\\leq?\b/g,'≤')
+    .replace(/\\(left|right)\b\s*/g,'').replace(/\\SI\{([^{}]*)\}\{([^{}]*)\}/g,'$1 $2');
   h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
   return h;
 }
@@ -70,8 +74,11 @@ function htmlOf(src,fig){
   // the pictures' markup is kept aside while the text is escaped
   const keep=[];src=src.replace(/\u0000F([^\u0000]*)\u0000/g,(_,h)=>{keep.push(h);return '\u0000K'+(keep.length-1)+'\u0000'});
   let out='';
+  // the maths is set aside too (a placeholder in its place) so none of the text rules below can touch it: \text{…},
+  // \quad, \\ and blank lines inside maths stay as LaTeX for KaTeX; it goes back in at the very end
+  const maths=[];
   for(const p of pieces(src)){
-    if(p.m){out+=esc(p.t);continue}
+    if(p.m){maths.push(esc(p.t.replace(/\n\s*\n/g,'\n')));out+='\u0000M'+(maths.length-1)+'\u0000';continue}
     out+=textHtml(p.t);
   }
   // structure, on the escaped text (the math is escaped too, but holds no markup)
@@ -92,9 +99,13 @@ function htmlOf(src,fig){
   out=out.replace(/\s*\u0001[\s\u0001]*/g,'\u0001').replace(/\u0001(?=\s*<\/?(ol|li|div|table|p)\b)|(<\/?(ol|li|div|table|p)[^>]*>)\s*\u0001/g,(m,_,tag)=>tag||'');
   out=out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'');
   // tidy: one break at most between paragraphs; none at the start of a part, the end of one, or the whole
-  return out.replace(/(<br[^>]*>\s*){2,}/g,'<br class="mq-pb">').replace(/(<li[^>]*>)\s*(<br[^>]*>\s*)+/g,'$1').replace(/(\s*<br[^>]*>)+\s*(?=<\/li>)/g,'').replace(/^(\s*<br[^>]*>)+|(<br[^>]*>\s*)+$/g,'').trim();
+  return out.replace(/(<br[^>]*>\s*){2,}/g,'<br class="mq-pb">').replace(/(<li[^>]*>)\s*(<br[^>]*>\s*)+/g,'$1').replace(/(\s*<br[^>]*>)+\s*(?=<\/li>)/g,'').replace(/^(\s*<br[^>]*>)+|(<br[^>]*>\s*)+$/g,'').trim()
+    .replace(/\u0000M(\d+)\u0000/g,(_,k)=>maths[+k]);
 }
 
+// a source or reference as plain text: "NSW ADV\#263" → "NSW ADV #263", ~ → space, braces and font commands dropped
+const plainRef=s=>s==null?s:s.replace(/\\([#&%$_])/g,'$1').replace(/~/g,' ').replace(/\\(textbf|textit|emph|text)\{([^{}]*)\}/g,'$2')
+  .replace(/[{}]/g,'').replace(/\s+/g,' ').replace(/(\S)#/g,'$1 #').trim()||null;
 // figDir: the converted pictures (tools/maths-figs.py), served at maths/fig/
 /* a question's shape, for a balanced mix (js/maths/select.js): 'mc' multiple choice, 'short' no parts and at most
    200 characters of text (about the bank's 75th percentile), 'multi' 2-3 parts (or one long part), 'long' 4+ parts
@@ -139,7 +150,7 @@ function parse(tex,file,figDir,onDrawings,opt){
     if(row){const s=[row['school or competition'],row.year,row.paper].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||ref}
       if(/multiple choice/i.test(row.format||''))shape='mc';url=url||row['source URL']||null}
     const q={id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
-      source,ref,oos:!!a[2].trim(),body,shape};
+      source:plainRef(source),ref:plainRef(ref),oos:!!a[2].trim(),body,shape};
     if(url)q.url=url;if(opt.set)q.set=opt.set;
     qs.push(q);
   }

@@ -61,3 +61,10 @@ test('trial papers: \\href refs become ref + url, the CSV gives source, question
   assert.deepStrictEqual([a.source,a.ref,a.url,a.shape,a.set],['North Sydney Girls 2023 Trial','Q3','https://x.example/p.pdf','mc','trial']);
   assert.deepStrictEqual([b.source,b.ref,b.shape],['Riverview, Sydney 2022 Trial','Q16(c)','short']);
 });
+
+test('maths is left untouched by the text rules (\\text, \\quad, blank lines)', () => {
+  const { htmlOf } = require('../../tools/maths-bank.cjs');
+  const h = htmlOf('so \\[ a \\quad\\text{and}\\quad b \\] and $P(X=x)$ with \\textbf{bold}');
+  assert.ok(h.includes('\\quad\\text{and}\\quad'), h);
+  assert.ok(h.includes('$P(X=x)$') && h.includes('<b>bold</b>'), h);
+});
