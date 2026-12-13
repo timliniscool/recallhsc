@@ -364,10 +364,10 @@ function paintMark(){
 let LIB=null,libP=null;
 function loadLib(){
   if(LIB)return Promise.resolve(LIB);
-  if(!libP)libP=fetch('js/aural/library.json').then(r=>{if(!r.ok)throw new Error('library '+r.status);return r.json()}).then(j=>{LIB=j;return j}).catch(e=>{libP=null;throw e});
+  if(!libP)libP=fetch('js/aural/library.json').then(r=>{if(!r.ok)throw new Error('library '+r.status);return r.json()}).then(j=>{j.all=j.items;j.items=j.items.filter(x=>!x.hidden);LIB=j;return j}) /* hidden: set by tools/aural-audit.cjs (nothing to start from): out of rotation and the lists, still opens by id */.catch(e=>{libP=null;throw e});
   return libP;
 }
-const libItem=id=>LIB&&LIB.items.find(x=>x.id===id);
+const libItem=id=>LIB&&(LIB.all||LIB.items).find(x=>x.id===id);
 function tonicOf(e){const t=(e.mode==='minor'?A.MINOR:A.MAJOR)[e.key]||A.MAJOR[0];return{step:t[0],alter:t[1]}}
 function libMel(e){
   const r=A.libFigure(e),t=tonicOf(e),first=r.fig.staves[0].bars.flat().find(x=>!x.rest);

@@ -9,7 +9,10 @@ const P='essayRecall2.',KEY=P+'maths',BANNER=P+'addonsBanner',BANNER_END=Date.pa
 const get=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 const $=id=>document.getElementById(id);
-const on=()=>get(KEY)==='1';
+// on: switched on in Settings, or for this visit only (a link straight to one of its pages; Settings stay as they are)
+let visiting=false;
+const on=()=>visiting||get(KEY)==='1';
+function visit(){if(on())return;visiting=true;show()}
 const fail=e=>{if(self.toast)toast(e&&e.message||'Couldn’t load the Maths add-on (offline?)')};
 let appP=null;
 const load=()=>appP||(appP=Promise.all([lazyStyle('css/maths.css'),lazyScript(['js/maths/select.js','js/maths/maths.js'])]).catch(e=>{appP=null;throw e}));
@@ -51,11 +54,17 @@ function openAddons(){
   if(tab)tab.click();
   if(el)setTimeout(()=>{el.scrollIntoView({block:'center'});el.focus()},60);
 }
+// never with onboarding: only once it was finished on an earlier visit (a first-time visitor sees it next time),
+// and while none of its steps (how it works, adding an essay, where to start) is open
+const ONBOARDED=get(P+'seen')!=null;
+const onboarding=()=>['howto','upModal','modal'].some(id=>{const e=$(id);return e&&!e.hidden})||!!$('intro');
+let waiting=0;
 function banner(){
   const b=$('addonsBanner'),music=get(P+'music')==='1';
-  const want=Date.now()<BANNER_END&&get(BANNER)!=='no'&&!(on()&&music)&&(!navigator.webdriver||self.__addonsBanner);
+  const want=ONBOARDED&&Date.now()<BANNER_END&&get(BANNER)!=='no'&&!(on()&&music)&&(!navigator.webdriver||self.__addonsBanner);
   if(!want){if(b)b.remove();return}
   if(b)return;
+  if(onboarding()){clearTimeout(waiting);waiting=setTimeout(banner,1500);return} // try again once it's closed
   const d=document.createElement('div');d.id='addonsBanner';d.className='addonsbar';d.setAttribute('role','region');d.setAttribute('aria-label','New add-ons');
   d.innerHTML='<span>New: try our <b>Maths</b> and <b>Music</b> add-ons in Settings.</span><button type="button" class="btn small primary" id="addonsGo">Open Settings</button><button type="button" class="btn small" id="addonsNo" aria-label="Dismiss">Not now</button>';
   document.body.appendChild(d);
@@ -63,7 +72,7 @@ function banner(){
   $('addonsGo').onclick=()=>{close();openAddons()};$('addonsNo').onclick=close;
 }
 
-self.MathsAddon={on,set,view,palette,load,banner,openAddons};
+self.MathsAddon={on,visit,set,view,palette,load,banner,openAddons};
 if(on())show();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',banner);else setTimeout(banner,0);
 })();

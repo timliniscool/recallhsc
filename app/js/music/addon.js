@@ -13,7 +13,10 @@ const P='essayRecall2.',OLD='essayRecall2m.',KEY=P+'music',DONE=P+'musicMigrated
 const get=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(_){return false}};
 const json=k=>{try{return JSON.parse(get(k))}catch(_){return null}};
-const on=()=>get(KEY)==='1';
+// on: switched on in Settings, or for this visit only (a link straight to one of its pages; Settings stay as they are)
+let visiting=false;
+const on=()=>visiting||get(KEY)==='1';
+function visit(){if(on())return;visiting=true;show()}
 
 /* ---------- the music site's saved work -> this site (once; the essayRecall2m.* keys are never deleted) ----------
    Essays merge by id: a music essay whose id is new is added; the same id with the same text is already here; the same
@@ -149,7 +152,7 @@ function bindSwitch(){
   s.addEventListener('change',()=>set(s.checked));
 }
 
-self.MusicAddon={on,migrate,figures,guide,aural,view,palette,set,
+self.MusicAddon={on,visit,migrate,figures,guide,aural,view,palette,set,
   // an essay was opened: one with figures loads the figure tools (and the tablet layout that goes with them)
   essay(text){const f=on()&&/\[\[fig:/.test(text||'');document.body.classList.toggle('music-on',f);if(f)figures().catch(fail)},
   // an essay editor opened: chips and Insert figure

@@ -105,6 +105,21 @@ test('all topics: out-of-syllabus questions can come up, at half the chance',asy
   expect(r).toBeGreaterThan(.05);expect(r).toBeLessThan(.13); // 1 of 6 at half weight: 0.5/5.5 ≈ 0.09
 });
 
+test('the add-ons banner never shows with onboarding: a first-time visitor gets it on a later visit, once nothing of onboarding is open',async({page})=>{
+  await page.addInitScript(()=>{window.__addonsBanner=1;if(!sessionStorage.getItem('__fresh')){sessionStorage.setItem('__fresh','1');localStorage.clear()}});
+  await page.goto('./');await page.waitForFunction(()=>typeof task!=='undefined'&&task);
+  await expect(page.locator('#howto')).toBeVisible();
+  await expect(page.locator('#addonsBanner')).toHaveCount(0);
+  await page.locator('#bHowto').click(); // onward to adding an essay or picking where to start
+  await page.waitForTimeout(1800);
+  await expect(page.locator('#addonsBanner')).toHaveCount(0); // not on the first visit at all
+  // a later visit: once any onboarding step left open is closed, the banner comes
+  await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
+  for(const sel of ['#upCancel','#bCloseStart'])if(await page.locator(sel).isVisible())await page.locator(sel).click();
+  await expect(page.locator('#addonsBanner')).toBeVisible({timeout:4000});
+  expect(await page.evaluate(()=>['howto','upModal','modal'].every(id=>document.getElementById(id).hidden))).toBe(true);
+});
+
 test('the add-ons banner: points to Settings, goes away for good when dismissed; off once both add-ons are on',async({page})=>{
   await page.addInitScript(()=>{window.__addonsBanner=1});
   await openApp(page);

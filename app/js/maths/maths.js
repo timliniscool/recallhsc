@@ -153,6 +153,19 @@ function leave(card){
   if(still()){go();return}
   card.classList.add('mx-out');setTimeout(go,240);
 }
+/* the address names the page's own part: #maths/flagged, #maths/ticked, #maths/h3, #maths/ib (a link can open
+   straight on one); kept up to date without adding history */
+const SUB={flagged:'flag',ticked:'done',practice:'pick'};
+function fromHash(){
+  const m=/^#maths\/([\w-]+)/.exec(location.hash);if(!m||!Q)return;const s=m[1];
+  if(SUB[s]){tab=SUB[s];return}
+  if(M.ALONE.includes(s)&&Q.some(q=>q.course===s)){tab='pick';M.setCourses(pick,[s]);savePick()}
+}
+function syncHash(){
+  if(typeof SET==='undefined'||SET.view!=='maths')return;
+  const a=M.alone(pick),sub=tab==='flag'?'flagged':tab==='done'?'ticked':a||'',want='#maths'+(sub?'/'+sub:'');
+  if(location.hash!==want)try{history.replaceState(history.state,'',want)}catch(_){}
+}
 function render(){
   if(!root||!Q)return;
   const fl=Q.filter(q=>flagged(q.id)),dn=Q.filter(q=>done(q.id));
@@ -161,7 +174,7 @@ function render(){
     (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
   root.querySelectorAll('input[data-mixed]').forEach(i=>{i.indeterminate=true});
   document.body.classList.toggle('mx-sheet',!!open);
-  typeset(root);sizeFigures(root);wideMaths(root);
+  typeset(root);sizeFigures(root);wideMaths(root);syncHash();
   if(enter){enter=false;fadeIn()}
 }
 // draw again, keeping focus and the list's scroll where they were
@@ -236,12 +249,13 @@ self.MathsApp={
     root=el;
     if(!root._mx){root._mx=1;root.addEventListener('click',onClick);root.addEventListener('change',onChange);root.addEventListener('input',onInput);
       root.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){e.stopPropagation();close()}});
+      addEventListener('hashchange',()=>{if(SET.view==='maths'&&Q){open=null;fromHash();render()}});
       // a click outside the open dropdown closes it
       // (only the popover goes, nothing is redrawn, so the tap still lands where it was aimed)
       document.addEventListener('pointerdown',e=>{if(!open||!root||e.target.closest('.mx-dd'))return;const b=$('mxB'+open);open=null;query='';
         const p=$('mxPop');if(p)p.remove();if(b)b.setAttribute('aria-expanded','false');document.body.classList.remove('mx-sheet')},true)}
-    if(Q){render();return}
-    bank().then(render).catch(e=>{root.innerHTML='<p class="mx-empty">'+esc(e.message||'Couldn’t load the questions.')+'</p>'});
+    if(Q){fromHash();render();return}
+    bank().then(()=>{fromHash();render()}).catch(e=>{root.innerHTML='<p class="mx-empty">'+esc(e.message||'Couldn’t load the questions.')+'</p>'});
   },
   // tests
   _draw:draw,_pool:()=>pool(),get questions(){return Q},LEVELS,MACROS,

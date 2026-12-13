@@ -19,7 +19,7 @@ function decide(o){
   return !o.shownThisSession;
 }
 // the app's own pages (VIEWS in js/boot.js, and the Music add-on's), which boot.js keeps in the address
-const VIEW_HASH=/^#(mem|guide|stats|mguide|aural|maths)$/;
+const VIEW_HASH=/^#(mem|guide|stats|mguide|aural|maths)(\/[\w-]+)?$/; // a page, and its own part (#maths/flagged)
 function deepLink(search,hash){
   const q=String(search||'').replace(/^\?/,'').split('&').filter(p=>p&&!/^(intro|music)(=|$)/.test(p));
   return q.length>0||(String(hash||'').length>1&&!VIEW_HASH.test(hash));

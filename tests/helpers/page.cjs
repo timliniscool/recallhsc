@@ -7,7 +7,7 @@ const NS='essayRecall2.';
 // MUSIC_ADDON=1 runs every test with the add-on switched on (it should change nothing outside music)
 // bare: tablet mode (js/app.js bareOn). Tests run with it off unless they pass bare:'auto' (the device default) or true,
 // so the tests of effects, Don and live statistics on tablet-sized screens keep testing those
-async function openApp(page,{seed,raw,music,bare=false}={}){
+async function openApp(page,{seed,raw,music,bare=false,url='./'}={}){
   if(music===undefined&&process.env.MUSIC_ADDON==='1')music=true;
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
@@ -23,7 +23,7 @@ async function openApp(page,{seed,raw,music,bare=false}={}){
     for(const[k,v]of Object.entries(raw||{}))localStorage.setItem(NS+k,v);
     if(bare!=='auto'){let s={};try{s=JSON.parse(localStorage.getItem(NS+'settings')||'{}')||{}}catch(_){}if(!('bare' in s)){s.bare=bare;localStorage.setItem(NS+'settings',JSON.stringify(s))}}
   },{seed,raw,NS,music,bare});
-  await page.goto('./');
+  await page.goto(url);
   await page.waitForFunction(()=>typeof task!=='undefined'&&task&&typeof COMPUTE!=='undefined');
   // the features that load once the page is idle (handwriting, Don, the effects: js/features.js) are here too
   await page.waitForFunction(()=>self.__idleLoaded,null,{timeout:15000});

@@ -6,7 +6,16 @@
 // maths: the Maths add-on's question page, only while it's on
 const VIEWS=['mem','guide','stats','mguide','aural','maths'];
 const viewOk=v=>VIEWS.includes(v)&&(!['mguide','aural'].includes(v)||!!(self.MusicAddon&&MusicAddon.on()))&&(v!=='maths'||!!(self.MathsAddon&&MathsAddon.on()));
-const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'');return viewOk(v)&&v!=='mem'?v:null};
+const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'').split('/')[0];return viewOk(v)&&v!=='mem'?v:null};
+/* a link straight to a page: #guide, #stats, #maths, #mguide, #aural, and a page's own part after a slash
+   (#maths/flagged, #maths/h3, read by that page). An add-on page whose add-on is off turns the add-on on for this
+   visit only (Settings stay as they are). Returns the view, null with no hash, 'mem' for a hash that isn't a page. */
+const ADDON_OF={maths:'MathsAddon',mguide:'MusicAddon',aural:'MusicAddon'};
+function route(h){
+  const v=String(h||'').replace(/^#/,'').split('/')[0];if(!v)return null;
+  const a=self[ADDON_OF[v]];if(a&&a.visit&&!a.on())a.visit();
+  return viewOfHash('#'+v)||'mem';
+}
 function setView(v,opt){
 if(!viewOk(v))v='mem';
 const was=SET.view;
@@ -16,7 +25,7 @@ for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
 if(self.Shell)Shell.sync();
 if(self.FX)FX.view(v,was); // the new page wipes in from the control that was tapped (js/fx.js)
 if(!(opt&&opt.history===false)){
-  const want=v==='mem'?'':'#'+v;
+  const want=v==='mem'?'':location.hash.startsWith('#'+v+'/')?location.hash:'#'+v; // a page's own part stays
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
 }
 if(self.MusicAddon)MusicAddon.view(v,was); // builds a music view on first show; stops its audio when leaving
@@ -29,7 +38,7 @@ else{requestAnimationFrame(()=>{placeCaret();drawSpark()});focusTa()}
 if(was!==v)scrollTo(0,0);
 }
 addEventListener('popstate',e=>{
-  const v=(e.state&&e.state.view)||viewOfHash(location.hash)||'mem';
+  const v=(e.state&&e.state.view)||route(location.hash)||'mem';
   if(v!==SET.view)setView(v,{history:false});
 });
 
@@ -46,8 +55,8 @@ renderSwitcher();
 applyPanels();
 applyChoice();
 loadTask();
-// a link to #stats or #guide opens that view; otherwise the last one used (recorded without adding history)
-setView(viewOfHash(location.hash)||SET.view,{replace:true});
+// a link to a page opens it (an unknown one: home); with no hash, the last one used (recorded without adding history)
+setView(route(location.hash)||SET.view,{replace:true});
 // shown once every script has run (handwriting, sync… come after this file), so nothing changes after the first frame
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('booting'),{once:true});else document.documentElement.classList.remove('booting');
 if(!ls.get('seen'))showHowto();

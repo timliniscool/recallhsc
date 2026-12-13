@@ -234,7 +234,7 @@ test.describe('writing',()=>{
 
 test('excerpts: the same order for everyone, the recording streamed, checked, progress kept',async({page})=>{
   const errors=await open(page,{tab:'lib',set:{play:'six'}});
-  await expect(page.locator('#dsLibH')).toContainText('Excerpt 1 of 203');
+  await expect(page.locator('#dsLibH')).toContainText('Excerpt 1 of 183');
   const first=await page.evaluate(()=>Aural.state.LIB.items[0].id);
   expect(await page.evaluate(()=>Aural.state.DS.mel.entry.id)).toBe(first);
   // the source line is always shown
@@ -256,14 +256,14 @@ test('excerpts: the same order for everyone, the recording streamed, checked, pr
   await expect(page.locator('.au-done')).toContainText('best 100%');
   // next: the next excerpt not done yet
   await page.locator('#dsNext2').click();
-  await expect(page.locator('#dsLibH')).toContainText('Excerpt 2 of 203');
+  await expect(page.locator('#dsLibH')).toContainText('Excerpt 2 of 183');
   // progress view
   await page.locator('#autab-prog').click();
-  await expect(page.locator('.au-hfacts').first()).toContainText('1/203');
-  await expect(page.locator('#auList li')).toHaveCount(203);
+  await expect(page.locator('.au-hfacts').first()).toContainText('1/183');
+  await expect(page.locator('#auList li')).toHaveCount(183); // 203 less the 20 hidden by tools/aural-audit.cjs
   await expect(page.locator('#auList li.done')).toHaveCount(1);
   await page.locator('[data-f=todo]').click();
-  await expect(page.locator('#auList li')).toHaveCount(202);
+  await expect(page.locator('#auList li')).toHaveCount(182);
   await page.locator('[data-f=y11]').click();
   const y11=await page.evaluate(()=>Aural.state.LIB.items.filter(x=>x.year===11).length);
   await expect(page.locator('#auList li')).toHaveCount(y11);
