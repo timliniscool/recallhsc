@@ -95,7 +95,7 @@ function htmlOf(src,fig){
     .replace(/(<ol class="[^"]*">)\s*<\/li>/g,'$1');
   out=out.replace(/\\begin\{quote\}/g,'<blockquote class="mq-q">').replace(/\\end\{quote\}/g,'</blockquote>');
   out=out.replace(/\\begin\{(center|flushleft|flushright|minipage|adjustbox)\}(\{[^}]*\})*(\[[^\]]*\])?/g,'<div class="mq-c">').replace(/\\end\{(center|flushleft|flushright|minipage|adjustbox)\}/g,'</div>');
-  out=out.replace(/\\begin\{tabular\}(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g,(_,b)=>'<table class="mq-tab">'+b.replace(/\\(toprule|midrule|bottomrule|hline)/g,'').split('<br>').filter(r=>r.trim()).map(r=>'<tr>'+r.split(/(?<!\\)&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>');
+  out=out.replace(/\\begin\{tabular\}(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}([\s\S]*?)\\end\{tabular\}/g,(_,b)=>'<table class="mq-tab">'+b.replace(/\\(toprule|midrule|bottomrule|hline)/g,'').split('<br>').filter(r=>r.trim()).map(r=>'<tr>'+r.split(/(?<!\\)&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>');
   // inline styles: \textbf{…} etc. (repeated, for nesting)
   for(let k=0;k<4;k++)out=out.replace(/\\(textbf|textit|emph|textsc|underline|text|textrm|mbox)\{([^{}]*)\}/g,(_,c,b)=>c==='textbf'?`<b>${b}</b>`:c==='textit'||c==='emph'?`<i>${b}</i>`:c==='underline'?`<u>${b}</u>`:b);
   out=out.replace(/\\(vspace|hspace)\*?\{[^}]*\}/g,'').replace(/\\(label|ref)\{[^}]*\}/g,'');
