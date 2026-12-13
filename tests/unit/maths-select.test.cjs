@@ -46,7 +46,16 @@ test('counts leave out their own group; a dropped course takes its topics; old s
 });
 
 test('Generate: a balanced mix of shapes; a shape the pool lacks gives its slots to the others',()=>{
-  assert.deepStrictEqual(M.slots(5,{mc:99,short:99,multi:99,long:99}),{mc:1,short:2,multi:1,long:1});
+  const full={mc:99,short:99,multi:99,long:99};
+  // the shares are expected counts: n=1 gives multiple choice about a quarter of the time, never always
+  let r0=11;const rnd0=()=>{r0=(r0*16807)%2147483647;return r0/2147483647};
+  const one={mc:0,short:0,multi:0,long:0};for(let i=0;i<4000;i++){const s=M.slots(1,full,rnd0);for(const k in s)one[k]+=s[k]}
+  for(const k in one)assert.ok(Math.abs(one[k]/4000-M.SHARES[k])<.03,'n=1 '+k+' '+one[k]/4000);
+  // n=3: mc's whole share is 0 slots, so it only ever comes by chance (expected 0.75)
+  let mc3=0,max3=0;for(let i=0;i<4000;i++){const s=M.slots(3,full,rnd0);mc3+=s.mc;max3=Math.max(max3,s.mc)}
+  assert.ok(Math.abs(mc3/4000-.75)<.05&&max3<=1,'n=3 mc '+mc3/4000);
+  // always exactly n, and the whole parts are kept: n=4 always has 1 mc, 1 short, 1 multi
+  for(let i=0;i<200;i++){const s=M.slots(4,full,rnd0);assert.strictEqual(s.mc+s.short+s.multi+s.long,4);assert.ok(s.mc>=1&&s.short>=1&&s.multi>=1)}
   let r=7;const rnd=()=>{r=(r*16807)%2147483647;return r/2147483647};
   const big=[];['mc','short','multi','long'].forEach(s=>{for(let i=0;i<400;i++)big.push({id:s+i,shape:s,oos:false})});
   const c={mc:0,short:0,multi:0,long:0};for(let k=0;k<200;k++)for(const q of M.mix(big,P(),20,rnd))c[q.shape]++;

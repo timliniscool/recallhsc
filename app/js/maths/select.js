@@ -41,8 +41,12 @@ function draw(pool,pick,n,rnd){
 
 /* ---------- a balanced set: shares of each shape (tools/maths-bank.cjs shapeOf) ---------- */
 const SHARES={mc:.25,short:.35,multi:.25,long:.15};
-// how many of each shape for n: by the shares (largest remainders), each capped at what the pool has, the rest passed on
-function slots(n,have){
+/* how many of each shape for n: each shape gets the whole part of its share; the slots left over go at random, a
+   shape's chance being its fraction (so the shares are expected counts, not promises: with n=1 a multiple-choice
+   question comes up about a quarter of the time, never every time). Each is capped at what the pool has, the rest
+   passed on. */
+function slots(n,have,rnd){
+  rnd=rnd||Math.random;
   const keys=Object.keys(SHARES),out={};keys.forEach(k=>out[k]=0);
   let left=Math.min(n,keys.reduce((s,k)=>s+(have[k]||0),0));
   while(left>0){
@@ -50,8 +54,12 @@ function slots(n,have){
     const tot=open.reduce((s,k)=>s+SHARES[k],0),want=open.map(k=>({k,x:left*SHARES[k]/tot}));
     let given=0;
     for(const w of want){const g=Math.min(Math.floor(w.x),(have[w.k]||0)-out[w.k]);out[w.k]+=g;given+=g;w.r=w.x-Math.floor(w.x)}
-    // the remainder: one each, largest remainder first (then the larger share)
-    for(const w of want.sort((a,b)=>b.r-a.r||SHARES[b.k]-SHARES[a.k])){if(given>=left)break;if(out[w.k]<(have[w.k]||0)){out[w.k]++;given++}}
+    // the slots left: drawn one at a time, each shape's chance its fraction (and at most one more each)
+    let pool=want.filter(w=>w.r>1e-9&&out[w.k]<(have[w.k]||0));
+    while(given<left&&pool.length){
+      const tot=pool.reduce((s,w)=>s+w.r,0);let x=rnd()*tot,i=0;while(i<pool.length-1&&(x-=pool[i].r)>0)i++;
+      out[pool[i].k]++;given++;pool.splice(i,1);
+    }
     if(!given)break;left-=given;
   }
   return out;
@@ -62,7 +70,7 @@ function mix(pool,pick,n,rnd){
   rnd=rnd||Math.random;
   const by={};for(const q of pool)(by[shapeOf(q)]=by[shapeOf(q)]||[]).push(q);
   const have={};for(const k in by)have[k]=by[k].length;
-  const s=slots(n,have),out=[];
+  const s=slots(n,have,rnd),out=[];
   for(const k in s)if(s[k])out.push(...draw(by[k],pick,s[k],rnd));
   for(let i=out.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
   return out;
