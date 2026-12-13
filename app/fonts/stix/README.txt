@@ -1,0 +1,1 @@
+﻿STIX Two Text (v2.13b171, https://github.com/stipub/stixfonts), Regular, Italic and Bold, subset to Latin and common punctuation (pyftsubset, woff2) for the Maths add-on's question text (css/maths.css). Licensed under the SIL Open Font License 1.1: OFL.txt. STIX Fonts is a trademark of the IEEE.

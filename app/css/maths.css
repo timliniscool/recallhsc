@@ -80,8 +80,12 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-ic:hover{background:var(--surface-2);color:var(--ink)}
 .mx-ic[aria-pressed="true"]{color:var(--accent-ink)}
 .mx-flag[aria-pressed="true"] svg{fill:var(--accent-soft)}
-/* the words in a screen serif that sits beside KaTeX's Computer Modern (Charter or New York on iPad and Mac, Sitka or Georgia on Windows: no download); the maths keeps KaTeX's own fonts */.mx-body{font-family:'Iowan Old Style','Charter','Bitstream Charter',ui-serif,'Sitka Text',Georgia,serif;font-size:18px;line-height:1.62;letter-spacing:.005em;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
-/* a formula never breaks inside; one wider than the column scrolls in its own box (.mx-wide, js/maths/maths.js) */.mx-body .katex{font-size:1.05em;color:inherit;white-space:nowrap}
+/* the words in STIX Two Text (app/fonts/stix: a Latin subset, OFL; loaded only with this add-on), a serif made to sit beside maths; while it loads, or if it can't, a screen serif from the device. The maths keeps KaTeX's own fonts. */
+@font-face{font-family:'STIX Two Text';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/stix/stix-two-text-regular.woff2) format('woff2')}
+@font-face{font-family:'STIX Two Text';font-style:italic;font-weight:400;font-display:swap;src:url(../fonts/stix/stix-two-text-italic.woff2) format('woff2')}
+@font-face{font-family:'STIX Two Text';font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/stix/stix-two-text-bold.woff2) format('woff2')}
+.mx-body{font-family:'STIX Two Text','Iowan Old Style','Charter','Bitstream Charter',ui-serif,'Sitka Text',Georgia,serif;font-size:18px;line-height:1.62;letter-spacing:.005em;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
+/* a formula never breaks inside; one wider than the column scrolls in its own box (.mx-wide, js/maths/maths.js) *//* maths at 1.07x the text: KaTeX's x-height (0.442 em) then matches STIX Two Text's (0.473 em) */.mx-body .katex{font-size:1.07em;color:inherit;white-space:nowrap}
 /* long display maths scrolls in its own box; one that does fades at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch}.mx-body .mx-more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}.mx-body .katex-display>.katex{white-space:nowrap}
 .mx-body p{margin:0 0 .6em}
 .mx-body .mq-pb{display:block;content:"";margin-top:.6em}
