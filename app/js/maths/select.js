@@ -32,6 +32,35 @@ function draw(pool,pick,n,rnd){
   return pool.map(q=>({q,k:Math.pow(rnd(),1/weight(q,pick))})).sort((a,b)=>b.k-a.k).slice(0,n).map(x=>x.q);
 }
 
+/* ---------- a balanced set: shares of each shape (tools/maths-bank.cjs shapeOf) ---------- */
+const SHARES={mc:.25,short:.35,multi:.25,long:.15};
+// how many of each shape for n: by the shares (largest remainders), each capped at what the pool has, the rest passed on
+function slots(n,have){
+  const keys=Object.keys(SHARES),out={};keys.forEach(k=>out[k]=0);
+  let left=Math.min(n,keys.reduce((s,k)=>s+(have[k]||0),0));
+  while(left>0){
+    const open=keys.filter(k=>out[k]<(have[k]||0));if(!open.length)break;
+    const tot=open.reduce((s,k)=>s+SHARES[k],0),want=open.map(k=>({k,x:left*SHARES[k]/tot}));
+    let given=0;
+    for(const w of want){const g=Math.min(Math.floor(w.x),(have[w.k]||0)-out[w.k]);out[w.k]+=g;given+=g;w.r=w.x-Math.floor(w.x)}
+    // the remainder: one each, largest remainder first (then the larger share)
+    for(const w of want.sort((a,b)=>b.r-a.r||SHARES[b.k]-SHARES[a.k])){if(given>=left)break;if(out[w.k]<(have[w.k]||0)){out[w.k]++;given++}}
+    if(!given)break;left-=given;
+  }
+  return out;
+}
+const shapeOf=q=>SHARES[q.shape]!=null?q.shape:'multi';
+// n from the pool in the shares above (random within each shape, out of syllabus at half weight), in a shuffled order
+function mix(pool,pick,n,rnd){
+  rnd=rnd||Math.random;
+  const by={};for(const q of pool)(by[shapeOf(q)]=by[shapeOf(q)]||[]).push(q);
+  const have={};for(const k in by)have[k]=by[k].length;
+  const s=slots(n,have),out=[];
+  for(const k in s)if(s[k])out.push(...draw(by[k],pick,s[k],rnd));
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+  return out;
+}
+
 /* ---------- the topic tree ---------- */
 // every topic key (in the chosen courses) -> its subtopic keys
 function tree(Q,pick){
@@ -91,6 +120,6 @@ function load(p){
   const t=ok&&Array.isArray(p.t)&&p.t.length?p.t.filter(x=>typeof x==='string'):null;
   return{c:arr(ok&&p.c,x=>typeof x==='string'),t,s:t?arr(p.s,x=>typeof x==='string'):[],l:arr(ok&&p.l,x=>Number.isInteger(x)),n:ok&&Number.isInteger(p.n)&&p.n>0&&p.n<=50?p.n:5};
 }
-const api={topicKey,subKey,parentOf,passes,weight,draw,tree,topicState,subOn,toggleTopic,toggleSub,setCourses,topicSummary,load};
+const api={topicKey,subKey,parentOf,passes,weight,draw,mix,slots,SHARES,tree,topicState,subOn,toggleTopic,toggleSub,setCourses,topicSummary,load};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MathsSelect=api;
 })(typeof self!=='undefined'?self:this);

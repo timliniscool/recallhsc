@@ -44,3 +44,19 @@ test('counts leave out their own group; a dropped course takes its topics; old s
   assert.deepStrictEqual(M.load({c:['mx1'],t:[],s:['x'],l:[3],n:7}),{c:['mx1'],t:null,s:[],l:[3],n:7});
   assert.strictEqual(M.passes(Q[0],P(),'',id=>id==='a'),false); // ticked off: never again
 });
+
+test('Generate: a balanced mix of shapes; a shape the pool lacks gives its slots to the others',()=>{
+  assert.deepStrictEqual(M.slots(5,{mc:99,short:99,multi:99,long:99}),{mc:1,short:2,multi:1,long:1});
+  let r=7;const rnd=()=>{r=(r*16807)%2147483647;return r/2147483647};
+  const big=[];['mc','short','multi','long'].forEach(s=>{for(let i=0;i<400;i++)big.push({id:s+i,shape:s,oos:false})});
+  const c={mc:0,short:0,multi:0,long:0};for(let k=0;k<200;k++)for(const q of M.mix(big,P(),20,rnd))c[q.shape]++;
+  for(const s in M.SHARES)assert.ok(Math.abs(c[s]/4000-M.SHARES[s])<.02,s+' '+c[s]/4000);
+  // no multiple choice and few long ones: still n, no repeats
+  const few=big.filter(q=>q.shape!=='mc'&&!(q.shape==='long'&&+q.id.slice(4)>0));
+  const d=M.mix(few,P(),10,rnd);
+  assert.strictEqual(d.length,10);assert.strictEqual(new Set(d.map(q=>q.id)).size,10);
+  assert.ok(!d.some(q=>q.shape==='mc'));assert.ok(d.filter(q=>q.shape==='long').length<=1);
+  assert.strictEqual(M.mix(few.slice(0,3),P(),10,rnd).length,3); // fewer than asked: all of them
+  // the order is shuffled, not in blocks of a shape
+  const o=M.mix(big,P(),40,rnd).map(q=>q.shape).join(',');assert.ok(!/^(mc,){9}/.test(o));
+});

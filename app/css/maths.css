@@ -118,3 +118,5 @@ body.dark .mx-body .mq-img img{filter:invert(1) hue-rotate(180deg) brightness(.9
 .mx-q.mx-out{opacity:0;transform:translateY(-6px) scale(.98);transition:opacity 220ms ease-out,transform 220ms ease-out}
 @media (prefers-reduced-motion:reduce){.mx-q.mx-in,.mx-ic.mx-pop1 svg{animation:none}.mx-q,.mx-q.mx-out,.btn.mx-press{transition:none}}
 body.reduce .mx-q.mx-in,body.reduce .mx-ic.mx-pop1 svg{animation:none}.mx-body .katex.mx-wide{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.mx-oos{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;font:600 .6875rem/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:#b42318;background:rgba(217,45,32,.1);border:1px solid rgba(217,45,32,.22)}
+body.dark .mx-oos{color:#fda29b;background:rgba(240,68,56,.16);border-color:rgba(240,68,56,.32)}

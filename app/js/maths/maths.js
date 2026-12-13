@@ -61,7 +61,7 @@ function setMark(id,bit,v){
 /* ---------- the selection ---------- */
 const passes=(q,skip)=>M.passes(q,pick,skip,done);
 const pool=()=>Q.filter(q=>passes(q));
-const draw=n=>M.draw(pool(),pick,n);
+const draw=n=>M.mix(pool(),pick,n); // a balanced mix of shapes (select.js)
 function counts(skip,keyOf){const m=new Map();for(const q of Q){if(!passes(q,skip))continue;const k=keyOf(q);if(k!=null)m.set(k,(m.get(k)||0)+1)}return m}
 const allCourses=()=>Object.keys(COURSE).filter(c=>Q.some(q=>q.course===c));
 
@@ -117,12 +117,12 @@ function pickHtml(){
 /* ---------- the questions ---------- */
 function sourceLine(q){
   const s=q.source?(q.source==='HSC'?'HSC '+q.ref:q.source+(q.ref?', '+q.ref:'')):'';
-  return [s.replace(/\\(?=[#&%_$])/g,''),q.oos?'out of syllabus':''].filter(Boolean).map(esc).join(' · ');
+  return s?esc(s.replace(/\\(?=[#&%_$])/g,'')):'';
 }
 // where the question sits, from the bank's own labels (so moving a question updates it)
 const catLine=q=>[...new Set([COURSE[q.course]||q.course.toUpperCase(),q.topic,q.subtopic,q.level?'Level '+q.level:''].filter(Boolean))].map(esc).join(' · ');
 function qHtml(q,i){
-  return `<article class="mx-q${done(q.id)?' done':''}${flagged(q.id)?' flag':''}" data-id="${q.id}"><header><h3>Question ${i+1}</h3><span class="mx-acts">`+
+  return `<article class="mx-q${done(q.id)?' done':''}${flagged(q.id)?' flag':''}" data-id="${q.id}"><header><h3>Question ${i+1}</h3>${q.oos?'<span class="mx-oos">Out of syllabus</span>':''}<span class="mx-acts">`+
     `<button type="button" class="mx-ic mx-done" aria-pressed="${done(q.id)}" aria-label="Tick off" title="Tick off: never shown again">${ICON.tick}</button>`+
     `<button type="button" class="mx-ic mx-flag" aria-pressed="${flagged(q.id)}" aria-label="Flag" title="Flag: keep under Flagged">${ICON.flag}</button></span></header>`+
     `<div class="mx-body">${q.body}</div>${sourceLine(q)?`<p class="mx-src">${sourceLine(q)}</p>`:''}${catLine(q)?`<p class="mx-cat">${catLine(q)}</p>`:''}</article>`;

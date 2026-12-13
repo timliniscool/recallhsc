@@ -32,12 +32,21 @@ function standalonePreamble(tex){
   pre=pre.replace(/^\s*\\documentclass(\[[^\]]*\])?\{[^}]*\}/m,'')
     // page layout and headers mean nothing in a standalone picture (and some packages fight standalone)
     .replace(/^\s*\\usepackage(\[[^\]]*\])?\{(geometry|fancyhdr|hyperref|titlesec|tocloft|bookmark|imakeidx|makeidx|titletoc|microtype)\}.*$/mg,'')
-    .replace(/^\s*\\(pagestyle|fancyhf|fancyhead|fancyfoot|geometry|hypersetup|makeindex|titleformat|titlespacing)\b.*$/mg,'');
-  return '\\documentclass[border=1pt,tikz]{standalone}\n'+pre;
+    .replace(/^\s*\\(pagestyle|fancyhf|fancyhead|fancyfoot|fancypagestyle|geometry|hypersetup|makeindex|titleformat|titlespacing)\b.*$/mg,'')
+    .replace(/^.*\\(headrulewidth|footrulewidth|chaptermark|sectionmark|cft[a-z]+|thispagestyle)\b.*$/mg,'')
+    // page-layout lengths (\headheight breaks standalone's page box: "Dimension too large")
+    .replace(/^.*\\(setlength|addtolength)\{?\\(headheight|headsep|footskip|textheight|textwidth|topmargin|oddsidemargin|evensidemargin|marginparwidth)\b.*$/mg,'');
+  // the book's own measuring hook on every picture (it logs sizes) isn't needed here
+  pre=pre.replace(/\\makeatletter\s*\\newdimen\\dg@w[\s\S]*?\\makeatother/,'').replace(/^\s*\\(raggedbottom|emergencystretch)\b.*$/mg,'');
+  return '\\documentclass[border=1pt,tikz]{standalone}\n'+book(pre);
 }
+// a book's numbering in a document with no chapters: counters "within chapter" become plain, \renewcommand of a
+// counter's \the… only provides it
+const book=pre=>'\\providecommand\\thechapter{0}\n'+pre.replace(/(\\new(?:counter|theorem)\{[^}]*\}(?:\[[^\]]*\])?(?:\{[^}]*\})?)\[(chapter|section)\]/g,'$1')
+  .replace(/\\renewcommand(\{?\\the[a-z]+\}?)/g,'\\providecommand$1').replace(/\\(counterwithin|numberwithin)\*?\{[^}]*\}\{[^}]*\}/g,'');
 const MIN='\\documentclass[border=1pt,tikz]{standalone}\n\\usepackage{amsmath,amssymb}\n\\usepackage{pgfplots}\\pgfplotsset{compat=1.18}\n\\usetikzlibrary{arrows.meta,calc,angles,quotes,positioning,decorations.markings,patterns,intersections,through,shapes}\n';
 // macros the problem text uses, without the rest of the preamble (the fallback when the whole preamble won't compile)
-const defs=tex=>(tex.slice(0,Math.max(0,tex.indexOf('\\begin{document}'))).match(/^\s*\\(newcommand|renewcommand|DeclareMathOperator|def)\b.*$/mg)||[]).join('\n');
+const defs=tex=>(tex.slice(0,Math.max(0,tex.indexOf('\\begin{document}'))).match(/^\s*\\(newcommand|renewcommand|DeclareMathOperator|def)\b.*$/mg)||[]).filter(l=>!/headrule|footrule|mark\}|\\the[a-z]|lvsize|hyperref/.test(l)).join('\n');
 
 let tmpN=0;
 async function toSvg(drawing,outFile,{preamble=MIN,fallback=null}={}){
@@ -47,9 +56,9 @@ async function toSvg(drawing,outFile,{preamble=MIN,fallback=null}={}){
     try{
       fs.writeFileSync(path.join(dir,'d.tex'),pre+'\n\\begin{document}\n'+drawing+'\n\\end{document}\n');
       const l=await run(exe('latex'),['-interaction=nonstopmode','-halt-on-error','d.tex'],dir);
-      if(!fs.existsSync(path.join(dir,'d.dvi'))){last=reason(l.out)||'latex failed';continue}
+      if(!fs.existsSync(path.join(dir,'d.dvi'))){last+=(last?' | then ':'')+(reason(l.out)||'latex failed');continue}
       const s=await run(exe('dvisvgm'),['--no-fonts','--exact-bbox','--optimize','-o','d.svg','d.dvi'],dir);
-      if(!fs.existsSync(path.join(dir,'d.svg'))){last='dvisvgm: '+(s.out.split('\n').find(x=>/error|ERROR/.test(x))||'failed').trim();continue}
+      if(!fs.existsSync(path.join(dir,'d.svg'))){last+=(last?' | then ':'')+'dvisvgm: '+(s.out.split('\n').find(x=>/error|ERROR/.test(x))||'failed').trim();continue}
       fs.copyFileSync(path.join(dir,'d.svg'),outFile);return{ok:true};
     }finally{fs.rmSync(dir,{recursive:true,force:true})}
   }
@@ -71,7 +80,7 @@ if(require.main===module)(async()=>{
   const work=[];
   for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
     const tex=fs.readFileSync(path.join(dir,f),'utf8');if((tex.match(/\\part\{/g)||[]).length>1)continue;
-    const pre=standalonePreamble(tex),fb=MIN+defs(tex)+'\n';
+    const pre=standalonePreamble(tex),fb=MIN+book(defs(tex))+'\n';
     parse(tex,f,null,(name,raw)=>drawings(raw).forEach((d,k)=>{const n=name+(k?'-'+(k+1):'');if(!only.length||only.includes(n)||only.includes(name))work.push({n,d,pre,fb})}));
   }
   const seen=new Set(),todo=work.filter(w=>!seen.has(w.n)&&seen.add(w.n));

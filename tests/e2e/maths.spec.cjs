@@ -55,9 +55,10 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.mathsPick')))).toMatchObject({c:['mx2'],t:null,l:[],n:6});
   await page.locator('#mxGo').click();
   await expect(page.locator('.mx-q')).toHaveCount(3);
+  await expect(page.locator('.mx-q .mx-oos')).toHaveCount(1); // the out-of-syllabus one: a red pill by its header
   await expect(page.locator('.mx-q h3').first()).toHaveText('Question 1');
   await expect(page.locator('.mx-q .katex').first()).toBeVisible(); // typeset
-  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^HSC 2019 Q\d( · out of syllabus)?$/);
+  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^HSC 2019 Q\d$/);
   // tick one off: it's never drawn again; flag one: it's under Flagged; both are saved for sync
   const first=page.locator('.mx-q').first(),id=await first.getAttribute('data-id');
   await first.locator('.mx-done').click();

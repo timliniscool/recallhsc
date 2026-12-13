@@ -96,6 +96,18 @@ function htmlOf(src,fig){
 }
 
 // figDir: the converted pictures (tools/maths-figs.py), served at maths/fig/
+/* a question's shape, for a balanced mix (js/maths/select.js): 'mc' multiple choice, 'short' no parts and at most
+   200 characters of text (about the bank's 75th percentile), 'multi' 2-3 parts (or one long part), 'long' 4+ parts
+   or parts within parts */
+function shapeOf(body){
+  const text=body.replace(/<[^>]+>/g,'');
+  if(/mq-choices/.test(body)||/\(A\)[\s\S]*\(B\)[\s\S]*\(C\)[\s\S]*\(D\)/.test(text))return'mc';
+  if(/class="mq-sub"/.test(body)||/<ol[^>]*>(?:(?!<\/ol>)[\s\S])*<ol/.test(body))return'long';
+  const m=/<ol class="mq-parts">([\s\S]*)<\/ol>/.exec(body);
+  if(!m)return text.length<=200?'short':'multi';
+  const top=(m[1].match(/<li\b/g)||[]).length;
+  return top>=4?'long':'multi';
+}
 // onDrawings(name, raw): each problem with drawings, by the name its pictures are saved under (tools/maths-tikz.cjs)
 function parse(tex,file,figDir,onDrawings){
   const qs=[];let course=null,topic=null,sub=null,level=null,chap=0,pno=0;
@@ -118,7 +130,7 @@ function parse(tex,file,figDir,onDrawings){
     const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
     const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
     qs.push({id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
-      source:a[0].trim()||null,ref:a[1].trim()||null,oos:!!a[2].trim(),body});
+      source:a[0].trim()||null,ref:a[1].trim()||null,oos:!!a[2].trim(),body,shape:shapeOf(body)});
   }
   return qs;
 }
@@ -141,8 +153,9 @@ function build(dir,out){
 }
 module.exports={parse,htmlOf,pieces,COURSES};
 /* node tools/maths-bank.cjs [source folder] [out]          builds the banks
-   node tools/maths-bank.cjs --needs [source folder] [out]  lists the problems whose drawings tools/maths-figs.py cuts out
-   Default source: ../training/math/Problems in HSC Mathematics. Order: --needs, then maths-figs.py, then the build. */
+   node tools/maths-bank.cjs --needs [source folder] [out]  lists the problems with drawings
+   Default source: ../training/math/Problems in HSC Mathematics. Order: tools/maths-figs.py (included figures),
+   tools/maths-tikz.cjs (drawings to SVG), then the build. */
 if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
