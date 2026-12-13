@@ -159,7 +159,7 @@ function parse(tex,file,figDir,onDrawings,opt){
     let ref=a[1].trim()||null,url=null;const h=ref&&/^\\href\{([^}]*)\}\{([\s\S]*)\}$/.exec(ref);if(h){url=h[1];ref=h[2].trim()}
     let source=a[0].trim()||null,shape=shapeOf(body);
     const row=opt.rows&&opt.rows.get(label);
-    if(row){const s=[row['school or competition'],row.year,row.paper].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||ref}
+    if(row){const s=[row['school or competition']||row.source,row.year,row.paper].filter(Boolean).join(' ');if(s){source=s;ref=row['original question']||ref}
       if(/multiple choice/i.test(row.format||''))shape='mc';url=url||row['source URL']||null}
     const q={id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
       source:plainRef(source),ref:plainRef(ref),oos:!!a[2].trim(),body,shape};
