@@ -71,6 +71,18 @@ function figures(){
 const guide=()=>core().then(()=>lazyScript(['js/music/ensemble.js','js/music/piecemap.js','js/music/guide.js']));
 const aural=()=>Promise.all([core(),lazyStyle('css/aural.css')]).then(()=>lazyScript(['js/aural/melody.js','js/aural/notation.js','js/aural/sheet.js','js/aural/sound.js','js/aural/aural.js']));
 const fail=e=>{if(self.toast)toast(e&&e.message||'Couldn’t load the music add-on (offline?)')};
+/* everything its pages need, fetched the moment the add-on is switched on (js/addon-load.js), so the guide, Aural and
+   the figure editor open at once: code, styles, the guide's data and the handwriting model (same URLs the parts use) */
+const PRE=['css/music.css','css/aural.css',...CORE,'js/music/music-app.js','js/music/calib.js','js/music/ensemble.js','js/music/piecemap.js','js/music/guide.js',
+  'js/aural/melody.js','js/aural/notation.js','js/aural/sheet.js','js/aural/sound.js','js/aural/aural.js','js/aural/library.json',
+  'js/music/guide-docs.json','js/music/guide-journey.json','js/music/guide-scores.json',
+  'js/music/model/music-symbols.onnx','js/music/model/labels.json','js/music/model/grouping.json','js/music/model/bardec.json?v=b1'];
+function preload(){
+  if(!self.AddonLoad)return;
+  AddonLoad.start('music',{label:'Music',files:PRE});
+  const sw=$('sMusic'),row=sw&&sw.closest('.set');AddonLoad.attach('music',row&&(row.querySelector('.sl')||row),'row');
+}
+const waitPre=()=>self.AddonLoad?AddonLoad.wait('music'):Promise.resolve();
 
 // the essay boxes become the figure-chip editor (js/music/music-app.js): a div with the textarea's id. Its .value works
 // like the textarea's (music-app.js redefines it), and its input events reach app.js's listeners on the old box.
@@ -121,9 +133,11 @@ function view(v,was){
   if(was==='mguide'&&v!=='mguide'&&self.MusicGuide)MusicGuide.stopPlay();
   if(!on())return;
   if(v==='mguide'){ensure('viewMguide','<div class="gwrap"><div class="gmain" id="mguideMain"><p class="hgload" role="status">Loading the Music HSC guide…</p></div></div>','viewGuide');
-    guide().then(()=>{if(SET.view==='mguide')MusicGuide.show()}).catch(fail)}
+    if(self.AddonLoad)AddonLoad.attach('music',$('viewMguide'),'page');
+    waitPre().then(guide).then(()=>{if(SET.view==='mguide')MusicGuide.show()}).catch(fail)}
   else if(v==='aural'){ensure('viewAural','<div class="page au" id="auralRoot"><p class="hgload" role="status">Loading Aural…</p></div>','viewStats');
-    aural().then(()=>{if(SET.view==='aural')Aural.view('aural')}).catch(fail)}
+    if(self.AddonLoad)AddonLoad.attach('music',$('viewAural'),'page');
+    waitPre().then(aural).then(()=>{if(SET.view==='aural')Aural.view('aural')}).catch(fail)}
 }
 
 /* ---------- Ctrl K (js/shell.js) ---------- */
@@ -142,9 +156,9 @@ function set(v){
   if(v){
     let n=0;if(!get(DONE)){n=migrate();
       if(n>0&&typeof cleanLib==='function'){LIB=cleanLib(ls.get('lib'));const s=cleanSettings(ls.get('settings'));SET.figHint=s.figHint;saveSettings();renderSwitcher();if(!answering()){loadEssay(ACTIVE);loadTask()}}}
-    show();if(self.toast)toast('Music add-on on: the Music HSC guide and Aural are in the sidebar'+(n>0?`. ${n} essay${n===1?'':'s'} from the music site added.`:'.'));
+    show();preload();if(self.toast)toast('Music add-on on: the Music HSC guide and Aural are in the sidebar'+(n>0?`. ${n} essay${n===1?'':'s'} from the music site added.`:'.'));
     MusicAddon.essay(typeof ACTIVE!=='undefined'?essayText(ACTIVE)||'':'');
-  }else{hide();if(SET.view==='mguide'||SET.view==='aural')setView('mem');if(self.toast)toast('Music add-on off.')}
+  }else{if(self.AddonLoad)AddonLoad.cancel('music');hide();if(SET.view==='mguide'||SET.view==='aural')setView('mem');if(self.toast)toast('Music add-on off.')}
   if(self.track)track(v?'music-on':'music-off');
 }
 function bindSwitch(){

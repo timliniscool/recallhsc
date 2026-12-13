@@ -32,15 +32,33 @@ function view(v){
   if(v!=='maths'||!on())return;
   if(!$('viewMaths')){const m=document.createElement('main');m.id='viewMaths';m.className='layer view';m.innerHTML='<div class="page mx" id="mathsRoot"><p class="hgload" role="status">Loading Maths questions…</p></div>';
     const a=$('viewStats');if(a)a.after(m);else document.body.appendChild(m)}
-  load().then(()=>{if(SET.view==='maths')MathsApp.show($('mathsRoot'))}).catch(fail);
+  // still loading from the switch: its bar shows here too, and the page waits for it (nothing is fetched twice)
+  if(self.AddonLoad){AddonLoad.attach('maths',$('viewMaths'),'page')}
+  (self.AddonLoad?AddonLoad.wait('maths'):Promise.resolve()).then(load).then(()=>{if(SET.view==='maths')MathsApp.show($('mathsRoot'))}).catch(fail);
+}
+/* everything the page needs, fetched the moment the add-on is switched on (js/addon-load.js): its code and styles,
+   KaTeX and the fonts it uses, the text font, and every question bank */
+const KXF='js/vendor/katex-0.16.11/';
+async function files(signal){
+  const m=await fetch('maths/banks.json',{signal}).then(r=>{if(!r.ok)throw new Error('maths/banks.json: '+r.status);return r.json()});
+  return ['css/maths.css','js/maths/select.js','js/maths/maths.js',KXF+'katex.min.css',KXF+'katex.min.js',KXF+'auto-render.min.js',
+    ...['Main-Regular','Main-Italic','Main-Bold','Math-Italic','AMS-Regular','Size1-Regular','Size2-Regular'].map(f=>KXF+'fonts/KaTeX_'+f+'.woff2'),
+    ...['regular','italic','bold'].map(f=>'fonts/stix/stix-two-text-'+f+'.woff2'),
+    'maths/banks.json',...m.banks.map(b=>'maths/'+b.file)];
+}
+function preload(){
+  if(!self.AddonLoad)return;
+  AddonLoad.start('maths',{label:'Maths',files});
+  const sw=$('sMaths'),row=sw&&sw.closest('.set'),txt=row&&(row.querySelector('.sl')||row);
+  AddonLoad.attach('maths',txt,'row');
 }
 function palette(add){
   add('Pages','book','Maths questions',()=>setView('maths'),SET.view==='maths'?'Current':'','maths math mathematics questions advanced extension practice','maths');
 }
 function set(v){
   put(KEY,v?'1':'0');
-  if(v){show();if(self.toast)toast('Maths add-on on: Maths questions is in the sidebar.')}
-  else{hide();if(SET.view==='maths')setView('mem');if(self.toast)toast('Maths add-on off.')}
+  if(v){show();preload();if(self.toast)toast('Maths add-on on: Maths questions is in the sidebar.')}
+  else{if(self.AddonLoad)AddonLoad.cancel('maths');hide();if(SET.view==='maths')setView('mem');if(self.toast)toast('Maths add-on off.')}
   if(self.track)track(v?'maths-on':'maths-off');
   banner();
 }

@@ -160,3 +160,54 @@ test('the page: the (i) opens and closes, course chips filter, Show source hides
   await page.locator('#mxBl').click();await page.locator('input[data-ll="3"]').uncheck();
   await page.locator('#mxLAll').click();await expect(page.locator('#mxBl')).toHaveText('All levels');
 });
+
+// switching the add-on on fetches it straight away, with a bar in its Settings row; switching it off stops that
+test.describe('loading when switched on',()=>{
+test.use({serviceWorkers:'block'}); // so the slowed-down answers below reach the page
+async function settingsOff(page){
+  await page.addInitScript(b=>{window.__mathsBanks=b},[BANKS['bank-adv.json'],BANKS['bank-mx2.json']]);
+  await openApp(page,{raw:{addonsBanner:'no'}});
+  await page.evaluate(()=>openSettings('app'));await expect(page.locator('#sMaths')).toBeVisible();
+}
+const flip=(page,v)=>page.evaluate(v=>{const s=document.getElementById('sMaths');s.checked=v;s.dispatchEvent(new Event('change'))},v);
+test('switching Maths on loads it at once with a bar that reaches Ready; nothing loads while it is off',async({page})=>{
+  const got=[];page.on('request',r=>{if(/\/maths\/|katex|stix|maths\.(css|js)/.test(r.url()))got.push(r.url())});
+  // the banks arrive slowly, so the bar shows
+  await page.route(/\/maths\/bank-[\w-]+\.json$/,async r=>{await new Promise(f=>setTimeout(f,500));r.fulfill({json:{v:1,course:'adv',questions:[]}})});
+  await settingsOff(page);
+  expect(got.filter(u=>!/js\/maths\/addon\.js/.test(u)),"nothing but the switch while it is off").toEqual([]);
+  await flip(page,true);
+  await expect.poll(()=>got.some(u=>/maths\/banks\.json/.test(u)),{timeout:1000}).toBe(true);
+  const bar=page.locator('#setModal .addon-load[data-addon="maths"]');
+  await expect(bar).toHaveClass(/\bon\b/);
+  await expect(bar.locator('.al-l')).toContainText(/Loading Maths… \d+%/);
+  await expect(bar.locator('.al-l')).toHaveText(/Maths ready/,{timeout:10000});
+  expect(got.some(u=>/maths\/bank-adv\.json/.test(u))&&got.some(u=>/katex\.min\.js/.test(u))&&got.some(u=>/stix-two-text-regular/.test(u))).toBe(true);
+  await expect(bar).toHaveCount(0,{timeout:3000}); // fades and goes
+});
+test('switching Maths off while it loads stops the loading; an error offers Retry',async({page})=>{
+  // every bank fetch's signal, to see that switching off aborts them
+  await page.addInitScript(()=>{const f=window.fetch;window.__sig=[];window.fetch=(u,o)=>{if(/maths\/bank-/.test(String(u))&&o&&o.signal)window.__sig.push(o.signal);return f(u,o)}});
+  await page.route(/\/maths\/bank-[\w-]+\.json$/,()=>{}); // never answers
+  await settingsOff(page);
+  await flip(page,true);
+  const bar=page.locator('#setModal .addon-load[data-addon="maths"]');
+  await expect(bar.locator('.al-l')).toContainText('Loading Maths…');
+  await expect.poll(()=>page.evaluate(()=>window.__sig.length)).toBeGreaterThan(0); // the banks are on their way
+  await flip(page,false);
+  await expect(bar).toHaveCount(0);
+  expect(await page.evaluate(()=>AddonLoad.state('maths'))).toBe(null);
+  expect(await page.evaluate(()=>[window.__sig.length>0,window.__sig.every(s=>s.aborted)])).toEqual([true,true]); // aborted
+  // an error: Couldn't load, Retry
+  await page.unroute(/\/maths\/bank-[\w-]+\.json$/);
+  await page.route(/\/maths\/bank-adv\.json$/,r=>r.fulfill({status:500,body:'x'}));
+  await flip(page,true);
+  await expect(bar.locator('.al-l')).toContainText('Couldn’t load Maths');
+  await page.unroute(/\/maths\/bank-adv\.json$/);
+  await bar.locator('.al-retry').click();
+  await expect(page.locator('#sMaths')).toBeChecked(); // Retry doesn't flip the switch
+  await expect(page.locator('#setModal .addon-load[data-addon="maths"]').locator('.al-l')).toHaveText(/Maths ready/,{timeout:10000}).catch(async()=>{
+    // quick from cache: no bar at all
+    expect(await page.evaluate(()=>AddonLoad.state('maths'))).toBe(null)});
+});
+});
