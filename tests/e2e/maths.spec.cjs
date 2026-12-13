@@ -22,14 +22,21 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   await page.locator('.maths-nav').click();
   await expect(page.locator('#viewMaths .mx-pick')).toBeVisible();
   // counts: all courses; out-of-syllabus questions count while all topics are chosen
-  await expect(page.locator('.mx-chip[data-g="c"][data-v="adv"] .mx-n')).toHaveText('3');
-  await expect(page.locator('.mx-chip[data-g="c"][data-v="mx2"] .mx-n')).toHaveText('3');
-  await page.locator('.mx-chip[data-g="c"][data-v="mx2"]').click();
-  await page.locator('.mx-chip[data-g="t"][data-v="mx2|Proof"]').click();
-  // a chosen topic: subtopics appear; the out-of-syllabus question drops out
-  await expect(page.locator('.mx-chip[data-g="s"]')).toHaveCount(3);
-  await expect(page.locator('.mx-left')).toContainText('2 questions');
-  await page.locator('#mxN').fill('5');await page.locator('#mxGo').click();
+  await expect(page.locator('.mx-seg[data-c="adv"] .mx-n')).toHaveText('3');
+  await expect(page.locator('.mx-seg[data-c="mx2"] .mx-n')).toHaveText('3');
+  await page.locator('.mx-seg[data-c="mx2"]').click();
+  // topics: one row until opened; then the course's topics, each with its subtopics behind a chevron
+  await expect(page.locator('#mxTopics')).toContainText('All');
+  await page.locator('#mxTopics').click();
+  await page.locator('input[data-t="mx2|Proof"]').check();
+  await expect(page.locator('#mxTopics')).toContainText('1 selected');
+  await page.locator('[data-x="mx2|Proof"]').click();
+  await expect(page.locator('input[data-s]')).toHaveCount(2);
+  // a chosen topic: the out-of-syllabus question drops out
+  await expect(page.locator('.mx-left')).toContainText('2 available');
+  await page.locator('#mxDone').click();
+  await page.locator('#mxPlus').click();await expect(page.locator('#mxN')).toHaveText('6');
+  await page.locator('#mxGo').click();
   await expect(page.locator('.mx-q')).toHaveCount(2);
   await expect(page.locator('.mx-q h3').first()).toHaveText('Question 1');
   await expect(page.locator('.mx-q .katex').first()).toBeVisible(); // typeset
