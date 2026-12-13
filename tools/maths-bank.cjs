@@ -57,7 +57,7 @@ function textHtml(t){
   h=h.replace(/\\\$/g,'<span class="mq-usd">$</span>').replace(/\\(%|&amp;|#|_|\{|\})/g,(_,c)=>c); // a lone $ in its own element: the maths renderer pairs $…$ only within one text node
   h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
   // text-mode symbols written outside maths
-  h=h.replace(/\\textless(\{\})?/g,'&lt;').replace(/\\textgreater(\{\})?/g,'&gt;').replace(/\\(Big|big|Bigg|bigg)[lr]?\b/g,'').replace(/\\multicolumn\{\d+\}\{[^{}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/\\si\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$\\mathrm{$1}$').replace(/\\setcounter\{[^{}]*\}\{[^{}]*\}/g,'').replace(/\\needspace\{[^{}]*\}/g,'').replace(/\s*\(\s*\d+\s*marks?\s*\)/gi,'').replace(/\s+\d+\s+marks?(?=\s+[A-Z]|\s*$)/g,'').replace(/\b(the|a|of|and|to|is)\s+\1\b/gi,'$1')
+  h=h.replace(/\\textless(\{\})?/g,'&lt;').replace(/\\textgreater(\{\})?/g,'&gt;').replace(/\\(Big|big|Bigg|bigg)[lr]?\b/g,'').replace(/\\multicolumn\{\d+\}\{[^{}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/\\si\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$\\mathrm{$1}$').replace(/\\setcounter\{[^{}]*\}\{[^{}]*\}/g,'').replace(/\\needspace\{[^{}]*\}/g,'').replace(/\{\[\}/g,'[').replace(/\{\]\}/g,']').replace(/\s*\(\s*\d+\s*marks?\s*\)/gi,'').replace(/\s+\d+\s+marks?(?=\s+[A-Z]|\s*$)/g,'').replace(/\b(the|a|of|and|to|is)\s+\1\b/gi,'$1')
     .replace(/\s*\b[A-Z][a-z]+(?: [A-Z][a-z]+)* (?:High |Boys |Girls )?School \d{4} Y1[12]\b[^<.?]{0,60}?\b(?:Task|Trial|Assessment|Examination)\b\s*\d*/g,'')
     .replace(/(stationary points|points of inflection|the curve|the graph)\s+[1-4]\s*$/g,'$1').replace(/\(?\s*Start (?:on )?a new (?:writing )?(?:page|booklet)\.?\s*\)?/gi,'').replace(/\s*(?:[A-Z][^.?!|]{0,70}?(?:Trial|Examination|Y12|HSC)[^.?!|]{0,50}?)?\d{1,3}\s*\|\s*P\s?a\s?g\s?e\s*/g,' ').replace(/\\texttt\{((?:[^{}]|\{[^{}]*\})*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
     .replace(/\\blacksquare\b/g,'■').replace(/\\square\b/g,'□').replace(/\\times\b/g,'×').replace(/\\geq?\b/g,'≥').replace(/\\leq?\b/g,'≤')
@@ -161,7 +161,7 @@ function parse(tex,file,figDir,onDrawings,opt){
     if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw)){needs.push(fig);if(onDrawings)onDrawings(fig,raw)}
     // trial-paper scrapes: a mark at the end of a line ("Find a, b and c. 2", "= \\frac{3\\pi}{4} 2\\)") is dropped
     const norm=raw.replace(/\s+/g,' '); // the id comes from the text as written, before any clean-up
-    const src=!(opt&&opt.set==='trial')?raw:raw.replace(/([.?)\]}]|\\\))[ \t]+\d{1,2}[ \t]*(\\\)|\$)?[ \t]*$/gm,'$1$2');
+    const src=!(opt&&opt.set==='trial')?raw:raw.replace(/^\s*(?:\d{1,2}\s+)+(?=[A-Z]|\\begin)/,'').replace(/^(\s*(?:\\item(?:\[[^\]]*\])?)?\s*)(?:\d{1,2}\s+)+(?=[A-Z])/gm,'$1').replace(/(?<![A-Za-z])Z(\s*(?:\\item(?:\[[^\]]*\])?)?\s*)Hence find (?:\$([^$]*)\$|\\\(([\s\S]*?)\\\))\s*dx/g,(m,a,b,c)=>a+'Hence find $\\int '+(b||c)+'\\,dx$').replace(/([.?)\]}]|\\\))[ \t]+\d{1,2}[ \t]*(\\\)|\$)?[ \t]*$/gm,'$1$2');
     let body=htmlOf(src,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
     // one lone part kept from a longer question ("(ii)" with no "(i)"): shown without the list and its label
     if(opt&&opt.set==='trial'){const one=body.match(/^([\s\S]*?)<ol class="mq-parts"><li[^>]*>([\s\S]*?)<\/li><\/ol>([\s\S]*)$/);if(one&&!/<li/.test(one[2])&&!/mq-parts/.test(one[3]))body=one[1]+(one[1].trim()?'<br class="mq-pb">':'')+one[2]+one[3]}
