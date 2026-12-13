@@ -129,7 +129,7 @@ function load(p){
   const arr=(v,f)=>Array.isArray(v)?v.filter(f):[];
   const t=ok&&Array.isArray(p.t)&&p.t.length?p.t.filter(x=>typeof x==='string'):null;
   let c=arr(ok&&p.c,x=>typeof x==='string');const a=c.find(x=>ALONE.includes(x));if(a)c=[a];
-  return{c,t,s:t?arr(p.s,x=>typeof x==='string'):[],l:arr(ok&&p.l,x=>Number.isInteger(x)),n:ok&&Number.isInteger(p.n)&&p.n>0&&p.n<=50?p.n:5};
+  return{c,t,s:t?arr(p.s,x=>typeof x==='string'):[],l:arr(ok&&p.l,x=>Number.isInteger(x)),n:ok&&Number.isInteger(p.n)&&p.n>0&&p.n<=50?p.n:1} // the last count chosen; 1 the first time;
 }
 const api={ALONE,alone,topicKey,subKey,parentOf,passes,weight,draw,mix,slots,SHARES,tree,topicState,subOn,toggleTopic,toggleSub,setCourses,topicSummary,load};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MathsSelect=api;

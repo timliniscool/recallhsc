@@ -81,7 +81,7 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-ic[aria-pressed="true"]{color:var(--accent-ink)}
 .mx-flag[aria-pressed="true"] svg{fill:var(--accent-soft)}
 .mx-body{font-family:var(--sans);font-size:17px;line-height:1.65;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
-.mx-body .katex{font-size:1.05em;color:inherit;white-space:normal}.mx-body .katex .base{white-space:nowrap}.mx-body .katex .mord.text{white-space:normal}
+/* a formula never breaks inside; one wider than the column scrolls in its own box (.mx-wide, js/maths/maths.js) */.mx-body .katex{font-size:1.05em;color:inherit;white-space:nowrap}
 /* long display maths scrolls in its own box; one that does fades at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch}.mx-body .mx-more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}.mx-body .katex-display>.katex{white-space:nowrap}
 .mx-body p{margin:0 0 .6em}
 .mx-body .mq-pb{display:block;content:"";margin-top:.6em}

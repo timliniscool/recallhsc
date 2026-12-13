@@ -50,7 +50,8 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   await page.locator('#mxBl').click();await page.locator('input[data-ll="4"]').uncheck();await page.locator('#mxDone').click();
   await expect(page.locator('#mxBl')).toHaveText('Levels 1, 2, 3, 5, 6');
   await page.locator('#mxBl').click();await page.locator('input[data-ll="4"]').check();await page.locator('#mxDone').click();
-  await page.locator('#mxPlus').click();await expect(page.locator('#mxN')).toHaveText('6');
+  await expect(page.locator('#mxN')).toHaveText('1'); // 1 the first time
+  for(let i=0;i<5;i++)await page.locator('#mxPlus').click();await expect(page.locator('#mxN')).toHaveText('6');
   // the choice is remembered
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.mathsPick')))).toMatchObject({c:['mx2'],t:null,l:[],n:6});
   await page.locator('#mxGo').click();
