@@ -80,7 +80,7 @@ if(require.main===module)(async()=>{
   const work=[];
   for(const[d0,o]of[[dir,undefined],...(trialDir?[[trialDir,{tag:'t',set:'trial',rows:new Map()}]]:[])])
   for(const f of fs.readdirSync(d0).filter(f=>/\.tex$/.test(f)).sort()){
-    const tex=fs.readFileSync(path.join(d0,f),'utf8');if((tex.match(/\\part\{/g)||[]).length>1)continue;
+    const tex=fs.readFileSync(path.join(d0,f),"utf8");if(!o&&(tex.match(/\\part\{/g)||[]).length>1)continue;
     const pre=standalonePreamble(tex),fb=MIN+book(defs(tex))+'\n';
     parse(tex,f,null,(name,raw)=>drawings(raw).forEach((d,k)=>{const n=name+(k?'-'+(k+1):'');if(!only.length||only.includes(n)||only.includes(name))work.push({n,d,pre,fb})}),o);
   }

@@ -57,7 +57,7 @@ function textHtml(t){
   h=h.replace(/\\\$/g,'<span class="mq-usd">$</span>').replace(/\\(%|&amp;|#|_|\{|\})/g,(_,c)=>c); // a lone $ in its own element: the maths renderer pairs $…$ only within one text node
   h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
   // text-mode symbols written outside maths
-  h=h.replace(/\\textless(\{\})?/g,'&lt;').replace(/\\textgreater(\{\})?/g,'&gt;').replace(/\\(Big|big|Bigg|bigg)[lr]?\b/g,'').replace(/\\si\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$\\mathrm{$1}$').replace(/\\setcounter\{[^{}]*\}\{[^{}]*\}/g,'').replace(/\\texttt\{((?:[^{}]|\{[^{}]*\})*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
+  h=h.replace(/\\textless(\{\})?/g,'&lt;').replace(/\\textgreater(\{\})?/g,'&gt;').replace(/\\(Big|big|Bigg|bigg)[lr]?\b/g,'').replace(/\\multicolumn\{\d+\}\{[^{}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$1').replace(/\\si\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$\\mathrm{$1}$').replace(/\\setcounter\{[^{}]*\}\{[^{}]*\}/g,'').replace(/\\texttt\{((?:[^{}]|\{[^{}]*\})*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
     .replace(/\\blacksquare\b/g,'■').replace(/\\square\b/g,'□').replace(/\\times\b/g,'×').replace(/\\geq?\b/g,'≥').replace(/\\leq?\b/g,'≤')
     .replace(/\\(left|right)\b\s*/g,'').replace(/\\SI\{([^{}]*)\}\{([^{}]*)\}/g,'$1 $2');
   h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
@@ -239,7 +239,7 @@ if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  // the trial-paper questions (training/math/btier2 part 1, btier3 part 2) are left out: pass a folder to include one
-  const r=build(dir,out,a[2]||null);
+  // the B-tier questions: the complete book (training/math/btier-c). The earlier trial sets (btier2, btier3) stay out
+  const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier-c'));
   if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }
