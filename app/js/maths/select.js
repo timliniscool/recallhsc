@@ -45,13 +45,21 @@ const SHARES={mc:.25,short:.35,multi:.25,long:.15};
    shape's chance being its fraction (so the shares are expected counts, not promises: with n=1 a multiple-choice
    question comes up about a quarter of the time, never every time). Each is capped at what the pool has, the rest
    passed on. */
+/* a set of 1-3 has multiple choice a little less often: its weight x0.75 (about 19% for one question, not 25%),
+   the difference shared by short and multi-part in proportion. Sets of 4 or more use the shares as they are. */
+const SMALL_MC=.75;
+function weights(n){
+  if(n>3)return SHARES;
+  const w=Object.assign({},SHARES),cut=w.mc*(1-SMALL_MC),to=w.short+w.multi;
+  w.mc-=cut;w.short+=cut*SHARES.short/to;w.multi+=cut*SHARES.multi/to;return w;
+}
 function slots(n,have,rnd){
   rnd=rnd||Math.random;
-  const keys=Object.keys(SHARES),out={};keys.forEach(k=>out[k]=0);
+  const W=weights(n),keys=Object.keys(SHARES),out={};keys.forEach(k=>out[k]=0);
   let left=Math.min(n,keys.reduce((s,k)=>s+(have[k]||0),0));
   while(left>0){
     const open=keys.filter(k=>out[k]<(have[k]||0));if(!open.length)break;
-    const tot=open.reduce((s,k)=>s+SHARES[k],0),want=open.map(k=>({k,x:left*SHARES[k]/tot}));
+    const tot=open.reduce((s,k)=>s+W[k],0),want=open.map(k=>({k,x:left*W[k]/tot}));
     let given=0;
     for(const w of want){const g=Math.min(Math.floor(w.x),(have[w.k]||0)-out[w.k]);out[w.k]+=g;given+=g;w.r=w.x-Math.floor(w.x)}
     // the slots left: drawn one at a time, each shape's chance its fraction (and at most one more each)
