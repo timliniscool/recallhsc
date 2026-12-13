@@ -1,0 +1,20 @@
+{
+ "v": 1,
+ "banks": [
+  {
+   "file": "bank-adv.json",
+   "course": "adv",
+   "count": 823
+  },
+  {
+   "file": "bank-mx1.json",
+   "course": "mx1",
+   "count": 996
+  },
+  {
+   "file": "bank-mx2.json",
+   "course": "mx2",
+   "count": 1581
+  }
+ ]
+}
