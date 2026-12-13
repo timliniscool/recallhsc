@@ -12,6 +12,12 @@ from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 COURSES = {'Advanced': 'adv', 'Extension 1': 'mx1', 'Extension 2': 'mx2'}
+# drawings the automatic cut misses (made of hairlines and tiny shapes): problem -> (PDF page, box in points)
+OVERRIDES = {
+    'adv-9.12': (74, (168, 665, 438, 708)),    # the two bulldozers and the bee (Cambridge Ext 1, Ex 15A Q15)
+    'mx2-3.110': (193, (170, 226, 425, 383)),  # Argand diagram, P(z) and Q(w) (2009 HSC Q2(c))
+    'mx2-6.53': (352, (155, 229, 422, 404)),   # the bungee jumper (2009 HSC Q7(a))
+}
 HEAD = re.compile(r'Problem (\d+\.\d+)\b')
 
 # 1. included figures
@@ -92,4 +98,9 @@ for name, code in COURSES.items():
             img = Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB')
             img.save(os.path.join(out, f'{code}-{label}' + (f'-{k + 1}' if k else '') + '.webp'), 'WEBP', quality=82, method=6)
         made += 1
+    for key, (pn, box) in OVERRIDES.items():
+        if key.startswith(code + '-') and (want is None or key in want):
+            pix = doc[pn].get_pixmap(clip=pymupdf.Rect(box), dpi=200)
+            Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB').save(os.path.join(out, key + '.webp'), 'WEBP', quality=82, method=6)
+            made += 1
     print(name, 'drawings cut out:', made)
