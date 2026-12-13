@@ -180,8 +180,9 @@ test('High graphics: a page pours out of a point (genie) and the Rubric guide fl
   await page.waitForFunction(()=>self.FX4&&FX4.on());
   await page.locator('[data-view="stats"]').first().click();await page.waitForTimeout(800);
   await page.evaluate(()=>setView('guide'));
-  await expect(page.locator('.fx4-genie')).not.toHaveCount(0);
-  await expect(page.locator('.fx4-genie')).toHaveCount(0,{timeout:3000});
+  // pages crossfade now (js/boot.js), even on High: no genie
+  await expect(page.locator('main.view.view-leaving')).toHaveCount(1);
+  await expect(page.locator('.fx4-genie')).toHaveCount(0);
   await expect(page.locator('.view.fx4-leaving')).toHaveCount(0);
   await page.locator('#gnav [data-g]').nth(2).click();
   await expect(page.locator('#gmain.fx4-fly')).toHaveCount(1);

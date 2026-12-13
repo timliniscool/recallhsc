@@ -253,7 +253,7 @@ body.calnav-on .modal.calmodal .sheet.calsheet{bottom:calc(max(8px,env(safe-area
    ========================================================================================================== */
 body.view-mguide #viewMguide{display:block}
 body.view-mguide .mem-item{display:none}
-body.view-mguide #viewMguide .gwrap{animation:viewIn var(--dur-3,.3s) var(--ease-out,ease-out)}
+body.view-mguide #viewMguide .gwrap{animation:viewIn var(--dur-3,.18s) var(--ease-out,ease-out)}
 #viewMguide .gwrap{display:block;max-width:760px;margin:0 auto;padding:28px 24px 72px}
 #viewMguide .gmain{padding:0}
 .hgload,.hgnone,.hgcount{color:var(--muted);font-size:var(--t4)}

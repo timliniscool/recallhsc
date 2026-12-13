@@ -24,7 +24,7 @@ const MACROS={'\\ut':'\\underset{\\sim}{#1}','\\vect':'\\underset{\\sim}{#1}','\
   '\\cis':'\\operatorname{cis}','\\Arg':'\\operatorname{Arg}','\\Re':'\\operatorname{Re}','\\Im':'\\operatorname{Im}','\\nCr':'\\binom{#1}{#2}','\\abs':'\\left|#1\\right|',
   '\\vecc':'\\overrightarrow{#1}','\\vectwo':'\\begin{pmatrix}#1\\\\#2\\end{pmatrix}','\\vecthree':'\\begin{pmatrix}#1\\\\#2\\\\#3\\end{pmatrix}',
   '\\R':'\\mathbb{R}','\\Q':'\\mathbb{Q}','\\SI':'#1\\,\\mathrm{#2}','\\si':'\\mathrm{#1}','\\num':'#1','\\degree':'^\\circ','\\ang':'#1^\\circ'};
-const ICON={tick:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',flag:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 17.5V3.5M5 4h9l-2 3.5 2 3.5H5"/></svg>'};
+const ICON={pen:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16l-4 1 1-4z"/></svg>',tick:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',flag:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 17.5V3.5M5 4h9l-2 3.5 2 3.5H5"/></svg>'};
 
 let Q=null,byId=new Map(),loading=null,root=null,tab='pick',set=[];
 let pick=M.load((()=>{try{return JSON.parse(localStorage.getItem(PICK))}catch(_){return null}})());
@@ -126,6 +126,7 @@ function sourceLine(q){
 const catLine=q=>[...new Set([COURSE[q.course]||q.course.toUpperCase(),q.topic,q.subtopic,q.level?'Level '+q.level:''].filter(Boolean))].map(esc).join(' · ');
 function qHtml(q,i){
   return `<article class="mx-q${done(q.id)?' done':''}${flagged(q.id)?' flag':''}" data-id="${q.id}"><header><h3>Question ${i+1}</h3>${q.oos?'<span class="mx-oos">Out of syllabus</span>':''}<span class="mx-acts">`+
+    `<button type="button" class="mx-try${hasInk(q.id)?' inked':''}" aria-label="Try it by hand" title="Try it: work it out by hand">${ICON.pen}Try</button>`+
     `<button type="button" class="mx-ic mx-done" aria-pressed="${done(q.id)}" aria-label="Tick off" title="Tick off: never shown again">${ICON.tick}</button>`+
     `<button type="button" class="mx-ic mx-flag" aria-pressed="${flagged(q.id)}" aria-label="Flag" title="Flag: keep under Flagged">${ICON.flag}</button></span></header>`+
     `<div class="mx-body">${q.body}</div>${sourceLine(q)?`<p class="mx-src">${sourceLine(q)}</p>`:''}${catLine(q)?`<p class="mx-cat">${catLine(q)}</p>`:''}</article>`;
@@ -211,12 +212,55 @@ function redraw(){
   const b2=root.querySelector('.mx-pop-body');if(b2)b2.scrollTop=st;scrollTo(0,y);
   const f=sel&&root.querySelector(sel);if(f)f.focus();
 }
-// inline maths that can't break and is wider than the column gets a scrolling box of its own (like display maths)
-function wideMaths(el){
-  el.querySelectorAll('.mx-body .katex').forEach(k=>{if(k.closest('.katex-display'))return;const box=k.closest('li,p,.mx-body');if(box&&k.getBoundingClientRect().width>box.clientWidth+1)k.classList.add('mx-wide')});
-  // a box that scrolls fades at its right edge until scrolled to the end
-  el.querySelectorAll('.mx-body .katex-display,.mx-body .mx-wide').forEach(d=>{const f=()=>d.classList.toggle('mx-more-r',d.scrollLeft+d.clientWidth<d.scrollWidth-2);f();if(!d._mxs){d._mxs=1;d.addEventListener('scroll',f,{passive:true})}});
+/* maths never scrolls sideways. A formula wider than its column is scaled down to fit (to 0.7 at least); one that would
+   need more is re-set so it can break at its top-level relations and operators (KaTeX breaks inline maths there), then
+   scaled if a piece is still too wide. Measured after typesetting, and again when the width changes. */
+const FIT_MIN=.7;
+function texOf(k){const a=k.querySelector('annotation[encoding="application/x-tex"]');return a?a.textContent:null}
+// the width that content can use inside a box (clientWidth less its padding)
+function cw(el){const s=getComputedStyle(el);return el.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)}
+function scaleTo(k,c){
+  const kh=k.querySelector&&k.querySelector('.katex-html'),w=Math.max(k.scrollWidth,k.getBoundingClientRect().width,kh?kh.scrollWidth:0,kh?kh.getBoundingClientRect().width:0);if(w<=c+1)return true;
+  const h=k.getBoundingClientRect().height,wr=document.createElement('span');
+  // a box of the scaled size holds it (on a line of its own), so the column's layout never sees the full width
+  wr.className='mx-fitw';k.before(wr);wr.appendChild(k);
+  const body=wr.closest('.mx-body')||wr.parentElement,br=body.getBoundingClientRect(),bs=getComputedStyle(body);
+  const avail=Math.min(c,br.right-parseFloat(bs.paddingRight)-wr.getBoundingClientRect().left),s=Math.max(.3,avail/w);
+  wr.style.width=(w*s)+'px';wr.style.height=(h*s)+'px';
+  k.classList.add('mx-fit');k.style.width=w+'px';k.style.transform='scale('+s+')';
+  return s>=FIT_MIN;
 }
+function unfit(k){const wr=k.parentElement;k.classList.remove('mx-fit');k.style.width=k.style.transform=k.style.maxWidth='';if(wr&&wr.classList.contains('mx-fitw'))wr.replaceWith(k)}
+function wideMaths(el){
+  el.querySelectorAll('.mx-body .mx-fit').forEach(unfit);
+  el.querySelectorAll('.mx-body .mx-wrap,.mx-body .mx-own').forEach(k=>k.classList.remove('mx-wrap','mx-own'));
+  el.querySelectorAll('.mx-body .mx-brk').forEach(b=>{if(b._orig){b.replaceWith(b._orig)}});
+  // tables can't break: a wide one is scaled to the column
+  el.querySelectorAll('.mx-body table').forEach(tb=>{const box=tb.parentElement;if(!box)return;tb.style.maxWidth='none';if(tb.getBoundingClientRect().width>cw(box)+1)scaleTo(tb,cw(box));else tb.style.maxWidth=''});
+  el.querySelectorAll('.mx-body .katex').forEach(k=>{
+    if(k.closest('.mx-brk,table'))return;
+    const disp=k.closest('.katex-display'),box=disp||k.closest('li,p,td,.mx-body');if(!box)return;
+    const c=cw(box);if(!c)return;
+    if(!disp){ // inline: one that runs past the column's edge may break (at its relations), or is scaled
+      const br=box.getBoundingClientRect(),kr=k.getBoundingClientRect();if(kr.right<=br.right+1)return;
+      k.classList.add('mx-wrap');if(k.getBoundingClientRect().right<=br.right+1)return;
+      // still past the edge: one unbreakable piece. Kept whole on a line of its own, scaled if wider than the column
+      k.classList.remove('mx-wrap');k.classList.add('mx-own');scaleTo(k,c);return}
+    const w=k.scrollWidth;if(w<=c+1)return;
+    if(w*FIT_MIN<=c){scaleTo(k,c);return}
+    // too wide to scale: set again so it can break, then scale any piece still too wide
+    const tex=texOf(k);if(!tex||!self.katex){scaleTo(k,c);return}
+    const b=document.createElement('div');b.className='mx-brk mx-brk-d';b._orig=disp;
+    try{katex.render(tex,b,{displayMode:false,macros:Object.assign({},MACROS),throwOnError:false,strict:'ignore'})}catch(_){scaleTo(k,c);return}
+    disp.replaceWith(b);pieces(b,cw(b));
+  });
+}
+// the unbreakable pieces of a broken formula (KaTeX's .base boxes) that are still wider than the column are scaled
+function pieces(k,c){k.querySelectorAll('.katex-html>.base').forEach(p=>{if(p.getBoundingClientRect().width>c+1)scaleTo(p,c)})}
+if(!self.__mxFitR){self.__mxFitR=1;
+  // a font that arrives later (KaTeX loads its fonts as glyphs need them) changes widths: fit again
+  if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{const r=document.getElementById('mathsRoot');if(r)requestAnimationFrame(()=>wideMaths(r))});
+  let rt=0,lw=innerWidth;addEventListener('resize',()=>{if(innerWidth===lw)return;lw=innerWidth;clearTimeout(rt);rt=setTimeout(()=>{const r=document.getElementById('mathsRoot');if(r)wideMaths(r)},150)},{passive:true})}
 function typeset(el){
   if(!self.renderMathInElement)return;
   try{renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],macros:Object.assign({},MACROS),throwOnError:false,strict:'ignore',ignoredClasses:['mx-pick','mx-gen']})}catch(_){}
@@ -244,6 +288,7 @@ function onClick(e){
     const f=root.querySelector('.mx-q');if(f)f.scrollIntoView({block:'start',behavior:still()?'auto':'smooth'});
     if(self.announce)announce(set.length+' questions generated.')});return}
   const card=t.closest('.mx-q');if(!card)return;const id=card.dataset.id;
+  if(t.classList.contains('mx-try')){tryIt(id);return}
   if(t.classList.contains('mx-done')||t.classList.contains('mx-flag'))pop(t);
   if(t.classList.contains('mx-done')){setMark(id,1,!done(id));card.classList.toggle('done',done(id));t.setAttribute('aria-pressed',String(done(id)));refreshTabs();
     // ticked off while practising: it leaves the list
@@ -285,7 +330,7 @@ function setTip(v){tip=v;const b=$('mxInfo'),s=$('mxTip');if(b)b.setAttribute('a
 function onKey(e){
   if(typeof SET==='undefined'||SET.view!=='maths'||!root||!Q||open||e.ctrlKey||e.metaKey||e.altKey)return;
   const el=e.target;if(el&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))return;
-  if(document.querySelector('.modal:not([hidden])'))return; // a dialog is open
+  if(document.querySelector('.modal:not([hidden])')||(self.MathsPad&&MathsPad.isOpen()))return; // a dialog is open
   const k=e.key.toLowerCase(),qs=[...root.querySelectorAll('.mx-list .mx-q')];
   if(k==='g'&&tab==='pick'){const b=$('mxGo');if(b&&!b.disabled){e.preventDefault();b.click()}return}
   if(!qs.length)return;
@@ -295,7 +340,12 @@ function onKey(e){
 }
 function focusQ(qs,i){const q=qs[i];if(!q)return;qs.forEach(x=>x.classList.toggle('mx-cur',x===q));q.tabIndex=-1;q.focus({preventScroll:true});q.scrollIntoView({block:'start',behavior:still()?'auto':'smooth'})}
 
-self.MathsApp={
+// the try-it pad (js/maths/pad.js, loaded on first use): the question on top, a page to work on below
+const hasInk=id=>{try{return !!localStorage.getItem('essayRecall2.mathsInk.'+id)}catch(_){return false}};
+function tryIt(id){const q=byId.get(id);if(!q)return;
+  const b=root&&root.querySelector('.mx-q[data-id="'+id+'"] .mx-body');
+  lazyScript('js/maths/pad.js').then(()=>MathsPad.open(q,b?b.innerHTML:q.body)).catch(e=>{if(self.toast)toast('Couldn’t open the pad (offline?)')})}
+self.MathsApp={_inked:id=>{const b=root&&root.querySelector('.mx-q[data-id="'+id+'"] .mx-try');if(b)b.classList.toggle('inked',hasInk(id))},
   show(el){
     root=el;
     if(!root._mx){root._mx=1;root.addEventListener('click',onClick);root.addEventListener('change',onChange);root.addEventListener('input',onInput);

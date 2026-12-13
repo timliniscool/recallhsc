@@ -38,13 +38,11 @@ test('reveal: a page grows from the control tapped, a key or Back sweeps; Settin
   await page.setViewportSize({width:1180,height:820});await openApp(page);await watch(page);
   // tapped: a circle from the tap point
   await page.locator('#btnSide').click();await page.locator('.side .nav[data-view=stats]').click();
-  await expect.poll(()=>seen(page)).toContain('page.fx-wipe');
-  expect(await page.evaluate(()=>{const p=document.querySelector('#viewStats .page');return[p.style.getPropertyValue('--fx-r')!=='',getComputedStyle(p).animationName]})).toEqual([true,'fxCircle']);
-  // no tap (the browser's Back): a sweep
-  await page.waitForTimeout(950);await page.goBack();await expect(page.locator('body')).toHaveClass(/view-mem/);
-  await expect.poll(()=>seen(page)).toContain('center.fx-sweep');
-  // and it settles: the clip comes off when it's done (no lingering clip-path on the page)
-  await expect(page.locator('#viewMem .center.fx-done')).toHaveCount(1);
+  // a page change is a calm crossfade (js/boot.js): the old page lifts away, the new one rises in; no wipe or sweep
+  expect(await page.evaluate(()=>[document.querySelector('#viewMem').classList.contains('view-leaving'),getComputedStyle(document.querySelector('#viewStats .page')).animationName])).toEqual([true,'viewIn']);
+  await expect(page.locator('main.view.view-leaving')).toHaveCount(0); // gone once it has faded
+  await page.goBack();await expect(page.locator('body')).toHaveClass(/view-mem/);
+  // and it settles: no lingering clip-path on the page
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewMem .center')).clipPath)).toBe('none');
   // Settings (a sheet) and the outline (from the strip tap)
   await page.locator('#btnSide').click();await page.locator('#btnSettings').click();await expect(page.locator('#setModal')).toBeVisible();
@@ -101,7 +99,7 @@ test('lighter visuals: each effect becomes a fade; reduced motion: none of them'
   await page.setViewportSize({width:1180,height:820});await openApp(page,{seed:{settings:{lite:true}}});await watch(page);
   expect(await page.evaluate(()=>FX.mode())).toBe('fade');
   await page.locator('#btnSide').click();await page.locator('.side .nav[data-view=stats]').click();
-  await expect.poll(()=>seen(page)).toContain('page.fx-fadein');
+  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewStats .page')).animationName)).toBe('viewIn');
   await page.locator('#btnToMem').click();
   await pass(page);await page.keyboard.press('Enter');
   expect(await page.evaluate(()=>{const c=document.querySelector('.fx-dust');return c&&c.classList.contains('fade')})).toBe(true);

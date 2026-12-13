@@ -211,3 +211,29 @@ test('switching Maths off while it loads stops the loading; an error offers Retr
     expect(await page.evaluate(()=>AddonLoad.state('maths'))).toBe(null)});
 });
 });
+
+test('Try: a pad to work the question out by hand; ink kept per question; undo, clear, Esc',async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await open(page);await page.locator('.maths-nav').click();await page.locator('#mxGo').click();
+  const q=page.locator('.mx-q').first(),id=await q.getAttribute('data-id');
+  await q.locator('.mx-try').click();
+  const pad=page.locator('.mx-pad');await expect(pad).toBeVisible();
+  await expect(pad.locator('.mx-pad-qb .katex').first()).toBeVisible(); // the question, typeset, pinned on top
+  const draw=async(sel,y)=>{const b=await pad.locator(sel).boundingBox();await page.mouse.move(b.x+40,b.y+y);await page.mouse.down();await page.mouse.move(b.x+120,b.y+y+20,{steps:6});await page.mouse.up()};
+  await draw('.mx-pad-page canvas',60);       // on the page
+  await draw('.mx-pad-q canvas',20);          // on the question itself
+  const saved=()=>page.evaluate(id=>JSON.parse(localStorage.getItem('essayRecall2.mathsInk.'+id)||'null'),id);
+  await expect.poll(async()=>{const s=await saved();return s&&[s.q.length,s.w.length]}).toEqual([1,1]);
+  await pad.locator('[data-pad="undo"]').click();
+  await expect.poll(async()=>((await saved())||{q:[1]}).q.length).toBe(0);
+  await pad.locator('[data-pad="erase"]').click();await draw('.mx-pad-page canvas',70); // the eraser takes the stroke
+  await expect.poll(saved).toBe(null);
+  await pad.locator('[data-pad="undo"]').click();                                     // and undo brings it back
+  await expect.poll(async()=>((await saved())||{w:[]}).w.length).toBe(1);
+  await page.keyboard.press('Escape');await expect(pad).toHaveCount(0);
+  await expect(q.locator('.mx-try')).toHaveClass(/inked/);
+  // opens again with the ink; Clear empties it
+  await q.locator('.mx-try').click();await page.locator('[data-pad="clear"]').click();await page.locator('[data-pad="close"]').click();
+  await expect.poll(saved).toBe(null);
+  await expect(q.locator('.mx-try')).not.toHaveClass(/inked/);
+});

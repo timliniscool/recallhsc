@@ -87,8 +87,8 @@ test('views and sheets move; lighter visuals keep the motion, reduced motion rem
   await page.addInitScript(()=>{window.__FX2_OFF=1}); // the core effects alone (the Medium/High extras replace some of them; tests/e2e/graphics.spec.cjs)
   await page.setViewportSize({width:1280,height:800});await openApp(page);
   await page.evaluate(()=>setView('stats'));
-  // (the page change itself is a clip-path sweep now, js/fx.js; no tap here, so a sweep rather than a circle)
-  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewStats .page')).animationName)).toBe('fxSweep');
+  // the page change is a crossfade (js/boot.js): the new page rises in
+  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#viewStats .page')).animationName)).toBe('viewIn');
   await page.evaluate(()=>setView('mem'));
   await page.evaluate(()=>openPalette());
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('.sheet.cmdk')).animationName)).toBe('rise');

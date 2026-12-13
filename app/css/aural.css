@@ -2,7 +2,7 @@
    Same system as the rest of the site (app.css): the Stats page's typographic layout, hairlines, one accent, white
    score cards, 44 px targets on touch. */
 body.view-aural #viewAural{display:block}
-body.view-aural #viewAural .page{animation:viewIn var(--dur-3,.3s) var(--ease-out,ease-out)}
+body.view-aural #viewAural .page{animation:viewIn var(--dur-3,.18s) var(--ease-out,ease-out)}
 body.view-aural .mem-item{display:none}
 .au .ptabs{margin:28px 0 20px}
 .au .btn{min-height:44px}

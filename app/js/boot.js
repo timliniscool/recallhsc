@@ -19,11 +19,19 @@ function route(h){
 function setView(v,opt){
 if(!viewOk(v))v='mem';
 const was=SET.view;
+// the page we're leaving stays on screen, pinned where it is, while it fades and lifts away (css: .view-leaving); the
+// new one rises in under it, so there's never a blank frame
+const leaving=was!==v&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&[...document.querySelectorAll('main.view')].find(m=>getComputedStyle(m).display!=='none');
 SET.view=v;saveSettings();
 document.body.classList.toggle('guide',v==='guide');
 for(const k of VIEWS)document.body.classList.toggle('view-'+k,v===k);
 if(self.Shell)Shell.sync();
-if(self.FX)FX.view(v,was); // the new page wipes in from the control that was tapped (js/fx.js)
+if(leaving&&leaving.isConnected&&getComputedStyle(leaving).display==='none'){ // only a page that really went away
+  const r=leaving.getBoundingClientRect();clearTimeout(leaving._lv);
+  Object.assign(leaving.style,{top:r.top+'px',left:r.left+'px',width:r.width+'px',height:Math.max(0,innerHeight-r.top)+'px'});
+  leaving.classList.add('view-leaving');
+  leaving._lv=setTimeout(()=>{leaving.classList.remove('view-leaving');leaving.style.top=leaving.style.left=leaving.style.width=leaving.style.height=''},140);
+}
 if(!(opt&&opt.history===false)){
   const want=v==='mem'?'':location.hash.startsWith('#'+v+'/')?location.hash:'#'+v; // a page's own part stays
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
