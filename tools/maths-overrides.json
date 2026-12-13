@@ -1,4 +1,15 @@
 {
-  "_": "Hand corrections applied by tools/maths-bank.cjs after reading the books: question id -> fields to set (level, topic, subtopic, oos, course). A note is for people only.",
-  "5f0732e634ca": {"level": 6, "note": "integral of sqrt(tan x): the user rates it level 6"}
+ "_": "Hand corrections applied by tools/maths-bank.cjs after reading the books: question id -> fields to set (level, topic, subtopic, oos, course), or drop: true to leave the question out. A note is for people only.",
+ "5f0732e634ca": {
+  "level": 6,
+  "note": "integral of sqrt(tan x): the user rates it level 6"
+ },
+ "f256ab707a9a": {
+  "drop": true,
+  "note": "Fermat's Last Theorem posed as a 'trivial proof' exercise (Mastering Ext 2, Ex 1B Challenge 6): a joke question"
+ },
+ "cff8112f1882": {
+  "drop": true,
+  "note": "NSW X2 #390: an English-essay-style prompt ('To what extent has your perspective of proof been shaped...'), a joke question"
+ }
 }

@@ -213,7 +213,7 @@ function build(dir,out,trialDir){
   const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};
   let applied=0;
   for(const[c,list]of Object.entries(byCourse))for(let i=list.length-1;i>=0;i--){const o=ov[list[i].id];if(!o)continue;
-    const{note,...set}=o;Object.assign(list[i],set);applied++;
+    const{note,drop,...set}=o;applied++;if(drop){list.splice(i,1);continue}Object.assign(list[i],set);
     if(set.course&&set.course!==c){(byCourse[set.course]=byCourse[set.course]||[]).push(list[i]);list.splice(i,1)}}
   if(Object.keys(ov).length)console.log('overrides: '+applied+' of '+Object.keys(ov).filter(k=>k[0]!=='_').length+' applied');
   for(const[c,list]of Object.entries(byCourse)){
