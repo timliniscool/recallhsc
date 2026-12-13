@@ -1,0 +1,357 @@
+{
+ "source": "Seven Nights: Extension Mathematics",
+ "set": "extra",
+ "questions": [
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 1,
+   "oos": false,
+   "ref": "Q1 (Combinatorics Review Q1)",
+   "body": "A four-person team is to be chosen at random from nine women and seven men. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">In how many ways can the team be chosen?</li><li class=\"mq-l\" data-l=\"(b)\">What is the probability that the team will consist of 4 men?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 5,
+   "oos": true,
+   "ref": "Q2 (Combinatorics Review Q2)",
+   "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Show that there are $\\binom{15}{5}$ ways to distribute 10 identical pineapples between 6 people.</li><li class=\"mq-l\" data-l=\"(b)\">Hence, by considering the number of ways that 5 people can share up to 10 identical pineapples, prove using a combinatorial argument that \\[\\sum_{n=4}^{14}\\binom{n}{4}=\\binom{15}{5}.\\]</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q4 (Combinatorics Review Q4)",
+   "body": "Briar Hawks is the men’s varsity ice hockey team at Briar University. The team has 12 players that make up four forward lines (3 players each) and 6 players that make up the three defensive lines (2 players each). The forward and defensive lines rotate time on the ice during the game. (Note defensive players and offensive players never swap roles.) <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">In how many ways can the three defensive lines be made?</li><li class=\"mq-l\" data-l=\"(b)\">How many player combinations are possible on the ice?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q5 (Combinatorics Review Q5)",
+   "body": "The letters of the word REORDER are arranged randomly in a line. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Use a combinatorial argument to explain why \\[\\binom{7}{3}\\binom{4}{2}\\binom{2}{1}\\binom{1}{1}=\\binom{7}{1}\\binom{6}{1}\\binom{5}{2}\\binom{3}{3}.\\]</li><li class=\"mq-l\" data-l=\"(b)\">Hence, or otherwise, find the probability that a random rearrangement has all the consonants grouped together.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 1,
+   "oos": false,
+   "ref": "Q7 (Combinatorics Review Q7)",
+   "body": "An employer wishes to hire three people to form a new team. There are ten applicants, four of whom are women and six of whom are men. How many different teams can be created if at least two members are women?"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Permutations and arrangements",
+   "level": 3,
+   "oos": false,
+   "ref": "Q11 (Combinatorics Review Q11)",
+   "body": "The letters of the word DUMBWAITERS are arranged randomly. Find the probability that: <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">the word WEIRD appears in the arrangement so that the letters are both in order and all together, for example TUMBWEIRDAS;</li><li class=\"mq-l\" data-l=\"(b)\">the letters of the word WEIRD appear in the arrangement so that the letters are in order but not all together, for example UWTMEABIRDS.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Permutations and arrangements",
+   "level": 3,
+   "oos": false,
+   "ref": "Q12 (Combinatorics Review Q12)",
+   "body": "Ten people arrive to eat at a restaurant. The only seating available for them is at two circular tables, one that seats six people and another that seats four. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Using these tables, how many different seating arrangements are there for the ten people?</li><li class=\"mq-l\" data-l=\"(b)\">Assuming that the seating arrangement is random, what is the probability that a particular couple will be seated at the same table?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q13 (Combinatorics Review Q13)",
+   "body": "A Maths club has $2n$ members, half of which are male and half female. A Pi Day committee is made up of 3 members of this club. By considering all different combinations for this committee, show that \\[n\\binom{n}{2}+\\binom{n}{3}=\\frac{1}{2}\\binom{2n}{3},\\] where $n \\ge 3$."
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q14 (Combinatorics Review Q14)",
+   "body": "A standard pack of 52 cards consists of 13 cards from each of the four suits: Spades, Hearts, Clubs and Diamonds. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">In how many ways can six cards be selected without replacement so that exactly two are Spades and four are Clubs?</li><li class=\"mq-l\" data-l=\"(b)\">In how many ways can six cards be selected without replacement if at least five cards must be of the same suit?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Permutations and arrangements",
+   "level": 3,
+   "oos": false,
+   "ref": "Q15 (Combinatorics Review Q15)",
+   "body": "The eleven letters of the word EXAMINATION are written on eleven separate pieces of A5 paper. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Find the number of arrangements that can be made using these eleven letters.</li><li class=\"mq-l\" data-l=\"(b)\">Find the probability that the four-letter word EXAM will appear in one of these eleven-letter arrangements.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 4,
+   "oos": false,
+   "ref": "Q16 (Cambridge Year 11 Ext 1 Ex 17E Q25(a)(i),(b),(d))",
+   "body": "A $6 \\times 4$ grid has $A$ in the top-left corner and $B$ in the bottom-right corner. Walk along grid edges only downwards or to the right. A single move follows one side of a small square, so every route from $A$ to $B$ has ten moves. [Diagram: a grid with 6 squares across and 4 squares down, A at top-left, B at bottom-right.] <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Find how many different routes are possible without restriction.</li><li class=\"mq-l\" data-l=\"(b)\">Every route must pass through exactly one of the five points reached after four moves. Use this observation to prove that \\[\\binom{10}{4}=\\binom{4}{0}\\binom{6}{4}+\\binom{4}{1}\\binom{6}{3}+\\binom{4}{2}\\binom{6}{2}+\\binom{4}{3}\\binom{6}{1}+\\binom{4}{4}\\binom{6}{0}.\\]</li><li class=\"mq-l\" data-l=\"(c)\">Draw a similar $6 \\times 6$ grid and use the same idea to prove that \\[\\binom{12}{6}=\\binom{6}{0}^2+\\binom{6}{1}^2+\\binom{6}{2}^2+\\binom{6}{3}^2+\\binom{6}{4}^2+\\binom{6}{5}^2+\\binom{6}{6}^2.\\]</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q17 (Cambridge Year 11 Ext 1 Ex 17C Q18)",
+   "body": "Eight people are to form two queues of four. In how many ways can this be done if: <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">there are no restrictions;</li><li class=\"mq-l\" data-l=\"(b)\">Jim will only stand in the left-hand queue;</li><li class=\"mq-l\" data-l=\"(c)\">Sean and Liam must stand in the same queue?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Permutations and arrangements",
+   "level": 3,
+   "oos": false,
+   "ref": "Q18 (Cambridge Year 11 Ext 1 Ex 17D Q13)",
+   "body": "How many five-letter words can be formed by using the letters of: <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">the word STRESS?</li><li class=\"mq-l\" data-l=\"(b)\">the word BANANA?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 3,
+   "oos": false,
+   "ref": "Q19 (Cambridge Year 11 Ext 1 Ex 17E Q22)",
+   "body": "Nine players are to be divided into two teams of four and one umpire. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">In how many ways can the teams be formed?</li><li class=\"mq-l\" data-l=\"(b)\">If two particular people cannot be on the same team, how many different combinations are possible?</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 4,
+   "oos": false,
+   "ref": "Q20 (Cambridge Year 11 Ext 1 Ex 17F Q24)",
+   "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Five diners in a restaurant choose randomly from a menu featuring five main courses. Find the probability that exactly one of the main courses is not chosen by any of the diners.</li><li class=\"mq-l\" data-l=\"(b)\">Repeat the question if there are $n$ diners and a choice of $n$ main courses ($n \\ge 2$).</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Introduction to vectors",
+   "subtopic": "Geometric proofs with vectors",
+   "level": 3,
+   "oos": false,
+   "ref": "Q22 (Cambridge Year 12 Ext 1 Ex 9A Q16)",
+   "body": "Suppose that $WXYZ$ is a quadrilateral, and that $P$, $Q$, $R$ are the midpoints of $WX$, $YZ$, $PQ$ respectively. Let $\\overrightarrow{RW}=\\mathbf{w}$, $\\overrightarrow{RX}=\\mathbf{x}$, $\\overrightarrow{RY}=\\mathbf{y}$ and $\\overrightarrow{RZ}=\\mathbf{z}$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Write $\\overrightarrow{WX}$, and then $\\overrightarrow{WP}$, in terms of $\\mathbf{w}$ and $\\mathbf{x}$.</li><li class=\"mq-l\" data-l=\"(b)\">Find $\\overrightarrow{RP}$ in terms of $\\mathbf{w}$ and $\\mathbf{x}$.</li><li class=\"mq-l\" data-l=\"(c)\">Find $\\overrightarrow{RQ}$ in terms of $\\mathbf{y}$ and $\\mathbf{z}$.</li><li class=\"mq-l\" data-l=\"(d)\">Deduce that $\\mathbf{w}+\\mathbf{x}+\\mathbf{y}+\\mathbf{z}=\\mathbf{0}$.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Introduction to vectors",
+   "subtopic": "Vectors in two dimensions",
+   "level": 4,
+   "oos": false,
+   "ref": "Q23 (Cambridge Year 12 Ext 1 Ex 9C Q20)",
+   "body": "A triangle $APB$ has area 10 square units. Suppose that $\\overrightarrow{PA}=\\begin{pmatrix}3\\\\1\\end{pmatrix}$, $\\overrightarrow{PB}=\\begin{pmatrix}a\\\\b\\end{pmatrix}$ and $|\\overrightarrow{PB}|=4\\sqrt{5}$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Show that $3a+b=20$ or $3a+b=-20$.</li><li class=\"mq-l\" data-l=\"(b)\">Hence find all the possibilities for $\\overrightarrow{PB}$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Further work with vectors",
+   "subtopic": "Vectors in three dimensions",
+   "level": 3,
+   "oos": false,
+   "ref": "Q24 (Cambridge Year 12 Ext 1 Ex 9F Q16)",
+   "body": "The vertices of a triangular pyramid $ABCD$ are $A(5, 3, 9)$, $B(6, 11, 23)$, $C(8, 9, 24)$ and $D(10, 14, 21)$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Find $\\angle CBD$.</li><li class=\"mq-l\" data-l=\"(b)\">Show that $AB$ is perpendicular to both $BC$ and $BD$.</li><li class=\"mq-l\" data-l=\"(c)\">Calculate the volume of the triangular pyramid.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Further work with vectors",
+   "subtopic": "Vector equations of lines",
+   "level": 3,
+   "oos": false,
+   "ref": "Q25 (Cambridge Year 12 Ext 1 Ex 9G Q18(b))",
+   "body": "Use projections to find the perpendicular distance from $P=(0,0,3)$ to the line through $A=(1,2,1)$ and $B=(4,0,0)$."
+  },
+  {
+   "course": "mx1",
+   "topic": "Proof by mathematical induction",
+   "subtopic": "Induction with series",
+   "level": 2,
+   "oos": false,
+   "ref": "Q26 (Cambridge Year 12 Ext 1 Ex 2A Q6)",
+   "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Suppose that the statement $1+3+5+\\cdots+(2n-1)=n^2+2$ is true for the positive integer $n=k$. Prove that it is also true for $n=k+1$.</li><li class=\"mq-l\" data-l=\"(b)\">Explain why we cannot conclude that the statement is true for all integers $n \\ge 1$.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Proof by mathematical induction",
+   "subtopic": "Induction with series",
+   "level": 3,
+   "oos": false,
+   "ref": "Q27 (Cambridge Year 12 Ext 1 Ex 2A Q11(c))",
+   "body": "Prove by mathematical induction that for all positive integers $n$, \\[\\sum_{r=1}^{n} r^2 2^r=(n^2-2n+3)2^{n+1}-6.\\]"
+  },
+  {
+   "course": "mx1",
+   "topic": "Proof by mathematical induction",
+   "subtopic": "Induction with divisibility",
+   "level": 3,
+   "oos": false,
+   "ref": "Q28 (Cambridge Year 12 Ext 1 Ex 2B Q4(c))",
+   "body": "Prove by mathematical induction that $9(9^n-1)-8n$ is divisible by 64 for all integers $n \\ge 0$."
+  },
+  {
+   "course": "mx2",
+   "topic": "The nature of proof",
+   "subtopic": "The language of proof",
+   "level": 2,
+   "oos": false,
+   "ref": "Q29 (Cambridge Ext 2 Ex 2A Q11)",
+   "body": "Consider this statement: “If either Anna or Bryan passed the exam, then either Anna and Chris both passed or Bryan and Chris both passed. The statement is known to be false. Determine whether Chris passed or failed."
+  },
+  {
+   "course": "mx2",
+   "topic": "The nature of proof",
+   "subtopic": "The language of proof",
+   "level": 2,
+   "oos": false,
+   "ref": "Q30 (Cambridge Ext 2 Ex 2B Q8(c),(d))",
+   "body": "Write down the negation of each statement. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">$\\forall m \\in \\mathbb{Z}\\ \\exists n \\in \\mathbb{Z}$ such that $m+n=20$.</li><li class=\"mq-l\" data-l=\"(b)\">$\\exists \\theta \\in \\mathbb{R}$ such that $\\forall k \\in \\mathbb{Z},\\ \\sin\\theta \\le 1+k^2$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "The nature of proof",
+   "subtopic": "Proofs involving integers",
+   "level": 3,
+   "oos": false,
+   "ref": "Q31 (Cambridge Ext 2 Ex 2C Q17)",
+   "body": "Let $N=10x+y$, where $N, x, y \\in \\mathbb{Z}^+$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Prove that if $N$ is divisible by 13, then $x+4y$ is also divisible by 13.</li><li class=\"mq-l\" data-l=\"(b)\">Prove that the converse of part (a) is true.</li><li class=\"mq-l\" data-l=\"(c)\">Combine (a) and (b) into an “if and only if statement using mathematical symbols.</li><li class=\"mq-l\" data-l=\"(d)\">Use part (a) recursively to show that 8112 is divisible by 13.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "The nature of proof",
+   "subtopic": "Proof by contradiction",
+   "level": 3,
+   "oos": false,
+   "ref": "Q32 (Cambridge Ext 2 Ex 2D Q10)",
+   "body": "Prove by contradiction that if $n \\in \\mathbb{Z}^+$ then $\\sqrt{4n-2}$ is irrational."
+  },
+  {
+   "course": "mx2",
+   "topic": "Introduction to complex numbers",
+   "subtopic": "Complex numbers as vectors",
+   "level": 3,
+   "oos": false,
+   "ref": "Q33 (Cambridge Ext 2 Ex 1F Q15)",
+   "body": "The complex number $w$ satisfies $|w|=10$ and $0 \\le \\operatorname{Arg} w \\le \\frac{\\pi}{2}$, and the complex number $z$ is specified by $z=3+4i+w$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Sketch the graph of $z=3+4i+w$.</li><li class=\"mq-l\" data-l=\"(b)\">Use your sketch to determine the maximum value of $|z|$.</li><li class=\"mq-l\" data-l=\"(c)\">What is the value of $z$ for which this maximum occurs?</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 3,
+   "oos": false,
+   "ref": "Q34 (Cambridge Ext 2 Ex 1D Q12)",
+   "body": "Isosceles triangle $ABC$ has vertices $A(1,0)$, $B(3,0)$ and $C(2,2)$. This triangle is enlarged and rotated, in both cases with centre the origin. The result is $\\triangle PQR \\sim \\triangle ABC$ with vertex $Q$ at $C$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Draw the situation in the complex plane.</li><li class=\"mq-l\" data-l=\"(b)\">Find the enlargement factor and angle of rotation.</li><li class=\"mq-l\" data-l=\"(c)\">Find the coordinates of $P$ and $R$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Q35 (Cambridge Ext 2 Ex 1F Q6(e),(f))",
+   "body": "In each case sketch (i) the intersection and (ii) the union of the given pair of regions. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">$|z-1-i| \\le 2$, $0 \\le \\arg(z-1-i) \\le \\frac{\\pi}{4}$.</li><li class=\"mq-l\" data-l=\"(b)\">$|z| \\le 1$ and $0 \\le \\arg(z+1) \\le \\frac{\\pi}{4}$.</li></ol> Indicate all excluded points and included or excluded boundaries."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Q36 (Cambridge Ext 2 Ex 1F Q10(c),(e))",
+   "body": "Sketch the arcs of circles specified by the following equations, showing the centre and radius in each case. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">$\\arg\\left(\\dfrac{z-i}{z+i}\\right)=\\dfrac{\\pi}{4}$.</li><li class=\"mq-l\" data-l=\"(b)\">$\\arg\\left(\\dfrac{z-2i}{z+2i}\\right)=\\dfrac{\\pi}{6}$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Q37 (Cambridge Ext 2 Ex 3A Q12)",
+   "body": "Let $P(z)=z^8-\\frac{5}{2}z^4+1$. Suppose that $w$ is a root of $P(z)=0$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Show that $iw$ and $\\frac{1}{w}$ are also roots of $P(z)=0$.</li><li class=\"mq-l\" data-l=\"(b)\">Find one of the roots of $P(z)=0$ in exact form.</li><li class=\"mq-l\" data-l=\"(c)\">Hence find all the roots of $P(z)=0$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 5,
+   "oos": false,
+   "ref": "Q38 (Cambridge Ext 2 Ex 3C Q9)",
+   "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Use de Moivre's theorem to show that $\\sin 5\\theta=16\\sin^5\\theta-20\\sin^3\\theta+5\\sin\\theta$.</li><li class=\"mq-l\" data-l=\"(b)\">Hence show that $16x^5-20x^3+5x-1=0$ has roots $1, \\sin\\frac{\\pi}{10}, \\sin\\frac{9\\pi}{10}, \\sin\\frac{13\\pi}{10}, \\sin\\frac{17\\pi}{10}$.</li><li class=\"mq-l\" data-l=\"(c)\">By equating coefficients, or otherwise, find $b, c$ for which $16x^4+16x^3-4x^2-4x+1=(4x^2+bx+c)^2$.</li><li class=\"mq-l\" data-l=\"(d)\">Hence explain why $16x^4+16x^3-4x^2-4x+1=0$ has two double roots.</li><li class=\"mq-l\" data-l=\"(e)\">Use part (b) to show that the quartic in part (d) has roots $\\sin\\frac{\\pi}{10}, \\sin\\frac{9\\pi}{10}, \\sin\\frac{13\\pi}{10}, \\sin\\frac{17\\pi}{10}$. Does this contradict the assertion that the equation has two double roots?</li><li class=\"mq-l\" data-l=\"(f)\">Hence find exact values for $\\sin\\frac{\\pi}{10}$ and $\\sin\\frac{3\\pi}{10}$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 5,
+   "oos": false,
+   "ref": "Q39 (Cambridge Ext 2 Ex 3D Q8)",
+   "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Find the seven seventh roots of unity.</li><li class=\"mq-l\" data-l=\"(b)\">By considering the sum of the roots, show that $\\cos\\frac{2\\pi}{7}+\\cos\\frac{4\\pi}{7}+\\cos\\frac{6\\pi}{7}=-\\frac{1}{2}$.</li><li class=\"mq-l\" data-l=\"(c)\">Write $z^7-1$ as a product of one linear and three quadratic factors, all with real coefficients.</li><li class=\"mq-l\" data-l=\"(d)\">If $\\alpha$ is the complex seventh root of unity with the least positive principal argument, show that $\\alpha^2, \\alpha^3, \\alpha^4, \\alpha^5, \\alpha^6$ are the other five complex roots.</li><li class=\"mq-l\" data-l=\"(e)\">A certain cubic equation has roots $\\alpha+\\alpha^6$, $\\alpha^2+\\alpha^5$ and $\\alpha^3+\\alpha^4$. Use the relationships between the roots and coefficients to show that the equation is $x^3+x^2-2x-1=0$.</li></ol>"
+  },
+  {
+   "course": "mx1",
+   "topic": "Permutations and combinations",
+   "subtopic": "Combinations",
+   "level": 5,
+   "oos": true,
+   "ref": "Q40 (Cambridge Year 11 Ext 1 Ex 17E Q26 (Enrichment))",
+   "body": "A piece of art receives an integer mark from zero to 100 for each of the categories design, technique and originality. In how many ways is it possible to score a total mark of 200?"
+  },
+  {
+   "course": "mx1",
+   "topic": "Proof by mathematical induction",
+   "subtopic": "Induction with series",
+   "level": 3,
+   "oos": false,
+   "ref": "Q45 (Mastering Ext 1 Ex 1A Q10(a))",
+   "body": "Prove by mathematical induction that for all integers $n \\ge 1$, \\[\\sum_{r=1}^{n}(r^2+1)\\,r!=n\\,(n+1)!.\\]"
+  },
+  {
+   "course": "mx1",
+   "topic": "Proof by mathematical induction",
+   "subtopic": "Further induction proofs",
+   "level": 3,
+   "oos": false,
+   "ref": "Q46 (Mastering Ext 1 Ex 1A Q11(c))",
+   "body": "Use mathematical induction to prove that \\[\\left(1-\\frac{1}{2^2}\\right)\\left(1-\\frac{1}{3^2}\\right)\\left(1-\\frac{1}{4^2}\\right)\\cdots\\left(1-\\frac{1}{n^2}\\right)=\\frac{n+1}{2n},\\quad n \\ge 2.\\]"
+  },
+  {
+   "course": "mx1",
+   "topic": "Introduction to vectors",
+   "subtopic": "Geometric proofs with vectors",
+   "level": 3,
+   "oos": false,
+   "ref": "Q50 (Mastering Ext 1 Ex 2F Q21)",
+   "body": "Let $\\mathbf{x}$ and $\\mathbf{y}$ be two non-zero vectors. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Prove that $\\mathbf{x}\\cdot\\mathbf{y}=\\dfrac{1}{4}\\left(|\\mathbf{x}+\\mathbf{y}|^2-|\\mathbf{x}-\\mathbf{y}|^2\\right)$.</li><li class=\"mq-l\" data-l=\"(b)\">Consider the parallelogram traced out by the two vectors. Use the identity above to show that if its diagonals are of equal length, the parallelogram is a rectangle.</li><li class=\"mq-l\" data-l=\"(c)\">Prove the converse: if the parallelogram is a rectangle, its diagonals are of equal length.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 3,
+   "oos": false,
+   "ref": "Q56 (Mastering Ext 2 Ex 2D Q13)",
+   "body": "Let $A$ and $B$ represent the complex numbers $2i$ and $4+6i$ respectively. Suppose $AB$ is one side of a square $ABCD$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Draw the two possible scenarios.</li><li class=\"mq-l\" data-l=\"(b)\">Find the complex numbers representing $C$ and $D$ for both scenarios.</li><li class=\"mq-l\" data-l=\"(c)\">Find the complex numbers representing $C$ and $D$ if $AB$ is instead a diagonal of the square.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Q58 (Mastering Ext 2 Ex 2E Q17)",
+   "body": "Find and sketch the locus of $z$ if \\[\\left|1+\\frac{1}{z}\\right| \\le 1.\\]"
+  }
+ ]
+}
