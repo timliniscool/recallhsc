@@ -90,6 +90,7 @@ test('H3 and Integration Bee: courses on their own in the Course dropdown, with 
   await expect(page.locator('.mx-opt:has(input[data-ll="6"]) .mx-desc')).toHaveText('Olympiad');
   await page.locator('input[data-ll="1"]').uncheck();await page.locator('#mxDone').click();
   await expect(page.locator('.mx-left')).toContainText('5 available');
+  for(let i=0;i<4;i++)await page.locator('#mxPlus').click(); // from 1 to 5
   await page.locator('#mxGo').click();
   await expect(page.locator('.mx-q')).toHaveCount(5);
   await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^MIT Integration Bee 2015, Qualifier Q\d$/);
