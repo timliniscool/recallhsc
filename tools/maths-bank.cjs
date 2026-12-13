@@ -227,6 +227,7 @@ if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier'));
+  // the trial-paper set (training/math/btier) is left out until its formatting is redone: pass its folder to include it
+  const r=build(dir,out,a[2]||null);
   if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }
