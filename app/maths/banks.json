@@ -48,7 +48,7 @@
   {
    "file": "bank-ib.json",
    "course": "ib",
-   "count": 4648,
+   "count": 4638,
    "levels": {
     "1": "Beginner: a standard integral done with one technique (a substitution, by parts, partial fractions).",
     "2": "Beginner+: two techniques in a row, or a standard integral in disguise, as in school bee finals.",

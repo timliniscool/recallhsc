@@ -60,7 +60,11 @@ function build(ocr,fixes,out){
   for(const r of rows){
     let t=fix.has(r.crop)?fix.get(r.crop):r.latex;if(!t)continue;
     if(sus.has(r.crop)&&!fix.has(r.crop)){dropped++;continue} // flagged and not re-read: left out
-    t=t.replace(/\\mathrm\{(COS|SIN|TAN|LN|LOG|SEC|CSC|COT)\}/g,(m,c)=>'\\'+c.toLowerCase()).replace(/\\mathrm\{d\}/g,'d').replace(/\\,d\s*x/g,'\\,dx').replace(/\s+/g,' ').trim();
+    t=t.replace(/\\mathrm\{(cos|sin|tan|ln|log|sec|csc|cot|arccos|arcsin|arctan|sinh|cosh|tanh)\}/gi,(m,c)=>'\\'+c.toLowerCase())
+      .replace(/\\rfloor\s*(?:\\mathrm\{n\}|n)\s*(?=\(|\\left\()/g,'\\ln')            // ⌋n( : a misread ln(
+      .replace(/(?<![\\a-zA-Z])(Sin|Cos|Tan|Sec|Csc|Cot|Ln)(?=\s*[\(\^{\\])/g,c=>'\\'+c.toLowerCase());
+    if(/d\s*X\b/.test(t)||(/\bd\s*x\b/.test(t)&&/(?<![\\a-zA-Z])X(?![a-zA-Z])/.test(t)))t=t.replace(/d\s*X\b/g,"dx").replace(/(?<![\\a-zA-Z])X(?![a-zA-Z])/g,"x"); // a capital X misread for the variable x
+    t=t.replace(/\\mathrm\{d\}/g,'d').replace(/\\,d\s*x/g,'\\,dx').replace(/\s+/g,' ').trim();
     if(!ok(t)){dropped++;continue}
     const norm=r.file+'|'+t.replace(/\s|\\[,;!: ]|\\mathrm|\\left|\\right/g,'');
     if(seen.has(norm))continue;seen.add(norm); // an answer slide repeats its question
