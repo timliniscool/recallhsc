@@ -222,6 +222,10 @@ function build(dir,out,trialDir){
   // hand corrections (tools/maths-overrides.json): {id: {level, topic, subtopic, oos, course?}} — re-filing a question
   // never changes its id, so ticks and flags stay with it
   const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};
+  // difficulty grades (tools/maths-levels.json, {id: level}): every question graded against its course's level scale,
+  // because the books' own levels are uneven. Hand overrides below still win.
+  const lvFile=path.join(__dirname,'maths-levels.json'),lv=fs.existsSync(lvFile)?JSON.parse(fs.readFileSync(lvFile,'utf8')):{};
+  for(const list of Object.values(byCourse))for(const q of list)if(lv[q.id])q.level=lv[q.id];
   let applied=0;
   for(const[c,list]of Object.entries(byCourse))for(let i=list.length-1;i>=0;i--){const o=ov[list[i].id];if(!o)continue;
     const{note,drop,...set}=o;applied++;if(drop){list.splice(i,1);continue}Object.assign(list[i],set);
