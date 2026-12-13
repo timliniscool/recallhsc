@@ -79,7 +79,8 @@ function coursePop(){
 function levelPop(){
   const n=counts('l',q=>q.level);
   const L=levelText();
-  return popover('l','Level',[1,2,3,4,5,6].map(l=>row('data-ll',l,`Level ${l}${L[l]?`<span class="mx-desc">${esc(L[l])}</span>`:''}`,n.get(l)||0,!pick.l.length||pick.l.includes(l))).join(''));
+  return popover('l','Level',[1,2,3,4,5,6].map(l=>row('data-ll',l,`Level ${l}${L[l]?`<span class="mx-desc">${esc(L[l])}</span>`:''}`,n.get(l)||0,!pick.l.length||pick.l.includes(l))).join(''),
+    '<button type="button" class="mx-link" id="mxLAll"'+(pick.l.length?'':' disabled')+'>All levels</button>');
 }
 function topicPop(){
   const T=M.tree(Q,pick),n=counts('t',M.topicKey),ns=counts('t',M.subKey),names=new Map();
@@ -111,7 +112,9 @@ function pickHtml(){
   return '<div class="mx-pick">'+dd('c',courseLabel())+dd('t',off.t?'No topics':M.topicSummary(pick,T))+dd('l',off.l?'No levels':levelLabel())+'</div>'+
     `<div class="mx-gen"><div class="mx-step" role="group" aria-label="How many questions"><button type="button" class="mx-pm" id="mxMinus" aria-label="Fewer"${pick.n<=1?' disabled':''}>−</button><output id="mxN" aria-live="polite">${pick.n}</output><button type="button" class="mx-pm" id="mxPlus" aria-label="More"${pick.n>=50?' disabled':''}>+</button></div>`+
     `<button type="button" class="btn primary" id="mxGo"${n?'':' disabled'}>Generate</button><span class="mx-left" role="status">${n} available`+
-    (pick.t||a?'':' <button type="button" class="mx-info" aria-label="About out-of-syllabus questions" title="With all topics, out-of-syllabus questions can come up too, at half the usual chance. Choose their topic to get them every time.">i</button>')+'</span></div>';
+    (pick.t||a?'':' <span class="mx-infow"><button type="button" class="mx-info" id="mxInfo" aria-expanded="'+tip+'" aria-controls="mxTip" aria-label="About out-of-syllabus questions">i</button>'+
+      '<span class="mx-tip" id="mxTip" role="note"'+(tip?'':' hidden')+'>With all topics, out-of-syllabus questions can come up too, at half the usual chance. Choose their topic to get them every time.</span></span>')+'</span>'+
+    '<span class="mx-keys" aria-hidden="true"><kbd>G</kbd> generate · <kbd>J</kbd><kbd>K</kbd> move · <kbd>T</kbd> tick · <kbd>F</kbd> flag</span></div>';
 }
 
 /* ---------- the questions ---------- */
@@ -129,7 +132,7 @@ function qHtml(q,i){
 }
 function listHtml(list,empty){return list.length?'<div class="mx-list">'+list.map(qHtml).join('')+'</div>':`<p class="mx-empty">${empty}</p>`}
 // figures at their printed size (relative to the text): cut-outs are 200 dpi, SVGs are in points
-const PRINT=17/14.7; // the page's text (17px) against the book's (11pt)
+const PRINT=18/14.7; // the page's text (18px) against the book's (11pt)
 function sizeFigures(el){
   el.querySelectorAll('.mq-img img').forEach(img=>{
     const fit=()=>{if(!img.naturalWidth)return;const w=/\.webp$/.test(img.src)?img.naturalWidth*96/200:img.naturalWidth;img.style.width=Math.round(w*PRINT)+'px'};
@@ -166,12 +169,34 @@ function syncHash(){
   const a=M.alone(pick),sub=tab==='flag'?'flagged':tab==='done'?'ticked':a||'',want='#maths'+(sub?'/'+sub:'');
   if(location.hash!==want)try{history.replaceState(history.state,'',want)}catch(_){}
 }
+/* ---------- the header: course chips, Show source, how much of the selection is ticked off ---------- */
+let tip=false,fade=false,cur=-1;
+const SRC='essayRecall2.mathsSrc';
+let showSrc=(()=>{try{return localStorage.getItem(SRC)!=='0'}catch(_){return true}})();
+function chipsHtml(){
+  const a=M.alone(pick),hsc=allCourses(),al=aloneCourses();
+  const on=c=>a?a===c:!M.ALONE.includes(c)&&(!pick.c.length||pick.c.includes(c));
+  return '<div class="mx-chips" role="group" aria-label="Course">'+hsc.concat(al).map(c=>`<button type="button" class="mx-chip${M.ALONE.includes(c)?' alone':''}" data-chip="${c}" aria-pressed="${on(c)}">${esc(SHORT[c]||COURSE[c])}</button>`).join('')+
+    `<span class="mx-chips-sep"></span><button type="button" class="mx-chip mx-srcchip" id="mxSrc" aria-pressed="${showSrc}">Show source</button></div>`;
+}
+function progressHtml(){
+  let all=0,ticked=0;for(const q of Q)if(M.passes(q,pick,'',null)){all++;if(done(q.id))ticked++}
+  const r=all?ticked/all:0;
+  return `<div class="mx-prog"><div class="mx-bar" role="progressbar" aria-label="Ticked off in this selection" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${ticked}"><span style="transform:scaleX(${r.toFixed(4)})"></span></div>`+
+    `<span class="mx-prog-l">${ticked} of ${all} ticked off</span></div>`;
+}
+const EMPTY='<div class="mx-empty mx-hello"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M31 15H17l8 9-8 9h14"/></svg>'+
+  '<p class="mx-hello-h">Ready when you are</p><p>Choose a course, topics and levels, then <b>Generate</b>.<span class="mx-keys-i"> Or press <kbd>G</kbd>.</span></p></div>';
 function render(){
   if(!root||!Q)return;
   const fl=Q.filter(q=>flagged(q.id)),dn=Q.filter(q=>done(q.id));
   const tabs=[['pick','Practice'],['flag','Flagged ('+fl.length+')'],['done','Ticked off ('+dn.length+')']];
+  cur=-1;
+  root.classList.toggle('mx-nosrc',!showSrc);
   root.innerHTML='<header class="mx-head"><h2>Maths questions</h2><div class="mx-tabs" role="tablist">'+tabs.map(([k,l])=>`<button type="button" role="tab" class="mx-tab${tab===k?' on':''}" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')+'</div></header>'+
-    (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
+    '<div class="mx-pane'+(fade?' mx-fade':'')+'">'+
+    (tab==='pick'?chipsHtml()+progressHtml()+pickHtml()+(set.length?listHtml(set,''):EMPTY):tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'))+'</div>';
+  fade=false;
   root.querySelectorAll('input[data-mixed]').forEach(i=>{i.indeterminate=true});
   document.body.classList.toggle('mx-sheet',!!open);
   typeset(root);sizeFigures(root);wideMaths(root);syncHash();
@@ -200,7 +225,14 @@ function close(back){if(!open)return;const k=open;open=null;query='';redraw();if
 
 function onClick(e){
   const t=e.target.closest('button');if(!t||!root.contains(t))return;
-  if(t.dataset.tab){tab=t.dataset.tab;open=null;render();return}
+  if(t.dataset.tab){if(t.dataset.tab!==tab)fade=!still();tab=t.dataset.tab;open=null;tip=false;render();return}
+  if(t.dataset.chip){const c=t.dataset.chip;
+    if(M.ALONE.includes(c))M.setCourses(pick,M.alone(pick)===c?[]:[c]);
+    else{const nc=M.alone(pick)?[c]:toggleIn(pick.c,allCourses(),c);M.setCourses(pick,nc)}
+    redraw();return}
+  if(t.id==='mxSrc'){showSrc=!showSrc;try{localStorage.setItem(SRC,showSrc?'1':'0')}catch(_){}root.classList.toggle('mx-nosrc',!showSrc);t.setAttribute('aria-pressed',String(showSrc));return}
+  if(t.id==='mxInfo'){setTip(!tip);return}
+  if(t.id==='mxLAll'){pick.l=[];redraw();return}
   if(/^mxB[ctl]$/.test(t.id)){const k=t.id.slice(3);if(open===k){close();return}open=k;query='';redraw();
     const f=root.querySelector('#mxSearch')||root.querySelector('.mx-pop input');if(f)f.focus();return}
   if(t.id==='mxDone'){close();return}
@@ -209,7 +241,7 @@ function onClick(e){
   if(t.dataset.x){const k=t.dataset.x;if(expanded.has(k))expanded.delete(k);else expanded.add(k);redraw();return}
   if(t.id==='mxMinus'||t.id==='mxPlus'){pick.n=Math.max(1,Math.min(50,pick.n+(t.id==='mxPlus'?1:-1)));savePick();$('mxN').textContent=pick.n;$('mxMinus').disabled=pick.n<=1;$('mxPlus').disabled=pick.n>=50;return}
   if(t.id==='mxGo'){press(t,()=>{open=null;set=draw(pick.n);enter=true;render();
-    const f=root.querySelector('.mx-q');if(f)f.scrollIntoView({block:'start',behavior:'smooth'});
+    const f=root.querySelector('.mx-q');if(f)f.scrollIntoView({block:'start',behavior:still()?'auto':'smooth'});
     if(self.announce)announce(set.length+' questions generated.')});return}
   const card=t.closest('.mx-q');if(!card)return;const id=card.dataset.id;
   if(t.classList.contains('mx-done')||t.classList.contains('mx-flag'))pop(t);
@@ -242,13 +274,34 @@ function onInput(e){
 function refreshTabs(){
   const n={flag:Q.filter(q=>flagged(q.id)).length,done:Q.filter(q=>done(q.id)).length};
   root.querySelectorAll('.mx-tab').forEach(b=>{if(b.dataset.tab==='flag')b.textContent='Flagged ('+n.flag+')';if(b.dataset.tab==='done')b.textContent='Ticked off ('+n.done+')'});
+  const pr=root.querySelector('.mx-prog');if(pr){const d=document.createElement('div');d.innerHTML=progressHtml();const nw=d.firstChild,bar=pr.querySelector('.mx-bar span');
+    // the bar slides to its new length (only its transform changes)
+    pr.querySelector('.mx-prog-l').textContent=nw.querySelector('.mx-prog-l').textContent;if(bar)bar.style.transform=nw.querySelector('.mx-bar span').style.transform;pr.querySelector('.mx-bar').setAttribute('aria-valuenow',nw.querySelector('.mx-bar').getAttribute('aria-valuenow'))}
 }
+
+function setTip(v){tip=v;const b=$('mxInfo'),s=$('mxTip');if(b)b.setAttribute('aria-expanded',String(v));if(s)s.hidden=!v}
+/* keys on the Maths page: G generates; J and K move between questions; T ticks off and F flags the current one
+   (none while typing in a field, with a modifier, or with a dropdown open) */
+function onKey(e){
+  if(typeof SET==='undefined'||SET.view!=='maths'||!root||!Q||open||e.ctrlKey||e.metaKey||e.altKey)return;
+  const el=e.target;if(el&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))return;
+  if(document.querySelector('.modal:not([hidden])'))return; // a dialog is open
+  const k=e.key.toLowerCase(),qs=[...root.querySelectorAll('.mx-list .mx-q')];
+  if(k==='g'&&tab==='pick'){const b=$('mxGo');if(b&&!b.disabled){e.preventDefault();b.click()}return}
+  if(!qs.length)return;
+  if(cur<0||cur>=qs.length||!qs[cur].isConnected){const top=qs.findIndex(q=>q.getBoundingClientRect().bottom>80);cur=top<0?0:top;if(k==='j'||k==='k'){focusQ(qs,cur);e.preventDefault();return}}
+  if(k==='j'||k==='k'){e.preventDefault();cur=Math.max(0,Math.min(qs.length-1,cur+(k==='j'?1:-1)));focusQ(qs,cur);return}
+  if(k==='t'||k==='f'){e.preventDefault();const b=qs[cur].querySelector(k==='t'?'.mx-done':'.mx-flag');if(b)b.click()}
+}
+function focusQ(qs,i){const q=qs[i];if(!q)return;qs.forEach(x=>x.classList.toggle('mx-cur',x===q));q.tabIndex=-1;q.focus({preventScroll:true});q.scrollIntoView({block:'start',behavior:still()?'auto':'smooth'})}
 
 self.MathsApp={
   show(el){
     root=el;
     if(!root._mx){root._mx=1;root.addEventListener('click',onClick);root.addEventListener('change',onChange);root.addEventListener('input',onInput);
-      root.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){e.stopPropagation();close()}});
+      root.addEventListener('keydown',e=>{if(e.key==='Escape'&&tip){e.stopPropagation();setTip(false);const b=$('mxInfo');if(b)b.focus();return}if(e.key==='Escape'&&open){e.stopPropagation();close()}});
+      document.addEventListener('keydown',onKey);
+      document.addEventListener('pointerdown',e=>{if(tip&&!e.target.closest('.mx-infow'))setTip(false)},true);
       addEventListener('hashchange',()=>{if(SET.view==='maths'&&Q){open=null;fromHash();render()}});
       // a click outside the open dropdown closes it
       // (only the popover goes, nothing is redrawn, so the tap still lands where it was aimed)

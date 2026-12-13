@@ -133,3 +133,30 @@ test('the add-ons banner: points to Settings, goes away for good when dismissed;
   await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
   await expect(page.locator('#addonsBanner')).toHaveCount(0);
 });
+
+test('the page: the (i) opens and closes, course chips filter, Show source hides the source, G/J/T/F keys, All levels',async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await open(page);await page.locator('.maths-nav').click();
+  // the (i): a real button with a popover; Esc and an outside click close it
+  await page.locator('#mxInfo').click();await expect(page.locator('#mxTip')).toBeVisible();
+  await page.keyboard.press('Escape');await expect(page.locator('#mxTip')).toBeHidden();await expect(page.locator('#mxInfo')).toBeFocused();
+  await page.locator('#mxInfo').click();await page.mouse.click(5,600);await expect(page.locator('#mxTip')).toBeHidden();
+  // chips: Ext 2 only
+  await page.locator('.mx-chip[data-chip="adv"]').click();
+  await expect(page.locator('#mxBc')).toHaveText('Extension 2');
+  await expect(page.locator('.mx-prog-l')).toHaveText('0 of 3 ticked off');
+  // keys: G generates, J moves, T ticks the current one off, F flags
+  await page.locator('#mxPlus').click();await page.locator('#mxPlus').click();
+  await page.locator('body').click({position:{x:5,y:600}});
+  await page.keyboard.press('g');await expect(page.locator('.mx-q')).toHaveCount(3);
+  await page.keyboard.press('j');await expect(page.locator('.mx-q.mx-cur')).toHaveCount(1);
+  await page.keyboard.press('f');await expect(page.locator('.mx-q.mx-cur')).toHaveClass(/flag/);
+  await page.keyboard.press('t');await expect(page.locator('.mx-q')).toHaveCount(2);
+  await expect(page.locator('.mx-prog-l')).toHaveText('1 of 3 ticked off');
+  // Show source
+  await expect(page.locator('.mx-src').first()).toBeVisible();
+  await page.locator('#mxSrc').click();await expect(page.locator('.mx-src').first()).toBeHidden();
+  // All levels
+  await page.locator('#mxBl').click();await page.locator('input[data-ll="3"]').uncheck();
+  await page.locator('#mxLAll').click();await expect(page.locator('#mxBl')).toHaveText('All levels');
+});

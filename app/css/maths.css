@@ -80,7 +80,7 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-ic:hover{background:var(--surface-2);color:var(--ink)}
 .mx-ic[aria-pressed="true"]{color:var(--accent-ink)}
 .mx-flag[aria-pressed="true"] svg{fill:var(--accent-soft)}
-.mx-body{font-family:var(--sans);font-size:17px;line-height:1.65;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
+/* the words in a screen serif that sits beside KaTeX's Computer Modern (Charter or New York on iPad and Mac, Sitka or Georgia on Windows: no download); the maths keeps KaTeX's own fonts */.mx-body{font-family:'Iowan Old Style','Charter','Bitstream Charter',ui-serif,'Sitka Text',Georgia,serif;font-size:18px;line-height:1.62;letter-spacing:.005em;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
 /* a formula never breaks inside; one wider than the column scrolls in its own box (.mx-wide, js/maths/maths.js) */.mx-body .katex{font-size:1.05em;color:inherit;white-space:nowrap}
 /* long display maths scrolls in its own box; one that does fades at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch}.mx-body .mx-more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}.mx-body .katex-display>.katex{white-space:nowrap}
 .mx-body p{margin:0 0 .6em}
@@ -126,3 +126,46 @@ body.dark .mx-oos{color:#fda29b;background:rgba(240,68,56,.16);border-color:rgba
 .mx-ddb:disabled{opacity:.45;cursor:default;color:var(--muted)}
 .mx-q{scroll-margin-top:76px}
 .mx-paper{color:inherit;text-decoration:underline;text-decoration-color:var(--line-3);text-underline-offset:2px;font-style:normal}.mx-paper:hover{color:var(--accent-ink);text-decoration-color:currentColor}
+
+/* ---------- design pass: chips, progress, sticky Generate, hover lift, keys, crossfade ---------- */
+.mx-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 12px}
+.mx-chip{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--muted);font:500 .8125rem var(--sans);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.mx-chip:hover{color:var(--ink);border-color:var(--line-3)}
+.mx-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.mx-chip.alone{border-style:dashed}.mx-chip.alone[aria-pressed="true"]{border-style:solid}
+.mx-chips-sep{flex:1}
+.mx-srcchip{padding-left:10px}.mx-srcchip::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:currentColor;opacity:.35;vertical-align:1px}
+.mx-srcchip[aria-pressed="true"]::before{opacity:1}
+#mathsRoot.mx-nosrc .mx-src,#mathsRoot.mx-nosrc .mx-cat{display:none}
+.mx-prog{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.mx-bar{flex:1;max-width:260px;height:4px;border-radius:4px;background:var(--surface-3,var(--line));overflow:hidden}
+.mx-bar span{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+.mx-prog-l{font:400 .75rem var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
+@media (min-width:641px){
+  .mx-gen{position:sticky;top:calc(var(--top-h,60px) + 6px);z-index:6;margin-left:-10px;margin-right:-10px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  body.lite .mx-gen,body.bare .mx-gen{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+.mx-keys{margin-left:auto;font:400 .75rem var(--sans);color:var(--faint)}
+.mx-keys kbd,.mx-hello kbd{display:inline-block;min-width:18px;padding:1px 5px;margin:0 1px;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;font:500 .6875rem var(--sans);text-align:center;color:var(--muted);background:var(--surface)}
+@media (hover:none),(max-width:640px){.mx-keys,.mx-keys-i{display:none}}
+.mx-infow{position:relative;display:inline-flex}
+.mx-info{cursor:pointer}.mx-info[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-line)}
+.mx-tip{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);z-index:30;width:240px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--pop,0 12px 32px rgba(15,23,42,.16));font:400 .8125rem/1.45 var(--sans);color:var(--ink-2);text-align:left}
+@media (max-width:640px){.mx-tip{position:fixed;left:16px;right:16px;bottom:96px;top:auto;width:auto;transform:none}}
+.mx-hello{padding:44px 16px 24px;color:var(--muted)}
+.mx-hello svg{width:52px;height:52px;margin:0 auto 12px;display:block;fill:var(--accent-soft);stroke:var(--accent-ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mx-hello-h{font:600 1.0625rem var(--sans);color:var(--ink);margin:0 0 4px}
+.mx-hello p{margin:0}
+/* a question lifts a little under the pointer, and the current one (J/K) stays lifted */
+.mx-q{isolation:isolate;outline:none}
+.mx-q::after{content:"";position:absolute;inset:6px -18px 2px;z-index:-1;border-radius:16px;background:var(--surface);box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.07);opacity:0;transition:opacity .2s ease-out}
+@media (hover:hover){.mx-q:hover::after{opacity:1}}
+.mx-q.mx-cur::after,.mx-q:focus-visible::after{opacity:1}
+.mx-q.mx-cur::after{box-shadow:0 0 0 1.5px var(--accent-line),0 8px 24px rgba(15,23,42,.08)}
+body.dark .mx-q::after{box-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}
+@media (max-width:640px){.mx-q::after{inset:6px -10px 2px}}
+/* switching tabs: the page crossfades */
+@keyframes mx-fade{from{opacity:0}to{opacity:1}}
+.mx-pane.mx-fade{animation:mx-fade .18s ease-out both}
+@media (prefers-reduced-motion:reduce){.mx-pane.mx-fade,.mx-bar span,.mx-q::after{animation:none;transition:none}}
+body.reduce .mx-pane.mx-fade{animation:none}
