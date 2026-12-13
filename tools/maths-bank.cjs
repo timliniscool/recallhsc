@@ -196,6 +196,14 @@ function build(dir,out,trialDir){
   const topics=new Set(Object.values(byCourse).flat().map(q=>q.course+'|'+q.topic)),odd=new Set();let added=0;
   for(const q of trials(trialDir,figDir)){if(!topics.has(q.course+'|'+q.topic))odd.add(q.course+': '+q.topic);if(!seen.has(q.id)){seen.add(q.id);added++;(byCourse[q.course]=byCourse[q.course]||[]).push(q)}}
   if(trialDir)console.log('trial papers: '+added+' added'+(odd.size?'; chapters not in the books: '+[...odd].join('; '):''));
+  // hand corrections (tools/maths-overrides.json): {id: {level, topic, subtopic, oos, course?}} — re-filing a question
+  // never changes its id, so ticks and flags stay with it
+  const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};
+  let applied=0;
+  for(const[c,list]of Object.entries(byCourse))for(let i=list.length-1;i>=0;i--){const o=ov[list[i].id];if(!o)continue;
+    const{note,...set}=o;Object.assign(list[i],set);applied++;
+    if(set.course&&set.course!==c){(byCourse[set.course]=byCourse[set.course]||[]).push(list[i]);list.splice(i,1)}}
+  if(Object.keys(ov).length)console.log('overrides: '+applied+' of '+Object.keys(ov).filter(k=>k[0]!=='_').length+' applied');
   for(const[c,list]of Object.entries(byCourse)){
     const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,levels,questions:list}));
     banks.push({file:name,course:c,count:list.length,levels});

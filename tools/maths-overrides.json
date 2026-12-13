@@ -1,0 +1,4 @@
+{
+  "_": "Hand corrections applied by tools/maths-bank.cjs after reading the books: question id -> fields to set (level, topic, subtopic, oos, course). A note is for people only.",
+  "5f0732e634ca": {"level": 6, "note": "integral of sqrt(tan x): the user rates it level 6"}
+}
