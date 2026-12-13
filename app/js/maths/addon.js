@@ -72,19 +72,19 @@ function openAddons(){
   if(tab)tab.click();
   if(el)setTimeout(()=>{el.scrollIntoView({block:'center'});el.focus()},60);
 }
-// never with onboarding: only once it was finished on an earlier visit (a first-time visitor sees it next time),
-// and while none of its steps (how it works, adding an essay, where to start) is open
-const ONBOARDED=get(P+'seen')!=null;
+// never during onboarding: it appears the moment onboarding is finished and none of its steps
+// (how it works, adding an essay, where to start) is open — on a first visit too
+const onboarded=()=>get(P+'seen')!=null;
 // nor on a visit that came by a link straight to a page (#guide, #maths…)
 const LINKED=/^#(guide|stats|mguide|aural|maths)(\/|$)/.test(location.hash);
 const onboarding=()=>['howto','upModal','modal'].some(id=>{const e=$(id);return e&&!e.hidden})||!!$('intro');
 let waiting=0;
 function banner(){
   const b=$('addonsBanner'),music=get(P+'music')==='1';
-  const want=ONBOARDED&&!LINKED&&Date.now()<BANNER_END&&get(BANNER)!=='no'&&!(on()&&music)&&(!navigator.webdriver||self.__addonsBanner);
+  const want=!LINKED&&Date.now()<BANNER_END&&get(BANNER)!=='no'&&!(on()&&music)&&(!navigator.webdriver||self.__addonsBanner);
   if(!want){if(b)b.remove();return}
   if(b)return;
-  if(onboarding()){clearTimeout(waiting);waiting=setTimeout(banner,1500);return} // try again once it's closed
+  if(onboarding()||!onboarded()){clearTimeout(waiting);waiting=setTimeout(banner,400);return} // shown as soon as it's closed
   const d=document.createElement('div');d.id='addonsBanner';d.className='addonsbar';d.setAttribute('role','region');d.setAttribute('aria-label','New add-ons');
   d.innerHTML='<span>New: try our <b>Maths</b> and <b>Music</b> add-ons in Settings.</span><button type="button" class="btn small primary" id="addonsGo">Open Settings</button><button type="button" class="btn small" id="addonsNo" aria-label="Dismiss">Not now</button>';
   document.body.appendChild(d);

@@ -11,5 +11,1027 @@
  "cff8112f1882": {
   "drop": true,
   "note": "NSW X2 #390: an English-essay-style prompt ('To what extent has your perspective of proof been shaped...'), a joke question"
+ },
+ "2f759278a074": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "eb3810e4e243": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "43d16117d4a7": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "99f55de2cf2b": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "774707d6b94c": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "57ce7a92c810": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "69bb8f0b60c0": {
+  "topic": "Random variables",
+  "subtopic": "Discrete random variables"
+ },
+ "f9cacf03f711": {
+  "topic": "Differential calculus",
+  "subtopic": "Differentiation rules and standard derivatives"
+ },
+ "865686fdedc2": {
+  "topic": "Graph transformations",
+  "subtopic": null
+ },
+ "a64eabdab702": {
+  "topic": "Integral calculus",
+  "subtopic": "Areas and the trapezoidal rule"
+ },
+ "1c4f91a554a3": {
+  "topic": "Random variables",
+  "subtopic": "Continuous random variables and the normal distribution"
+ },
+ "d263e8e82e58": {
+  "topic": "Random variables",
+  "subtopic": "Continuous random variables and the normal distribution"
+ },
+ "845b7a7021b4": {
+  "topic": "Random variables",
+  "subtopic": "Continuous random variables and the normal distribution"
+ },
+ "390728da3272": {
+  "topic": "Random variables",
+  "subtopic": "Continuous random variables and the normal distribution"
+ },
+ "e9740446025f": {
+  "topic": "Random variables",
+  "subtopic": "Continuous random variables and the normal distribution"
+ },
+ "5d5359cc76ce": {
+  "topic": "Differential calculus",
+  "subtopic": "Stationary points and curve sketching"
+ },
+ "9fe32ec322d6": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "2c70232991db": {
+  "topic": "Exponential and logarithmic functions",
+  "subtopic": null
+ },
+ "a0dd2e54e8e3": {
+  "topic": "Integral calculus",
+  "subtopic": "Primitives and definite integrals"
+ },
+ "9ee49d65ed94": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "7b148ef26184": {
+  "topic": "Financial mathematics",
+  "subtopic": null
+ },
+ "40f4a1583a4c": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "b34b744d3d9f": {
+  "topic": "Exponential and logarithmic functions",
+  "subtopic": null
+ },
+ "7d5d589e7931": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "73a0ac0c7a40": {
+  "topic": "Probability and data",
+  "subtopic": null
+ },
+ "33f8fd93e359": {
+  "topic": "Trigonometry and measure of angles",
+  "subtopic": null
+ },
+ "ea0d2fad0f01": {
+  "topic": "Exponential and logarithmic functions",
+  "subtopic": null
+ },
+ "9234ceaf0ed8": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "8ffe822b1b9f": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "f61d570844e8": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "a96f138549a2": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "76aa2ca5245a": {
+  "topic": "Integral calculus",
+  "subtopic": "Primitives and definite integrals"
+ },
+ "6c946aadcbc6": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "8ba080e870ef": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "ab420e0fb47b": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "4ceb6cc33daa": {
+  "topic": "Trigonometry and measure of angles",
+  "subtopic": null
+ },
+ "777a20c3e5af": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "7d5ddc1f91fc": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "27de9fba00ea": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "f4d57f3d1aec": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "605a87a2a821": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "2a6c4cc34e01": {
+  "topic": "Differential calculus",
+  "subtopic": "Stationary points and curve sketching"
+ },
+ "b85ec389c514": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "2e23b0c3731c": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "bcb0d2bbe2cc": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "db84ae4fe71b": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "d9d2e2f70332": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "4b7d85d0dbf3": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Differential equations",
+  "course": "mx1"
+ },
+ "91ac0b52c8f1": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "37dcd258716a": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "7426e983cca3": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "118963076da4": {
+  "topic": "Sequences and series",
+  "subtopic": "Geometric sequences and series"
+ },
+ "811b9736357c": {
+  "topic": "Applications of calculus",
+  "subtopic": null
+ },
+ "a31d31a73dec": {
+  "topic": "Integral calculus",
+  "subtopic": "Primitives and definite integrals"
+ },
+ "20bbe218d9a3": {
+  "topic": "Integral calculus",
+  "subtopic": "Primitives and definite integrals"
+ },
+ "36aa723b53f0": {
+  "topic": "Differential calculus",
+  "subtopic": "Differentiation rules and standard derivatives"
+ },
+ "0e17766f36a4": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "e91b0bd08100": {
+  "topic": "Probability and data",
+  "subtopic": null
+ },
+ "464a2fb52a2d": {
+  "topic": "Working with functions",
+  "subtopic": null
+ },
+ "6294d5858b10": {
+  "topic": "Exponential and logarithmic functions",
+  "subtopic": null
+ },
+ "b7c7061e7fef": {
+  "topic": "Sequences and series",
+  "subtopic": "Arithmetic sequences and series"
+ },
+ "e1da1869ff85": {
+  "topic": "Further work with functions",
+  "subtopic": "Graphs and transformations"
+ },
+ "c8203ba94e27": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "1592fb7eb9d5": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "d0d9b2c9e18a": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "26410bab9d42": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "52870062bba3": {
+  "topic": "Further work with functions",
+  "subtopic": "Parametric equations"
+ },
+ "fd7a0a793615": {
+  "topic": "Further work with functions",
+  "subtopic": "Graphs and transformations"
+ },
+ "399409710366": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "80527e109333": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "e0a524014a37": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "ad8ebf65dae5": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "2be28dd90251": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "73d61d6f0568": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "65abfc4f5b37": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "59a0c486a08d": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "4a3aa25a9e91": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "2ea07206981a": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "c8901e44fcf4": {
+  "topic": "Further work with functions",
+  "subtopic": null
+ },
+ "7d5390ab6a38": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "9841954c6325": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "1907e2488ee0": {
+  "topic": "Inverse trigonometric functions",
+  "subtopic": null
+ },
+ "24dd57c29cd2": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion"
+ },
+ "859b354370de": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Geometric proofs with vectors"
+ },
+ "a8e73a403af2": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion"
+ },
+ "e0fd00fbf0bb": {
+  "topic": "Inverse trigonometric functions",
+  "subtopic": null
+ },
+ "8aa5a7b2aef3": {
+  "topic": "Inverse trigonometric functions",
+  "subtopic": null
+ },
+ "12050b0fd2f2": {
+  "topic": "Inverse trigonometric functions",
+  "subtopic": null
+ },
+ "456279766aaf": {
+  "topic": "Further calculus skills",
+  "subtopic": null
+ },
+ "e5a84d71125a": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution"
+ },
+ "5f764906dbe6": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution"
+ },
+ "0d433febc887": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "c44588785c48": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "61e0a6f0f61d": {
+  "topic": "The binomial distribution and sampling distribution of the mean",
+  "subtopic": null
+ },
+ "5e6e6298fa1b": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "5befdf22e15e": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "0c39971cad0d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "50e5f001cd3d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "830e358c3329": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "2abdf9f796b0": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "a7f53b14e19d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "236256ff6d93": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "ba713068ac8e": {
+  "topic": "The binomial distribution and sampling distribution of the mean",
+  "subtopic": null
+ },
+ "a66effecf819": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "3ad0cc7ee415": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "be05d3282df8": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "9627e7b25901": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "2787a3cc7d77": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "cd8d82a3275b": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "5d791e854617": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "676bab759692": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "3c8d23869a9a": {
+  "topic": "The binomial distribution and sampling distribution of the mean",
+  "subtopic": null
+ },
+ "992e9783e66f": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "36e8f9d437ac": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "941fee4e361d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "45a5698efa6f": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "29eb99d80463": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "97ca9948d8bc": {
+  "topic": "The binomial distribution and sampling distribution of the mean",
+  "subtopic": null
+ },
+ "612574fe918c": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "3a23fbe1b5cf": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "0dda177d16d0": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements"
+ },
+ "fbc32fbea72a": {
+  "topic": "The nature of proof",
+  "subtopic": "The language of proof",
+  "course": "mx2"
+ },
+ "8fbb407e3b7d": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "b79dd7458272": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "460ab4628c6c": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "efa84d7e2f50": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "e16015f79fc0": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "73a5937eee61": {
+  "topic": "Further calculus skills",
+  "subtopic": null
+ },
+ "0b545fd8884b": {
+  "topic": "Further calculus skills",
+  "subtopic": null
+ },
+ "2020704fb1d6": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations"
+ },
+ "9faae9ce9623": {
+  "topic": "Further calculus skills",
+  "subtopic": null
+ },
+ "b840c931ea89": {
+  "topic": "Further calculus skills",
+  "subtopic": "Integration by substitution"
+ },
+ "a5b7853bea92": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "1a70ad364e0d": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "ca89672862cb": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "3765e8aa376f": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "6b633ebbf5ad": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "0e59cb76bc6d": {
+  "topic": "Further applications of calculus",
+  "subtopic": null
+ },
+ "1d8ae171ae65": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations"
+ },
+ "df3debe91120": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations"
+ },
+ "8f285f214645": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "b927562013a2": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "b63f1e292b8b": {
+  "topic": "Further work with functions",
+  "subtopic": "Inequalities"
+ },
+ "240c2e4a538c": {
+  "topic": "Further work with functions",
+  "subtopic": "Parametric equations"
+ },
+ "78daaae5c00b": {
+  "topic": "Further work with functions",
+  "subtopic": "Inequalities"
+ },
+ "c16038901a58": {
+  "topic": "Further work with functions",
+  "subtopic": "Inequalities"
+ },
+ "d4404c0c6c5d": {
+  "topic": "Further work with functions",
+  "subtopic": "Inequalities"
+ },
+ "981dc65c7a10": {
+  "topic": "Further work with functions",
+  "subtopic": "Inverse functions"
+ },
+ "dd13f5aa60ae": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "1a07599fe666": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "98108c1ea461": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "b44132e29ac9": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots"
+ },
+ "c68d0a5e3643": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Combinations"
+ },
+ "d83f80f66e0a": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Combinations"
+ },
+ "f968c0a1bf4c": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Combinations"
+ },
+ "a81c95f889d9": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "f2107a2429b7": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements"
+ },
+ "9c96db066a46": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements"
+ },
+ "5385479372c1": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements"
+ },
+ "3e9864d716a7": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "1c718cecf0c2": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion"
+ },
+ "e6b9343bc533": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Geometric proofs with vectors"
+ },
+ "90ebacaf669e": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Geometric proofs with vectors"
+ },
+ "d9323c811051": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion"
+ },
+ "0382e8214cdf": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion"
+ },
+ "c8e404c05a4d": {
+  "topic": "Further calculus skills",
+  "subtopic": "Integration by substitution"
+ },
+ "553b035165ea": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Related rates"
+ },
+ "206cff991347": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Differential equations"
+ },
+ "895f6f159956": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Differential equations"
+ },
+ "d9221fbf0baa": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Differential equations"
+ },
+ "06d45fdc989c": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements"
+ },
+ "0b49bc66201d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "The pigeonhole principle"
+ },
+ "1b5adc11c489": {
+  "topic": "The nature of proof",
+  "subtopic": "The pigeonhole principle"
+ },
+ "7b098a1bd556": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "c3a6eaac23eb": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "f915fba6f663": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "f91f42b0bb51": {
+  "topic": "Probability and data",
+  "subtopic": null,
+  "course": "adv"
+ },
+ "7e8210a7da6d": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "c600b0585a74": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements",
+  "course": "mx1"
+ },
+ "7b6ef69052c3": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Modulus-argument and exponential forms"
+ },
+ "339e09d7328b": {
+  "topic": "Using complex numbers",
+  "subtopic": "Complex numbers and geometry"
+ },
+ "10fdce90d524": {
+  "topic": "Polynomials",
+  "subtopic": "The remainder and factor theorems",
+  "course": "mx1"
+ },
+ "981b7569aa4e": {
+  "topic": "Former syllabus topics",
+  "subtopic": null
+ },
+ "b22d664ab7eb": {
+  "topic": "Former syllabus topics",
+  "subtopic": null
+ },
+ "55cd3aaf0dc2": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "68a0e027c509": {
+  "topic": "Polynomials",
+  "subtopic": "The remainder and factor theorems",
+  "course": "mx1"
+ },
+ "c88bd2c95ddb": {
+  "topic": "Probability and data",
+  "subtopic": null,
+  "course": "adv"
+ },
+ "9162f788cbb9": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements",
+  "course": "mx1"
+ },
+ "313348efbc7d": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements",
+  "course": "mx1"
+ },
+ "85007031b33a": {
+  "topic": "Former syllabus topics",
+  "subtopic": null
+ },
+ "d5988d4864c8": {
+  "topic": "Former syllabus topics",
+  "subtopic": null
+ },
+ "1a3d1b800721": {
+  "topic": "Probability and data",
+  "subtopic": null,
+  "course": "adv"
+ },
+ "1af3ac32e773": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Combinations",
+  "course": "mx1"
+ },
+ "f0ebf69c017b": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "ce6845029402": {
+  "topic": "Probability and data",
+  "subtopic": null,
+  "course": "adv"
+ },
+ "680c4cc22861": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations",
+  "course": "mx1"
+ },
+ "9bbcd577cc02": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations",
+  "course": "mx1"
+ },
+ "35e07b0cfe7d": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric identities",
+  "course": "mx1"
+ },
+ "e5401ad4dfd8": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric identities",
+  "course": "mx1"
+ },
+ "639a02124111": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations",
+  "course": "mx1"
+ },
+ "869285741f21": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "945915bc731a": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "20eb5772948a": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "0cb2526d64ae": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "44fe37618f59": {
+  "topic": "Further work with functions",
+  "subtopic": "Graphs and transformations",
+  "course": "mx1"
+ },
+ "3395626a0418": {
+  "topic": "Using complex numbers",
+  "subtopic": "Roots of complex numbers"
+ },
+ "29fad974ae13": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "48f311fb5c85": {
+  "topic": "Further trigonometry",
+  "subtopic": "Trigonometric equations",
+  "course": "mx1"
+ },
+ "a1d0953f2b21": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "fa3d3cbf236f": {
+  "topic": "Permutations and combinations",
+  "subtopic": "Permutations and arrangements",
+  "course": "mx1"
+ },
+ "ce85ce9d65da": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion",
+  "course": "mx1"
+ },
+ "d4c28f146f8e": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Related rates",
+  "course": "mx1"
+ },
+ "39649aea3982": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion",
+  "course": "mx1"
+ },
+ "1f8bd9edc93a": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Projectile motion",
+  "course": "mx1"
+ },
+ "466a2e0ada01": {
+  "topic": "Further applications of calculus",
+  "subtopic": "Volumes of revolution",
+  "course": "mx1"
+ },
+ "8d13e64a82a6": {
+  "topic": "The nature of proof",
+  "subtopic": "Inequalities using calculus"
+ },
+ "d598aa47aaf8": {
+  "topic": "The nature of proof",
+  "subtopic": "Inequalities using calculus"
+ },
+ "82b7dd04e29b": {
+  "topic": "Introduction to vectors",
+  "subtopic": "Vectors in two dimensions",
+  "course": "mx1"
+ },
+ "6f52bfa462c4": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Arithmetic of complex numbers"
+ },
+ "558b0afda91b": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Modulus-argument and exponential forms"
+ },
+ "9d34ad2155b2": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "ec2eb70a5880": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "6a1dc6e48be7": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "1c3f273679a0": {
+  "topic": "Using complex numbers",
+  "subtopic": "Roots of complex numbers"
+ },
+ "182ab11fa94c": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "5274e1682368": {
+  "topic": "Using complex numbers",
+  "subtopic": "Roots of complex numbers"
+ },
+ "b1ed7cc281ab": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "5e1003fa948c": {
+  "topic": "Using complex numbers",
+  "subtopic": "Complex numbers and geometry"
+ },
+ "cd520c51d54c": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Modulus-argument and exponential forms"
+ },
+ "deca9c40604b": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "90e4fe44ffd0": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "31a600dd2ac4": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "6bd3312104cb": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "f9cd5d02c103": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "ddb02e3d3cfd": {
+  "topic": "Using complex numbers",
+  "subtopic": "Complex numbers and geometry"
+ },
+ "720d71a5a182": {
+  "topic": "Using complex numbers",
+  "subtopic": "Complex numbers and geometry"
+ },
+ "4aca3c89108d": {
+  "topic": "Polynomials",
+  "subtopic": "Sums and products of roots",
+  "course": "mx1"
+ },
+ "ff35ea1d402e": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Modulus-argument and exponential forms"
+ },
+ "a9362f86ae17": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Modulus-argument and exponential forms"
+ },
+ "4613199efb72": {
+  "topic": "Introduction to complex numbers",
+  "subtopic": "Arithmetic of complex numbers"
+ },
+ "8c0fb58b27cd": {
+  "topic": "Using complex numbers",
+  "subtopic": "Polynomials over the complex numbers"
+ },
+ "1340e670120d": {
+  "topic": "Further work with functions",
+  "subtopic": "Graphs and transformations",
+  "course": "mx1"
+ },
+ "2122ba33a8ef": {
+  "topic": "Working with functions",
+  "subtopic": null,
+  "course": "adv"
+ },
+ "104ad2b20646": {
+  "topic": "Differential calculus",
+  "subtopic": "Stationary points and curve sketching",
+  "course": "adv"
  }
 }
