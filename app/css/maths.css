@@ -206,3 +206,10 @@ body.mx-padding{overflow:hidden}
 .mx-pad-cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .mx-pad.pen .mx-pad-cv{touch-action:pan-y} /* a pen draws; a finger scrolls */
 @media (prefers-reduced-motion:reduce){.mx-pad,.mx-pad.out{animation:none}}
+
+/* grouping a long, mixed list: by topic or by difficulty */
+.mx-groupbar{max-width:64ch;margin:18px auto 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mx-groupl{font:500 .8125rem var(--sans);color:var(--muted)}
+.mx-grp+.mx-grp{margin-top:8px}
+.mx-grph{font:600 .8125rem var(--sans);letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:26px 0 2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.mx-grph span{font-weight:500;opacity:.7;margin-left:4px}

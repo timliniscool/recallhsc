@@ -131,7 +131,26 @@ function qHtml(q,i){
     `<button type="button" class="mx-ic mx-flag" aria-pressed="${flagged(q.id)}" aria-label="Flag" title="Flag: keep under Flagged">${ICON.flag}</button></span></header>`+
     `<div class="mx-body">${q.body}</div>${sourceLine(q)?`<p class="mx-src">${sourceLine(q)}</p>`:''}${catLine(q)?`<p class="mx-cat">${catLine(q)}</p>`:''}</article>`;
 }
-function listHtml(list,empty){return list.length?'<div class="mx-list">'+list.map(qHtml).join('')+'</div>':`<p class="mx-empty">${empty}</p>`}
+/* a long, mixed list can be grouped by topic or by difficulty (kept between visits); numbering follows the order shown */
+const GRP='essayRecall2.mathsGroup';
+let group=(()=>{try{return localStorage.getItem(GRP)||'none'}catch(_){return'none'}})();
+const topicKey=(q,many)=>(many?(COURSE[q.course]||q.course)+' · ':'')+(q.topic||'Other');
+function groupBar(list){
+  const many=new Set(list.map(q=>q.course)).size>1,nt=new Set(list.map(q=>topicKey(q,many))).size,nl=new Set(list.map(q=>q.level)).size;
+  if(list.length<3||(nt<2&&nl<2))return'';
+  const b=(k,l,off)=>off?'':`<button type="button" class="mx-tab${group===k?' on':''}" data-group="${k}" aria-pressed="${group===k}">${l}</button>`;
+  return `<div class="mx-groupbar" role="group" aria-label="Group questions"><span class="mx-groupl">Group</span><div class="mx-tabs">${b('none','As drawn')}${b('topic','By topic',nt<2)}${b('level','By difficulty',nl<2)}</div></div>`;
+}
+function listHtml(list,empty){
+  if(!list.length)return `<p class="mx-empty">${empty}</p>`;
+  const many=new Set(list.map(q=>q.course)).size>1;
+  const key=group==='topic'?q=>topicKey(q,many):group==='level'?q=>q.level==null?'Unrated':'Level '+q.level:null;
+  if(!key||!groupBar(list).includes('data-group="'+group+'"'))return groupBar(list)+'<div class="mx-list">'+list.map(qHtml).join('')+'</div>';
+  const order=[],by=new Map();for(const q of list){const k=key(q);if(!by.has(k)){by.set(k,[]);order.push(k)}by.get(k).push(q)}
+  if(group==='level')order.sort((a,b)=>(parseInt(a.slice(6))||9)-(parseInt(b.slice(6))||9));else order.sort((a,b)=>a.localeCompare(b));
+  let i=0;
+  return groupBar(list)+'<div class="mx-list">'+order.map(k=>`<section class="mx-grp"><h3 class="mx-grph">${esc(k)} <span>${by.get(k).length}</span></h3>`+by.get(k).map(q=>qHtml(q,i++)).join('')+'</section>').join('')+'</div>';
+}
 // figures at their printed size (relative to the text): cut-outs are 200 dpi, SVGs are in points
 const PRINT=18/14.7; // the page's text (18px) against the book's (11pt)
 function sizeFigures(el){
@@ -275,6 +294,7 @@ function onClick(e){
     else{const nc=M.alone(pick)?[c]:toggleIn(pick.c,allCourses(),c);M.setCourses(pick,nc)}
     redraw();return}
   if(t.id==='mxSrc'){showSrc=!showSrc;try{localStorage.setItem(SRC,showSrc?'1':'0')}catch(_){}root.classList.toggle('mx-nosrc',!showSrc);t.setAttribute('aria-pressed',String(showSrc));return}
+  if(t.dataset.group){group=t.dataset.group;try{localStorage.setItem(GRP,group)}catch(_){}redraw();return}
   if(t.id==='mxInfo'){setTip(!tip);return}
   if(t.id==='mxLAll'){pick.l=[];redraw();return}
   if(/^mxB[ctl]$/.test(t.id)){const k=t.id.slice(3);if(open===k){close();return}open=k;query='';redraw();
