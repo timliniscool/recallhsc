@@ -6,10 +6,10 @@
    Plays on every launch of the app: a new tab, a home-screen launch, opening it again after it was closed. A reload or
    moving around inside the same session doesn't replay it (sessionStorage). Skipped only by an explicit choice:
    reduced motion (the device setting, or Settings), or lighter visuals switched on in Settings. Lighter visuals that a
-   tablet gets by default, or that were switched on automatically, do NOT skip it. Also skipped for a deep link,
+   tablet gets by default, or that were switched on automatically, do NOT skip it. Also skipped for a deep link (any
+   page in the address: #guide, #stats, #maths…; a home-screen launch opens on home, so it still plays there),
    ?nointro and automated browsers; ?intro forces it. A tap, click or key skips it. decide() and deepLink() are pure
-   and tested. The app writes the open page into the address (#guide, #stats, the add-on's #mguide and #aural), so a
-   launch on one of those is a launch, not a deep link; so is the old music site's redirect (?music=1). */
+   and tested. The old music site's redirect (?music=1) alone isn't a deep link. */
 (function(){
 'use strict';
 const NS='essayRecall2.',SEEN=NS+'introShown';
@@ -18,11 +18,11 @@ function decide(o){
   if(o.reduce||o.liteChosen||o.deep||o.webdriver)return false;
   return !o.shownThisSession;
 }
-// the app's own pages (VIEWS in js/boot.js, and the Music add-on's), which boot.js keeps in the address
-const VIEW_HASH=/^#(mem|guide|stats|mguide|aural|maths)(\/[\w-]+)?$/; // a page, and its own part (#maths/flagged)
+// a link straight to somewhere: any query, or any hash but home (#guide, #maths/flagged…): it lands on that page at
+// once, with no opening
 function deepLink(search,hash){
   const q=String(search||'').replace(/^\?/,'').split('&').filter(p=>p&&!/^(intro|music)(=|$)/.test(p));
-  return q.length>0||(String(hash||'').length>1&&!VIEW_HASH.test(hash));
+  hash=String(hash||'');return q.length>0||(hash.length>1&&hash!=='#mem');
 }
 self.RecallIntro={decide,deepLink};
 const el=document.getElementById('intro');if(!el)return;

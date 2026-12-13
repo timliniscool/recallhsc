@@ -56,9 +56,13 @@ applyPanels();
 applyChoice();
 loadTask();
 // a link to a page opens it (an unknown one: home); with no hash, the last one used (recorded without adding history)
-setView(route(location.hash)||SET.view,{replace:true});
+const LINKED=route(location.hash);
+setView(LINKED||SET.view,{replace:true});
+// a link straight to a page lands on it: no onboarding on that visit (and it isn't marked seen, so the home page
+// shows it next time)
+const DEEP=!!LINKED&&LINKED!=='mem';self.RECALL_DEEP=DEEP;
 // shown once every script has run (handwriting, sync… come after this file), so nothing changes after the first frame
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('booting'),{once:true});else document.documentElement.classList.remove('booting');
-if(!ls.get('seen'))showHowto();
+if(!ls.get('seen')){if(!DEEP)showHowto()}
 else if(!S.started&&!hasProgress()&&SET.view==='mem')openModal();
 else if(!S.started&&hasProgress()){S.started=true;save()}

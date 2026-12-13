@@ -33,3 +33,22 @@ test('an unknown hash goes home',async({page})=>{
   await openApp(page,{url:'./#nowhere',seed:{settings:{view:'guide'}}});
   await expect(page.locator('body')).toHaveClass(/view-mem/);
 });
+
+// a first visit by a link straight to a page: no opening, no onboarding (and not marked seen), no add-ons banner
+for(const [hash,cls] of [['#maths','view-maths'],['#guide','view-guide']])
+  test('a first-time visitor opening '+hash+' lands straight on it',async({page})=>{
+    await page.addInitScript(b=>{window.__addonsBanner=1;window.__mathsBanks=b;if(!sessionStorage.getItem('__fresh')){sessionStorage.setItem('__fresh','1');localStorage.clear()}},BANK);
+    const t0=Date.now();
+    await page.goto('./'+hash);
+    await expect(page.locator('body')).toHaveClass(new RegExp(cls),{timeout:2000});
+    expect(Date.now()-t0).toBeLessThan(2000);
+    if(hash==='#maths')await expect(page.locator('#mxGo')).toBeVisible({timeout:2000});
+    await page.waitForTimeout(1800); // past the banner's retry
+    await expect(page.locator('#intro')).toHaveCount(0);
+    await expect(page.locator('#howto')).toBeHidden();
+    await expect(page.locator('#addonsBanner')).toHaveCount(0);
+    expect(await page.evaluate(()=>[RecallIntro.deepLink('',location.hash),localStorage.getItem('essayRecall2.seen')])).toEqual([true,null]);
+    // the home page, next time: onboarding shows then
+    await page.goto('./');await page.waitForFunction(()=>typeof task!=='undefined'&&task);
+    await expect(page.locator('#howto')).toBeVisible();
+  });
