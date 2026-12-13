@@ -53,19 +53,27 @@ function textHtml(t){
   h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
   return h;
 }
-function htmlOf(src){
-  // drawings LaTeX makes itself can't be shown here: a note in their place
-  src=src.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g,'\u0000FIG\u0000')
-    .replace(/\\begin\{(axis|pgfpicture|picture)\}[\s\S]*?\\end\{\1\}/g,'\u0000FIG\u0000')
-    .replace(/\\includegraphics(\[[^\]]*\])?\{[^}]*\}/g,'\u0000FIG\u0000')
+/* fig: where the pictures are. drawing() gives the image cut out of the compiled PDF for this problem's drawings (or
+   null), included(name) the converted figure file (or null); without one, a note says a diagram isn't shown */
+function htmlOf(src,fig){
+  fig=fig||{drawing:()=>null,included:()=>null};
+  let drew=0;
+  const img=u=>`<p class="mq-img"><img src="${u}" alt="Diagram" loading="lazy"></p>`;
+  // the problem's drawings, in order (one picture each); a drawing with no picture of its own is in the one before
+  const drawing=()=>{const k=drew++,u=fig.drawing(k);return u?img(u):k?'':FIG};
+  src=src.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g,()=>'\u0000F'+drawing()+'\u0000')
+    .replace(/\\begin\{(axis|pgfpicture|picture)\}[\s\S]*?\\end\{\1\}/g,()=>'\u0000F'+drawing()+'\u0000')
+    .replace(/\\includegraphics(\[[^\]]*\])?\{([^}]*)\}/g,(_,o,p)=>{const u=fig.included(path.basename(p).replace(/\.[a-z]+$/i,''));return '\u0000F'+(u?img(u):FIG)+'\u0000'})
     .replace(/\\diagram\{/g,'\u0000DIA\u0000{');
+  // the pictures' markup is kept aside while the text is escaped
+  const keep=[];src=src.replace(/\u0000F([^\u0000]*)\u0000/g,(_,h)=>{keep.push(h);return '\u0000K'+(keep.length-1)+'\u0000'});
   let out='';
   for(const p of pieces(src)){
     if(p.m){out+=esc(p.t);continue}
     out+=textHtml(p.t);
   }
   // structure, on the escaped text (the math is escaped too, but holds no markup)
-  out=out.replace(/\u0000FIG\u0000/g,FIG);
+  out=out.replace(/\u0000K(\d+)\u0000/g,(_,k)=>keep[+k]);
   out=out.replace(/\u0000DIA\u0000\{([^}]*)\}/g,'<p class="mq-fig">[Figure: $1]</p>');
   out=out.replace(/\\begin\{(parts|subparts|choices|enumerate|itemize)\}(\[[^\]]*\])?/g,(_,k)=>`<ol class="${LISTS[k]}">`)
     .replace(/\\end\{(parts|subparts|choices|enumerate|itemize)\}/g,'</li></ol>')
@@ -83,20 +91,25 @@ function htmlOf(src){
   return out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'').trim();
 }
 
-function parse(tex,file){
-  const qs=[];let course=null,topic=null,sub=null,level=null;
+// figDir: the converted pictures (tools/maths-figs.py), served at maths/fig/
+function parse(tex,file,figDir){
+  const qs=[];let course=null,topic=null,sub=null,level=null,chap=0,pno=0;
+  const has=f=>figDir&&fs.existsSync(path.join(figDir,f));
   const start=tex.search(/\\part\{/);if(start>0)tex=tex.slice(start); // after the preamble (which mentions problem itself)
   const re=/\\part\{([^}]*)\}|\\chapter\{([^}]*)\}|\\(?:sub)?section\*?\{([^}]*)\}|\\begin\{problem\}/g;let m;
   while((m=re.exec(tex))){
     if(m[1]!=null){course=COURSES[m[1].trim()]||m[1].trim();topic=sub=level=null;continue}
-    if(m[2]!=null){topic=m[2].trim();sub=level=null;continue}
+    if(m[2]!=null){topic=m[2].trim();sub=level=null;chap++;pno=0;continue}
     if(m[3]!=null){const t=m[3].trim(),lv=/^Level\s+(\d)/.exec(t);if(lv)level=+lv[1];else if(topic){sub=t;level=null}continue}
     // a problem: {source}{reference}{oos}
     let i=re.lastIndex,a=[],ok=true;for(let k=0;k<3;k++){while(/\s/.test(tex[i]))i++;if(tex[i]!=='{'){ok=false;break}const r=arg(tex,i);a.push(r[0]);i=r[1]}
     if(!ok)continue; // not a problem (e.g. the environment's definition)
     const end=tex.indexOf('\\end{problem}',i);if(end<0)break;const raw=tex.slice(i,end).trim();re.lastIndex=end;
-    if(!course||!topic||!level){console.warn(`${file}: a problem outside a course/topic/level, skipped`);continue}
-    const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw);
+    pno++;const label=chap+'.'+pno; // as the PDF numbers it ("Problem 3.12")
+    if(!course||!topic){console.warn(`${file}: problem ${label} is outside a course/topic, skipped`);continue} // (a level can be missing: level null)
+    const cut=k=>`${course}-${label}${k?'-'+(k+1):''}.webp`;
+    if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw))needs.push(`${course}-${label}`);
+    const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
     const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
     qs.push({id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
       source:a[0].trim()||null,ref:a[1].trim()||null,oos:!!a[2].trim(),body});
@@ -104,22 +117,30 @@ function parse(tex,file){
   return qs;
 }
 
+const needs=[]; // problems with drawings to cut out of the PDFs ("adv-3.12")
+// the per-course files (a combined file with the same questions adds nothing: questions are kept once, by id)
 function build(dir,out){
-  const banks=[],seen=new Set();
+  const banks=[],seen=new Set(),byCourse={},figDir=path.join(out,'fig');
   for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
-    const qs=parse(fs.readFileSync(path.join(dir,f),'utf8'),f).filter(q=>!seen.has(q.id)&&seen.add(q.id));
-    const byCourse={};for(const q of qs)(byCourse[q.course]=byCourse[q.course]||[]).push(q);
-    for(const[c,list]of Object.entries(byCourse)){
-      const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,questions:list}));
-      banks.push({file:name,course:c,count:list.length});
-    }
+    const tex=fs.readFileSync(path.join(dir,f),'utf8');
+    if((tex.match(/\\part\{/g)||[]).length>1)continue; // the combined book: its problems are numbered differently
+    for(const q of parse(tex,f,figDir))if(!seen.has(q.id)){seen.add(q.id);(byCourse[q.course]=byCourse[q.course]||[]).push(q)}
+  }
+  for(const[c,list]of Object.entries(byCourse)){
+    const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,questions:list}));
+    banks.push({file:name,course:c,count:list.length});
   }
   fs.writeFileSync(path.join(out,'banks.json'),JSON.stringify({v:1,banks},null,1));
   return banks;
 }
 module.exports={parse,htmlOf,pieces};
+/* node tools/maths-bank.cjs [source folder] [out]          builds the banks
+   node tools/maths-bank.cjs --needs [source folder] [out]  lists the problems whose drawings tools/maths-figs.py cuts out
+   Default source: ../training/math/Problems in HSC Mathematics. Order: --needs, then maths-figs.py, then the build. */
 if(require.main===module){
-  const dir=process.argv[2]||path.join(__dirname,'..','..','training','math'),out=process.argv[3]||path.join(__dirname,'..','app','maths');
+  const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
+  const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  for(const b of build(dir,out))console.log(b.file,b.count);
+  const r=build(dir,out);
+  if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }

@@ -82,7 +82,7 @@ function pickHtml(){
   const topics=optionsFor('t',q=>inCourse(q)?topicKey(q):null,q=>(multi?(COURSE[q.course]||q.course)+': ':'')+q.topic);
   const inTopic=q=>inCourse(q)&&pick.t.includes(topicKey(q)); // subtopics only once a topic is chosen
   const subs=optionsFor('s',q=>inTopic(q)&&q.subtopic?subKey(q):null,q=>q.subtopic);
-  const levels=optionsFor('l',q=>q.level,q=>'Level '+q.level).sort((a,b)=>a.v-b.v);
+  const levels=optionsFor('l',q=>q.level==null?null:q.level,q=>'Level '+q.level).sort((a,b)=>a.v-b.v); // (a few have no level: only with All)
   const n=pool().length;
   return '<div class="mx-pick">'+chips('c',courses,'Course')+chips('t',topics,'Topic')+(subs.length?chips('s',subs,'Subtopic'):'')+chips('l',levels,'Level')+
     `<div class="mx-gen"><label for="mxN">Generate</label><input id="mxN" type="number" min="1" max="50" value="${pick.n}" inputmode="numeric"><span>questions</span>`+
