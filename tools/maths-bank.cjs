@@ -219,6 +219,15 @@ function build(dir,out,trialDir){
   const topics=new Set(Object.values(byCourse).flat().map(q=>q.course+'|'+q.topic)),odd=new Set();let added=0;
   for(const q of trials(trialDir,figDir)){if(!topics.has(q.course+'|'+q.topic))odd.add(q.course+': '+q.topic);if(!seen.has(q.id)){seen.add(q.id);added++;(byCourse[q.course]=byCourse[q.course]||[]).push(q)}}
   if(trialDir)console.log('trial papers: '+added+' added'+(odd.size?'; chapters not in the books: '+[...odd].join('; '):''));
+  // extra sets already in bank form (tools/maths-extra/*.json: {source, questions:[{course, topic, subtopic, level, oos, ref, body}]});
+  // the id comes from the body, like every other question
+  const xDir=path.join(__dirname,'maths-extra');
+  if(fs.existsSync(xDir))for(const f of fs.readdirSync(xDir).filter(f=>f.endsWith('.json')).sort()){
+    const x=JSON.parse(fs.readFileSync(path.join(xDir,f),'utf8'));let n=0;
+    for(const r of x.questions){const id=crypto.createHash('sha1').update('x '+r.body.replace(/\s+/g,' ')).digest('hex').slice(0,12);if(seen.has(id))continue;seen.add(id);n++;
+      (byCourse[r.course]=byCourse[r.course]||[]).push({id,course:r.course,topic:r.topic,subtopic:r.subtopic||null,level:r.level,marks:null,
+        source:r.source||x.source,ref:r.ref||null,oos:!!r.oos,body:r.body,shape:shapeOf(r.body),set:x.set||'extra'})}
+    console.log(f+': '+n+' added')}
   // hand corrections (tools/maths-overrides.json): {id: {level, topic, subtopic, oos, course?}} — re-filing a question
   // never changes its id, so ticks and flags stay with it
   const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};

@@ -1,0 +1,591 @@
+{
+ "source": "MX2 Complex Numbers: Development and Enrichment",
+ "set": "extra",
+ "questions": [
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 01",
+   "body": "Find the greatest and least values of $|z-(3+i)|$ when $|z-(2+i)|=3$. What is the least value if $|z-(2+i)|\\le 3$?<br class=\"mq-pb\"><i>Hint.</i> Consider the triangle inequality and its reverse."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 02",
+   "body": "Given $|z|=2$, find the range of $\\left|\\dfrac{1}{z-5}\\right|$. Show that $\\left|\\dfrac{z-1}{z-5}\\right|\\le 1$ and determine whether equality is possible.<br class=\"mq-pb\"><i>Hint.</i> Consider bounds on each distance before taking the reciprocal or quotient."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 03",
+   "body": "Given $|z-1|+|z-7|\\le 10$, show that $|z-4|\\le 5$.<br class=\"mq-pb\"><i>Hint.</i> Consider the sum $(z-1)+(z-7)$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 04",
+   "body": "Describe the locus $|z-1|+|z-7|=6$. Explain why replacing $6$ with $5$ gives no solutions.<br class=\"mq-pb\"><i>Hint.</i> Consider the triangle inequality for the distances from $z$ to $1$ and $7$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 05",
+   "body": "Given $|z-(2+i)|\\le 3$, find the range of $\\operatorname{Re}z$ and the range of $\\operatorname{Im}z$.<br class=\"mq-pb\"><i>Hint.</i> Consider the real and imaginary parts of $z-(2+i)$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 06",
+   "body": "Let $|z|=1$. Show that $|1+z+z^{2}+z^{3}|\\le 4$. Hence show that $|1-z^{4}|\\le 4|1-z|$.<br class=\"mq-pb\"><i>Hint.</i> Consider the triangle inequality and the finite geometric sum."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 07",
+   "body": "Solve $z^{3}=-8i$. Plot the solutions on an Argand diagram.<br class=\"mq-pb\"><i>Hint.</i> Consider the modulus and argument of each side."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 08",
+   "body": "Solve $z^{5}=8i\\,\\overline{z}^{\\,2}$.<br class=\"mq-pb\"><i>Hint.</i> For $z\\ne 0$, consider the arguments of $z$ and $\\overline{z}$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 09",
+   "body": "Show that $2z^{4}=3\\overline{z}^{\\,4}$ has no nonzero solutions.<br class=\"mq-pb\"><i>Hint.</i> Consider the moduli of the two sides."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 10",
+   "body": "Find all pairs $(a,z)$ satisfying $az^{3}=8i$, $|z|=2$ and $a\\in\\mathbb{R}$.<br class=\"mq-pb\"><i>Hint.</i> Consider $|a|$ before taking arguments."
+  },
+  {
+   "course": "mx2",
+   "topic": "Introduction to complex numbers",
+   "subtopic": "Modulus-argument and exponential forms",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 11",
+   "body": "Given $|z|=1$, show that $\\left|\\dfrac{z-a}{1-\\overline{a}z}\\right|=1$ wherever the quotient is defined.<br class=\"mq-pb\"><i>Hint.</i> Consider $z\\overline{z}=1$ and the modulus of the conjugate of the denominator."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 12",
+   "body": "Solve $z^{2}=3i|z|$.<br class=\"mq-pb\"><i>Hint.</i> Consider $z=0$ separately, then take moduli."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 13",
+   "body": "A rotation of $\\pi/2$ anticlockwise and a dilation of scale factor $2$ both have centre $1+i$. Find the image of $3+i$.<br class=\"mq-pb\"><i>Hint.</i> Consider translating the centre to the origin first."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 14",
+   "body": "Find all positive integers $n$ for which $(1+i)^{n}$ is purely imaginary.<br class=\"mq-pb\"><i>Hint.</i> Consider the possible arguments of a nonzero purely imaginary number."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 15",
+   "body": "Let $z=\\operatorname{cis}\\theta\\ne -1$. Express $\\dfrac{z-1}{z+1}$ in terms of $\\tan(\\theta/2)$.<br class=\"mq-pb\"><i>Hint.</i> Consider factoring $\\operatorname{cis}(\\theta/2)$ from the numerator and denominator."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 2,
+   "oos": false,
+   "ref": "Foundation 16",
+   "body": "For $n\\ge 1$, find the sum of the even-indexed coefficients and the sum of the odd-indexed coefficients in the expansion of $(1+x)^{n}$.<br class=\"mq-pb\"><i>Hint.</i> Consider $x=1$ and $x=-1$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 17",
+   "body": "Let $w=\\operatorname{cis}(2\\pi/5)$. Find a monic quadratic with roots $w+w^{-1}$ and $w^{2}+w^{-2}$.<br class=\"mq-pb\"><i>Hint.</i> Consider dividing $1+w+w^{2}+w^{3}+w^{4}=0$ by $w^{2}$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 18",
+   "body": "Show that each root of $z^{3}+2z+1=0$ satisfies $|z|&lt;2$.<br class=\"mq-pb\"><i>Hint.</i> Consider isolating the term of highest degree before taking moduli."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 19",
+   "body": "Show that all roots of $z^{4}+2z^{2}+4=0$ satisfy $1&lt;|z|&lt;2$.<br class=\"mq-pb\"><i>Hint.</i> Consider isolating the constant term for the lower bound and dividing by $z^{4}$ for the upper bound."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Foundation 20",
+   "body": "Show that no root of $z^{4}-4z^{2}=1$ has modulus $\\sqrt{2}$.<br class=\"mq-pb\"><i>Hint.</i> Consider the reverse triangle inequality for $z^{4}-4z^{2}$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 1A (Cambridge Ex 1F Q20(a), adapted)",
+   "body": "Let $|z-2-i|=1$. Find the greatest and least values of $|z-3i|$ and the corresponding points. If $\\operatorname{Re}z\\le 2$ is added, find the new greatest distance. Which point now attains it?"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 1B (Mastering Ex 2E Q13, adapted)",
+   "body": "The circle $|z-4i|=3$ is viewed from the origin. Find the exact range of $|z|$ and of $\\operatorname{Arg}z$. Explain geometrically why the two pairs of endpoints occur at different points."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 2A (Mastering Ex 2E Q17, adapted)",
+   "body": "Sketch $\\left|1+\\dfrac{1}{z}\\right|\\le 1$ before finding the range of $|z|$ on its boundary. State whether the boundary point of smallest modulus is included."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 2B",
+   "body": "Find the least $K$ such that $|z+1|\\le K|z-5|$ for every $|z|\\le 2$. Justify sharpness over the entire disk, including its interior."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 3A (Inspired by Mastering Ex 2E Q19)",
+   "body": "For $a\\ne b$, prove that the intersection $|z-a|\\le R$, $|z-b|\\le R$ lies in $\\left|z-\\dfrac{a+b}{2}\\right|\\le\\sqrt{R^{2}-\\dfrac{|a-b|^{2}}{4}}$, assuming $2R&gt;|a-b|$. Show that the bound is attained."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 5,
+   "oos": true,
+   "ref": "Development 3B",
+   "body": "Find the smallest disk centred at $i$ that contains every $z$ satisfying $|z-(1+i)|+|z-(-1+i)|\\le 8$. Show no disk with a different centre can improve its radius."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 4A",
+   "body": "Describe all $z$ satisfying $|z-2|+|z+2|=4$. Then impose $\\operatorname{Arg}(z-2)=\\pi$ and identify exactly which points survive."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 5,
+   "oos": true,
+   "ref": "Development 4B",
+   "body": "Suppose $a\\ne b$ and $t$ is real. Determine, in terms of $|a-b|$, when $|z-a|-|z-b|=t$ has no solutions, and describe its locus when $|t|=|a-b|$. Prove your claims."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 5A (Inspired by Cambridge Ex 1D Q21)",
+   "body": "Let $w=1+z$ where $|z|=1$. Prove $|w|^{2}=2\\operatorname{Re}w$, then determine the precise range of $\\operatorname{Re}w$ when $\\operatorname{Im}w\\ge\\dfrac12$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 5B",
+   "body": "For $|z-2-i|\\le 3$, determine the exact range of $2\\operatorname{Re}z-\\operatorname{Im}z$. Give the complex numbers where the two endpoints occur."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 6A",
+   "body": "Let $|z|=1$ and $z\\ne 1$. Show that $|1+z+\\cdots+z^{n-1}|\\le\\min\\!\\left(n,\\dfrac{2}{|1-z|}\\right)$ for $n\\ge 2$. For even $n$, give a point where the second bound is attained."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 6B (Cambridge Ex 3B Q18, adapted)",
+   "body": "If $z=\\operatorname{cis}(\\pi/n)$, prove $1+z+\\cdots+z^{n-1}=1+i\\cot\\!\\big(\\pi/(2n)\\big)$. Deduce $\\sin\\!\\big(\\pi/(2n)\\big)\\ge 1/n$ and identify when equality holds."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 7A (Cambridge Ex 3A Q12, adapted)",
+   "body": "Solve $z^{8}-\\dfrac52 z^{4}+1=0$ in exact form by first explaining why multiplication by $i$ and reciprocation preserve the root set."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 7B (Inspired by Cambridge Ex 3D Q15)",
+   "body": "Solve $(z+1)^{4}=(z-1)^{4}$ without expanding. Explain why a fourth root of unity is discarded, and give the Cartesian form of every remaining root."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 8A",
+   "body": "Solve $5z^{7}=(3+4i)\\overline{z}^{\\,3}$. Show that the nonzero solutions form a regular polygon. Give the sum and product of its vertices as complex numbers."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 8B",
+   "body": "Determine the exact set of nonzero complex numbers $z$ for which $\\dfrac{z^{3}}{\\overline{z}^{\\,2}}$ is real and $\\left|\\dfrac{z^{3}}{\\overline{z}^{\\,2}}\\right|=2$. How many values remain if the quotient is positive?"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 5,
+   "oos": false,
+   "ref": "Development 9A",
+   "body": "For each real $k$, determine how many solutions of $2(z-1)^{4}=ki(\\overline{z}-1)^{4}$ have $|z-1|=3$. Justify your answer."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 5,
+   "oos": false,
+   "ref": "Development 9B",
+   "body": "Suppose $|a|\\ne|b|$. Prove $a(z-c)^{m}=b(\\overline{z}-\\overline{c})^{m}$ has exactly one solution for positive integer $m$. What changes when $|a|=|b|&gt;0$?"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 10A",
+   "body": "Find all real $a$ for which $a(z-1)^{2}=12i$ has a root on $|z-1|=2$ with $\\operatorname{Re}z&gt;1$ and $\\operatorname{Im}z&lt;0$. Find the corresponding values of $z$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 10B",
+   "body": "Let $t$ be real. Find the possible values of $t$ and $z$ if $(z+1)^{3}=t(1+i)$ and $z$ lies on both $|z+1|=\\sqrt{2}$ and $|z|=1$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 11A (Mastering Ex 2E Challenge 4, adapted)",
+   "body": "For real $k\\ne\\pm1$, find and sketch the locus $\\left|\\dfrac{kz-1}{z-k}\\right|=1$. Determine how the inequality with $&lt;$ changes when $|k|$ passes through $1$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Introduction to complex numbers",
+   "subtopic": "Modulus-argument and exponential forms",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 11B",
+   "body": "For $|a|=1$, show $\\dfrac{z-a}{1-\\overline{a}z}$ is constant wherever defined. Find the constant and explain why the implication $|w|=1\\Rightarrow|z|=1$ fails."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 12A",
+   "body": "Find every solution of $(z-1)^{3}=-4|z-1|$. Express the solutions other than $z=1$ in Cartesian form and determine the area of the triangle they form."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 12B",
+   "body": "Solve $z^{2}=2i|z|\\overline{z}$ and $z^{2}=i|z|\\overline{z}$. Explain how changing the coefficient changes the geometry of the solution set."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 13A (Cambridge Ex 1D Q12, adapted)",
+   "body": "A rotation and dilation about the origin take the triangle $A(1,0)$, $B(3,0)$, $C(2,2)$ to $PQR$, with $B$ sent to $C$. Find $P$, $R$ and the angle and scale factor."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 3,
+   "oos": false,
+   "ref": "Development 13B",
+   "body": "Let $A=1+i$ and $B=4+2i$. Find the two possible equilateral triangles on $AB$. Show that the two possible third vertices and $A$, $B$ form a rhombus."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 14A (Cambridge Ex 3B Q13, adapted)",
+   "body": "Determine the positive integers $n$ for which $(1+i)^{n}+(1-i)^{n}$ is zero, positive or negative."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 14B (Cambridge Ex 3B Q15, adapted)",
+   "body": "For $n\\ge 1$, determine the values taken by $2^{-2n}\\left[(1+i\\sqrt3)^{2n}+(1-i\\sqrt3)^{2n}\\right]$. Determine when the two summands are identical."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 15A (Cambridge Ex 3B Q16, adapted)",
+   "body": "For real $\\theta$ with $\\cos\\theta\\ne 0$, simplify $\\left[\\dfrac{1+\\operatorname{cis}2\\theta}{1+\\operatorname{cis}(-2\\theta)}\\right]^{n}$. Explain why a negative $\\cos\\theta$ does not affect the answer."
+  },
+  {
+   "course": "mx2",
+   "topic": "Introduction to complex numbers",
+   "subtopic": "Modulus-argument and exponential forms",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 15B (Inspired by Cambridge Ex 1D Q25)",
+   "body": "For $u=\\operatorname{cis}(5\\pi/6)$ and $v=\\operatorname{cis}(-\\pi/3)$, find $\\operatorname{Arg}(u+v)$ and $\\operatorname{Arg}(u-v)$. Then find the exact length of the chord $uv$ and the acute angle it makes with the real axis."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 5,
+   "oos": false,
+   "ref": "Development 16A",
+   "body": "Let $S_j$ sum the coefficients $\\binom{n}{k}$ whose indices leave remainder $j$ on division by $4$. Find $S_1-S_3$ and determine all positive $n$ for which $S_1=S_3$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "De Moivre's theorem and trigonometry",
+   "level": 5,
+   "oos": false,
+   "ref": "Development 16B (Cambridge Ex 3D Q14, adapted)",
+   "body": "For $n$ a positive multiple of $6$, evaluate $\\binom{n}{0}+\\binom{n}{3}+\\cdots+\\binom{n}{n}$ using the nonreal cube roots of unity. Explain why each unwanted term cancels."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 17A (Cambridge Ex 3D Q10, adapted)",
+   "body": "Factor $z^{6}+z^{3}+1$ into real quadratics using ninth roots of unity. By setting $z=\\operatorname{cis}\\theta$, deduce a factorisation of $2\\cos3\\theta+1$ as a cubic in $\\cos\\theta$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 17B (Cambridge Ex 3D Q8, adapted)",
+   "body": "Let $\\omega=\\operatorname{cis}(2\\pi/7)$. Find the monic cubic satisfied by the three distinct numbers $\\omega^{k}+\\omega^{-k}$ for $k=1,2,3$. Use it to find the sum of their squares without finding the roots."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 18A",
+   "body": "Prove that every root of $z^{5}-2z^{2}+4=0$ lies inside $|z|=2$. Hence show that the conclusion also holds for $z^{5}+cz^{2}+4=0$ for all complex $c$ with $|c|\\le 2$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 18B",
+   "body": "Let $P(z)=z^{4}+az^{3}+bz+c$, where $|a|,|b|,|c|\\le 1$. Prove that $P$ has no root on or outside $|z|=2$. Give an explicit lower bound for $|P(z)|$ when $|z|=2$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 19A",
+   "body": "Prove that $z^{5}+2iz^{2}-5=0$ has no roots with $|z|\\le 1$. Then use the inequality $5\\le|z|^{5}+2|z|^{2}$ to obtain a stronger lower bound. Express the bound as the unique positive solution of an equation."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 19B",
+   "body": "For $z^{4}-iz^{3}+2z-3=0$, divide by the leading power to obtain an upper bound. Apply a parallel argument to its reciprocal polynomial to show $\\dfrac12&lt;|z|&lt;2$ for every root."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 20A",
+   "body": "For $z^{4}-6z^{2}=2$, derive two separate intervals containing the possible values of $|z|^{2}$. Sketch the allowed regions and use the ordinary triangle inequality to find a positive lower bound for $|z|$."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 4,
+   "oos": false,
+   "ref": "Development 20B",
+   "body": "Let $P(z)=z^{6}-5z^{3}-i$. Show that every root satisfies either $|z|&lt;1$ or $|z|&gt;\\sqrt[3]{4}$. Show how solving a quadratic inequality in $|z|^{3}$ gives stronger bounds."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Complex numbers and geometry",
+   "level": 5,
+   "oos": false,
+   "ref": "Enrichment E1 (Mastering Ex 2E Challenge 2, adapted)",
+   "body": "A circle through $0$ has centre $c\\ne 0$. For a nonzero point $z$ on it, let $w=1/z$. Find a Cartesian equation for the locus of $w$ in terms of $\\operatorname{Re}c$ and $\\operatorname{Im}c$. Prove the converse and use the result to show that the reciprocals of any three nonzero points on the original circle are collinear."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 5,
+   "oos": false,
+   "ref": "Enrichment E2 (Inspired by Cambridge Ex 1F Q21)",
+   "body": "Let $u=(1+i)(z-2)$ and $v=z+2$. Find the locus on which $\\operatorname{Arg}u=\\operatorname{Arg}v$. Give a Cartesian equation, determine the retained arc by considering the sign of $u/v$, and sketch it with the exclusions marked."
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Roots of complex numbers",
+   "level": 5,
+   "oos": false,
+   "ref": "Enrichment E4 (Cambridge Ex 3D Q11, adapted)",
+   "body": "Let $\\omega=\\operatorname{cis}(2\\pi/7)$ and define $u=\\omega+\\omega^{2}+\\omega^{4}$ and $v=\\omega^{3}+\\omega^{5}+\\omega^{6}$.<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Show that $u+v=-1$ and $uv=2$.</li><li class=\"mq-l\" data-l=\"(b)\">Hence find the exact value of $\\sin\\dfrac{2\\pi}{7}+\\sin\\dfrac{3\\pi}{7}-\\sin\\dfrac{\\pi}{7}$.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Regions in the complex plane",
+   "level": 5,
+   "oos": false,
+   "ref": "Enrichment E5",
+   "body": "Suppose $|z|=2$ and $\\operatorname{Re}z\\ge 0$. Let $w=\\dfrac{z-i}{z-3i}$.<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Show that $|w|=1$ at exactly one point of the given semicircle.</li><li class=\"mq-l\" data-l=\"(b)\">Then determine the exact range of $|w|$ and find the points at which the greatest and least values occur.</li></ol>"
+  },
+  {
+   "course": "mx2",
+   "topic": "Using complex numbers",
+   "subtopic": "Polynomials over the complex numbers",
+   "level": 5,
+   "oos": false,
+   "ref": "Enrichment E6",
+   "body": "Let $P(z)=a_nz^{n}+\\cdots+a_1z+a_0$, with $n\\ge 1$, $a_n\\ne 0$, and complex coefficients allowed. Set $M=\\max_{0\\le k&lt;n}|a_k/a_n|$.<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Prove that every root satisfies $|z|\\le 1+M$. For a root with $r=|z|&gt;1$, use the finite sum $1+r+\\cdots+r^{n-1}$.</li><li class=\"mq-l\" data-l=\"(b)\">Apply the bound to $2z^{5}-3iz^{3}+z-5=0$ and to the polynomial satisfied by $1/z$. Deduce explicit upper and lower bounds for $|z|$.</li></ol>"
+  }
+ ]
+}
