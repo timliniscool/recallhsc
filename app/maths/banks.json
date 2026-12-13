@@ -44,6 +44,19 @@
    "file": "bank-h3.json",
    "course": "h3",
    "count": 212
+  },
+  {
+   "file": "bank-ib.json",
+   "course": "ib",
+   "count": 4648,
+   "levels": {
+    "1": "Beginner: a standard integral done with one technique (a substitution, by parts, partial fractions).",
+    "2": "Beginner+: two techniques in a row, or a standard integral in disguise, as in school bee finals.",
+    "3": "Intermediate: needs one idea beyond the textbook (a symmetry, the King's rule, a trig identity), as in university qualifiers.",
+    "4": "Advanced: university bee finals; clever substitutions, series, or differentiating under the integral sign.",
+    "5": "Olympiad: hard integrals from olympiad-level bees and resource packs; several ideas combined.",
+    "6": "Olympiad final: the hardest rounds; special functions, contour-style tricks and long chains of ideas."
+   }
   }
  ]
 }
