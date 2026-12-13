@@ -8,8 +8,8 @@ const BANKS={
   'bank-adv.json':{v:1,course:'adv',questions:[Q('aaaa01','adv','Calculus',1),Q('aaaa02','adv','Calculus',2,{marks:3}),Q('aaaa03','adv','Statistics',2)]},
   'bank-mx2.json':{v:1,course:'mx2',questions:[Q('bbbb01','mx2','Proof',3,{subtopic:'Inequalities'}),Q('bbbb02','mx2','Proof',4,{subtopic:'Induction'}),Q('bbbb03','mx2','Proof',4,{oos:true})]}
 };
-async function open(page){
-  await page.addInitScript(b=>{window.__mathsBanks=b},[BANKS['bank-adv.json'],BANKS['bank-mx2.json']]);
+async function open(page,more){
+  await page.addInitScript(b=>{window.__mathsBanks=b},[BANKS['bank-adv.json'],BANKS['bank-mx2.json']].concat(more||[]));
   const scripts=[];page.on('request',r=>{if(/\/(maths|katex)/.test(r.url()))scripts.push(r.url())});
   await openApp(page,{raw:{maths:'1',addonsBanner:'no'}});
   return scripts;
@@ -22,7 +22,7 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   await page.locator('.maths-nav').click();
   await expect(page.locator('#viewMaths .mx-pick')).toBeVisible();
   // Course: a dropdown of checkboxes with counts
-  await expect(page.locator('#mxBc')).toHaveText('All courses');
+  await expect(page.locator('#mxBc')).toHaveText('All HSC courses');
   await page.locator('#mxBc').click();
   await expect(page.locator('.mx-opt:has(input[data-cc="adv"]) .mx-n')).toHaveText('3');
   await page.locator('input[data-cc="adv"]').uncheck(); // all but Advanced
@@ -73,23 +73,31 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   await expect(page.locator('.mx-q')).toHaveCount(1);
 });
 
-test('H3: its own tab, loaded only when opened, never in the dropdowns or Generate; ticks leave the list',async({page})=>{
-  await page.addInitScript(()=>{self.__mathsH3={v:1,course:'h3',questions:Array.from({length:7},(_,i)=>({id:'h3q'+i,course:'h3',topic:'H3',subtopic:null,level:null,marks:null,source:'H3',ref:'Q'+(i+1),oos:false,body:'<p>Prove $x^'+i+'\\ge 0$.</p>'}))}});
-  await open(page);await page.evaluate(()=>setView('maths'));
-  await page.waitForFunction(()=>self.MathsApp&&MathsApp.questions);
-  expect(await page.evaluate(()=>MathsApp.h3)).toBeNull();
-  await page.locator('.mx-tab[data-tab="h3"]').click();
-  await expect(page.locator('.mx-q')).toHaveCount(7);
-  await expect(page.locator('.mx-q .mx-cat').first()).toHaveText('H3');
-  expect(await page.evaluate(()=>MathsApp._pool().some(q=>q.course==='h3'))).toBe(false);
-  await page.locator('#mxH5').click();
+test('H3 and Integration Bee: courses on their own in the Course dropdown, with their own levels text',async({page})=>{
+  const mk=(c,t,lv,i)=>({id:c+i,course:c,topic:t,subtopic:null,level:lv,marks:null,source:c==='ib'?'MIT Integration Bee 2015':'H3',ref:c==='ib'?'Qualifier Q'+(i+1):null,oos:false,body:'\\[\\int_0^1 x^'+i+'\\,dx\\]'});
+  await open(page,[{course:'h3',questions:Array.from({length:4},(_,i)=>mk('h3','H3',null,i))},{course:'ib',levels:{1:'Beginner',6:'Olympiad'},questions:Array.from({length:6},(_,i)=>mk('ib','Integration Bee',i+1,i))}]);await page.locator('.maths-nav').click();
+  await page.locator('#mxBc').click();
+  await page.locator('input[data-cx="h3"]').check();
+  await expect(page.locator('#mxBc')).toHaveText('H3');
+  await expect(page.locator('#mxBt')).toBeDisabled();await expect(page.locator('#mxBl')).toBeDisabled();
+  await expect(page.locator('.mx-left')).toContainText('4 available');
+  await page.locator('input[data-cx="ib"]').check();
+  await expect(page.locator('#mxBc')).toHaveText('Integration Bee');
+  await expect(page.locator('#mxBl')).toBeEnabled();
+  await page.locator('#mxDone').click();
+  await page.locator('#mxBl').click();
+  await expect(page.locator('.mx-opt:has(input[data-ll="6"]) .mx-desc')).toHaveText('Olympiad');
+  await page.locator('input[data-ll="1"]').uncheck();await page.locator('#mxDone').click();
+  await expect(page.locator('.mx-left')).toContainText('5 available');
+  await page.locator('#mxGo').click();
   await expect(page.locator('.mx-q')).toHaveCount(5);
-  await page.locator('.mx-q').first().locator('.mx-done').click();
-  await expect(page.locator('.mx-q')).toHaveCount(4);
-  await page.locator('.mx-tab[data-tab="done"]').click();
-  await expect(page.locator('.mx-q')).toHaveCount(1);
+  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^MIT Integration Bee 2015, Qualifier Q\d$/);
+  await expect(page.locator('.mx-q .mx-cat').first()).toHaveText(/^Integration Bee · Level \d$/);
+  // back to an HSC course: the Bee's questions are gone, topics come back
+  await page.locator('#mxBc').click();await page.locator('input[data-cc="mx2"]').check();
+  await expect(page.locator('#mxBt')).toBeEnabled();
+  expect(await page.evaluate(()=>MathsApp._pool().some(q=>q.course==='ib'||q.course==='h3'))).toBe(false);
 });
-
 test('all topics: out-of-syllabus questions can come up, at half the chance',async({page})=>{
   await open(page);await page.evaluate(()=>setView('maths'));
   await page.waitForFunction(()=>self.MathsApp&&MathsApp.questions);

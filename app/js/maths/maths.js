@@ -15,8 +15,10 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const M=self.MathsSelect;
 const KX='js/vendor/katex-0.16.11/';
-const COURSE={adv:'Advanced',mx1:'Extension 1',mx2:'Extension 2'},SHORT={adv:'Adv',mx1:'Ext 1',mx2:'Ext 2'};
-const LEVEL={1:'Routine',2:'Standard',3:'Harder HSC',4:'Final HSC parts',5:'Beyond the HSC',6:'Competition'};
+const COURSE={adv:'Advanced',mx1:'Extension 1',mx2:'Extension 2',h3:'H3',ib:'Integration Bee'},SHORT={adv:'Adv',mx1:'Ext 1',mx2:'Ext 2'};
+const HSC=['adv','mx1','mx2'];
+// what each level means, per course, from the banks' own lists (maths/banks.json)
+const LEVELS={};
 const PICK='essayRecall2.mathsPick';
 const MACROS={'\\ut':'\\underset{\\sim}{#1}','\\vect':'\\underset{\\sim}{#1}','\\undertilde':'\\underset{\\sim}{#1}','\\ihat':'\\underset{\\sim}{i}','\\jhat':'\\underset{\\sim}{j}','\\khat':'\\underset{\\sim}{k}',
   '\\cis':'\\operatorname{cis}','\\Arg':'\\operatorname{Arg}','\\Re':'\\operatorname{Re}','\\Im':'\\operatorname{Im}','\\nCr':'\\binom{#1}{#2}','\\abs':'\\left|#1\\right|',
@@ -35,20 +37,10 @@ function bank(){
     lazyScript([KX+'katex.min.js',KX+'auto-render.min.js']),
     self.__mathsBanks?Promise.resolve(self.__mathsBanks): // tests: a small made-up bank
     fetch('maths/banks.json').then(r=>{if(!r.ok)throw new Error('The question bank isn’t available yet.');return r.json()})
-      .then(m=>Promise.all(m.banks.filter(b=>!/h3/.test(b.file)).map(b=>fetch('maths/'+b.file).then(r=>r.json()))))
-  ]).then(([,,banks])=>{Q=[];for(const b of banks)for(const q of b.questions)if(q.course!=='h3'&&!byId.has(q.id)){byId.set(q.id,q);Q.push(q)}return Q})
+      .then(m=>Promise.all(m.banks.map(b=>fetch('maths/'+b.file).then(r=>r.json()).then(x=>Object.assign({levels:b.levels},x)))))
+  ]).then(([,,banks])=>{Q=[];for(const b of banks){if(b.levels&&b.course)LEVELS[b.course]=b.levels;for(const q of b.questions)if(!byId.has(q.id)){byId.set(q.id,q);Q.push(q)}}return Q})
     .catch(e=>{loading=null;throw e}));
 }
-
-/* ---------- H3: a bank of its own (never drawn, counted or in the dropdowns); loaded when its tab is first opened,
-   or when a flag or tick of one of its questions needs showing ---------- */
-let H=null,hLoading=null,hShown=null,hMore=20;
-function h3(){
-  return hLoading||(hLoading=(self.__mathsH3?Promise.resolve(self.__mathsH3):fetch('maths/bank-h3.json').then(r=>{if(!r.ok)throw new Error('The H3 questions aren’t available yet.');return r.json()}))
-    .then(b=>{H=[];for(const q of b.questions)if(!byId.has(q.id)){byId.set(q.id,q);H.push(q)}return H}).catch(e=>{hLoading=null;throw e}));
-}
-const marked=()=>Q.concat(H||[]);
-const needsH3=()=>!H&&SET.mq&&Object.keys(SET.mq).some(id=>SET.mq[id][0]&&!byId.has(id));
 
 /* ---------- ticks and flags ---------- */
 const mark=id=>{const v=SET.mq&&SET.mq[id];return v?v[0]:0};
@@ -63,10 +55,13 @@ const passes=(q,skip)=>M.passes(q,pick,skip,done);
 const pool=()=>Q.filter(q=>passes(q));
 const draw=n=>M.mix(pool(),pick,n); // a balanced mix of shapes (select.js)
 function counts(skip,keyOf){const m=new Map();for(const q of Q){if(!passes(q,skip))continue;const k=keyOf(q);if(k!=null)m.set(k,(m.get(k)||0)+1)}return m}
-const allCourses=()=>Object.keys(COURSE).filter(c=>Q.some(q=>q.course===c));
+const allCourses=()=>HSC.filter(c=>Q.some(q=>q.course===c));
+const aloneCourses=()=>M.ALONE.filter(c=>Q.some(q=>q.course===c));
+// the level text for what's chosen: that course's, else the first HSC course's
+function levelText(){const a=M.alone(pick);return(a?LEVELS[a]:LEVELS[pick.c[0]]||LEVELS.adv||LEVELS.mx1||LEVELS.mx2)||{}}
 
 /* ---------- the dropdowns ---------- */
-function courseLabel(){if(!pick.c.length)return'All courses';if(pick.c.length===1)return COURSE[pick.c[0]]||pick.c[0];return pick.c.map(c=>SHORT[c]||c).join(' + ')}
+function courseLabel(){if(!pick.c.length)return'All HSC courses';if(pick.c.length===1)return COURSE[pick.c[0]]||pick.c[0];return pick.c.map(c=>SHORT[c]||c).join(' + ')}
 function levelLabel(){if(!pick.l.length)return'All levels';const l=pick.l.slice().sort();return(l.length===1?'Level ':'Levels ')+l.join(', ')}
 const row=(attr,v,label,n,on,sub)=>`<label class="mx-opt${sub?' mx-sub':''}"><input type="checkbox" ${attr}="${esc(v)}"${on?' checked':''}><span class="mx-opt-l">${label}</span><span class="mx-n">${n}</span></label>`;
 function popover(kind,title,body,foot){
@@ -76,11 +71,15 @@ function popover(kind,title,body,foot){
 }
 function coursePop(){
   const n=counts('ct',q=>q.course);
-  return popover('c','Course',allCourses().map(c=>row('data-cc',c,esc(COURSE[c]),n.get(c)||0,!pick.c.length||pick.c.includes(c))).join(''));
+  const a=M.alone(pick),own=c=>Q.filter(q=>q.course===c&&!done(q.id)).length;
+  const al=aloneCourses();
+  return popover('c','Course',allCourses().map(c=>row('data-cc',c,esc(COURSE[c]),a?'':n.get(c)||0,!a&&(!pick.c.length||pick.c.includes(c)))).join('')+
+    (al.length?'<div class="mx-ch">On their own</div>'+al.map(c=>row('data-cx',c,esc(COURSE[c]),own(c),a===c)).join('')+'<p class="mx-note">Not mixed with the HSC courses.</p>':''));
 }
 function levelPop(){
   const n=counts('l',q=>q.level);
-  return popover('l','Level',[1,2,3,4,5,6].map(l=>row('data-ll',l,`${l} <span class="mx-desc">${LEVEL[l]}</span>`,n.get(l)||0,!pick.l.length||pick.l.includes(l))).join(''));
+  const L=levelText();
+  return popover('l','Level',[1,2,3,4,5,6].map(l=>row('data-ll',l,`Level ${l}${L[l]?`<span class="mx-desc">${esc(L[l])}</span>`:''}`,n.get(l)||0,!pick.l.length||pick.l.includes(l))).join(''));
 }
 function topicPop(){
   const T=M.tree(Q,pick),n=counts('t',M.topicKey),ns=counts('t',M.subKey),names=new Map();
@@ -106,12 +105,13 @@ function topicPop(){
 }
 function pickHtml(){
   const T=M.tree(Q,pick),n=pool().length;
-  const dd=(k,label)=>`<div class="mx-dd"><button type="button" class="mx-ddb${pick[k==='t'?'t':k]&&(k==='t'?pick.t:pick[k].length)?' set':''}" id="mxB${k}" aria-haspopup="dialog" aria-expanded="${open===k}"><span>${esc(label)}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>`+
+  const a=M.alone(pick),off={t:!!a,l:a&&!Q.some(q=>q.course===a&&q.level)};
+  const dd=(k,label)=>`<div class="mx-dd"><button type="button" class="mx-ddb${!off[k]&&pick[k==='t'?'t':k]&&(k==='t'?pick.t:pick[k].length)?' set':''}" id="mxB${k}" aria-haspopup="dialog" aria-expanded="${open===k}"${off[k]?' disabled':''}><span>${esc(label)}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>`+
     (open===k?(k==='c'?coursePop():k==='t'?topicPop():levelPop()):'')+'</div>';
-  return '<div class="mx-pick">'+dd('c',courseLabel())+dd('t',M.topicSummary(pick,T))+dd('l',levelLabel())+'</div>'+
+  return '<div class="mx-pick">'+dd('c',courseLabel())+dd('t',off.t?'No topics':M.topicSummary(pick,T))+dd('l',off.l?'No levels':levelLabel())+'</div>'+
     `<div class="mx-gen"><div class="mx-step" role="group" aria-label="How many questions"><button type="button" class="mx-pm" id="mxMinus" aria-label="Fewer"${pick.n<=1?' disabled':''}>−</button><output id="mxN" aria-live="polite">${pick.n}</output><button type="button" class="mx-pm" id="mxPlus" aria-label="More"${pick.n>=50?' disabled':''}>+</button></div>`+
     `<button type="button" class="btn primary" id="mxGo"${n?'':' disabled'}>Generate</button><span class="mx-left" role="status">${n} available`+
-    (pick.t?'':' <button type="button" class="mx-info" aria-label="About out-of-syllabus questions" title="With all topics, out-of-syllabus questions can come up too, at half the usual chance. Choose their topic to get them every time.">i</button>')+'</span></div>';
+    (pick.t||a?'':' <button type="button" class="mx-info" aria-label="About out-of-syllabus questions" title="With all topics, out-of-syllabus questions can come up too, at half the usual chance. Choose their topic to get them every time.">i</button>')+'</span></div>';
 }
 
 /* ---------- the questions ---------- */
@@ -136,13 +136,6 @@ function sizeFigures(el){
     if(img.complete)fit();else img.addEventListener('load',fit,{once:true});
   });
 }
-function h3Html(){
-  if(!H)return'<p class="mx-empty">Loading…</p>';
-  const left=H.filter(q=>!done(q.id)),list=hShown||left.slice(0,hMore);
-  return `<div class="mx-gen mx-h3bar"><button type="button" class="btn primary" id="mxH5"${left.length?'':' disabled'}>Show 5 random</button>`+
-    (hShown?'<button type="button" class="btn" id="mxHAll">Show all</button>':'')+`<span class="mx-left">${left.length} questions, harder than the HSC</span></div>`+
-    listHtml(list,'Every H3 question is ticked off.')+(!hShown&&left.length>hMore?'<p class="mx-more"><button type="button" class="btn" id="mxHMore">Show 20 more</button></p>':'');
-}
 /* ---------- motion (transform and opacity only; none with reduced motion) ---------- */
 let enter=false;
 const still=()=>document.body.classList.contains('reduce')||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -162,10 +155,10 @@ function leave(card){
 }
 function render(){
   if(!root||!Q)return;
-  const all=marked(),fl=all.filter(q=>flagged(q.id)),dn=all.filter(q=>done(q.id));
-  const tabs=[['pick','Practice'],['h3','H3: Really hard'],['flag','Flagged ('+fl.length+')'],['done','Ticked off ('+dn.length+')']];
+  const fl=Q.filter(q=>flagged(q.id)),dn=Q.filter(q=>done(q.id));
+  const tabs=[['pick','Practice'],['flag','Flagged ('+fl.length+')'],['done','Ticked off ('+dn.length+')']];
   root.innerHTML='<header class="mx-head"><h2>Maths questions</h2><div class="mx-tabs" role="tablist">'+tabs.map(([k,l])=>`<button type="button" role="tab" class="mx-tab${tab===k?' on':''}" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')+'</div></header>'+
-    (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='h3'?h3Html():tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
+    (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
   root.querySelectorAll('input[data-mixed]').forEach(i=>{i.indeterminate=true});
   document.body.classList.toggle('mx-sheet',!!open);
   typeset(root);sizeFigures(root);wideMaths(root);
@@ -174,7 +167,7 @@ function render(){
 // draw again, keeping focus and the list's scroll where they were
 function redraw(){
   savePick();
-  const a=document.activeElement,sel=a&&a.closest&&root.contains(a)?(a.id?'#'+CSS.escape(a.id):['data-cc','data-ll','data-tt','data-ss','data-x'].filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`)[0]):null;
+  const a=document.activeElement,sel=a&&a.closest&&root.contains(a)?(a.id?'#'+CSS.escape(a.id):['data-cc','data-cx','data-ll','data-tt','data-ss','data-x'].filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`)[0]):null;
   const body=root.querySelector('.mx-pop-body'),st=body?body.scrollTop:0,y=scrollY;
   render();
   const b2=root.querySelector('.mx-pop-body');if(b2)b2.scrollTop=st;scrollTo(0,y);
@@ -183,6 +176,8 @@ function redraw(){
 // inline maths that can't break and is wider than the column gets a scrolling box of its own (like display maths)
 function wideMaths(el){
   el.querySelectorAll('.mx-body .katex').forEach(k=>{if(k.closest('.katex-display'))return;const box=k.closest('li,p,.mx-body');if(box&&k.getBoundingClientRect().width>box.clientWidth+1)k.classList.add('mx-wide')});
+  // a box that scrolls fades at its right edge until scrolled to the end
+  el.querySelectorAll('.mx-body .katex-display,.mx-body .mx-wide').forEach(d=>{const f=()=>d.classList.toggle('mx-more-r',d.scrollLeft+d.clientWidth<d.scrollWidth-2);f();if(!d._mxs){d._mxs=1;d.addEventListener('scroll',f,{passive:true})}});
 }
 function typeset(el){
   if(!self.renderMathInElement)return;
@@ -192,12 +187,7 @@ function close(back){if(!open)return;const k=open;open=null;query='';redraw();if
 
 function onClick(e){
   const t=e.target.closest('button');if(!t||!root.contains(t))return;
-  if(t.dataset.tab){tab=t.dataset.tab;open=null;
-    if((tab==='h3'&&!H)||((tab==='flag'||tab==='done')&&needsH3())){render();h3().then(()=>{enter=tab==='h3';render()}).catch(e=>{if(tab==='h3'){const l=root.querySelector('.mx-list,.mx-empty');if(l)l.outerHTML='<p class="mx-empty">'+esc(e.message)+'</p>'}});return}
-    render();return}
-  if(t.id==='mxH5'){press(t,()=>{hShown=M.draw(H.filter(q=>!done(q.id)),{t:[]},5);enter=true;render()});return}
-  if(t.id==='mxHAll'){hShown=null;hMore=20;enter=true;render();return}
-  if(t.id==='mxHMore'){hMore+=20;render();return}
+  if(t.dataset.tab){tab=t.dataset.tab;open=null;render();return}
   if(/^mxB[ctl]$/.test(t.id)){const k=t.id.slice(3);if(open===k){close();return}open=k;query='';redraw();
     const f=root.querySelector('#mxSearch')||root.querySelector('.mx-pop input');if(f)f.focus();return}
   if(t.id==='mxDone'){close();return}
@@ -212,14 +202,15 @@ function onClick(e){
   if(t.classList.contains('mx-done')||t.classList.contains('mx-flag'))pop(t);
   if(t.classList.contains('mx-done')){setMark(id,1,!done(id));card.classList.toggle('done',done(id));t.setAttribute('aria-pressed',String(done(id)));refreshTabs();
     // ticked off while practising: it leaves the list
-    if(done(id)&&(tab==='pick'||tab==='h3')){set=set.filter(q=>q.id!==id);if(hShown)hShown=hShown.filter(q=>q.id!==id);leave(card)}}
+    if(done(id)&&tab==='pick'){set=set.filter(q=>q.id!==id);leave(card)}}
   if(t.classList.contains('mx-flag')){setMark(id,2,!flagged(id));card.classList.toggle('flag',flagged(id));t.setAttribute('aria-pressed',String(flagged(id)));refreshTabs()}
 }
 // checkboxes in the dropdowns ([] = all for courses and levels; never none)
 function toggleIn(list,all,v){const cur=list.length?list.slice():all.slice(),i=cur.indexOf(v);if(i>=0)cur.splice(i,1);else cur.push(v);return !cur.length?list:cur.length===all.length?[]:cur}
 function onChange(e){
   const i=e.target;if(i.type!=='checkbox')return;
-  if(i.dataset.cc){const c=toggleIn(pick.c,allCourses(),i.dataset.cc);M.setCourses(pick,c)}
+  if(i.dataset.cc){const c=M.alone(pick)?[i.dataset.cc]:toggleIn(pick.c,allCourses(),i.dataset.cc);M.setCourses(pick,c)}
+  else if(i.dataset.cx){M.setCourses(pick,i.checked?[i.dataset.cx]:[])}
   else if(i.dataset.ll){pick.l=toggleIn(pick.l,[1,2,3,4,5,6],+i.dataset.ll)}
   else if(i.dataset.tt)M.toggleTopic(pick,M.tree(Q,pick),i.dataset.tt);
   else if(i.dataset.ss)M.toggleSub(pick,M.tree(Q,pick),i.dataset.ss);
@@ -236,7 +227,7 @@ function onInput(e){
   if(body)body.scrollTop=0;const s=$('mxSearch');if(s&&document.activeElement!==s){s.focus();s.setSelectionRange(pos,pos)}
 }
 function refreshTabs(){
-  const all=marked(),n={flag:all.filter(q=>flagged(q.id)).length,done:all.filter(q=>done(q.id)).length};
+  const n={flag:Q.filter(q=>flagged(q.id)).length,done:Q.filter(q=>done(q.id)).length};
   root.querySelectorAll('.mx-tab').forEach(b=>{if(b.dataset.tab==='flag')b.textContent='Flagged ('+n.flag+')';if(b.dataset.tab==='done')b.textContent='Ticked off ('+n.done+')'});
 }
 
@@ -253,7 +244,7 @@ self.MathsApp={
     bank().then(render).catch(e=>{root.innerHTML='<p class="mx-empty">'+esc(e.message||'Couldn’t load the questions.')+'</p>'});
   },
   // tests
-  _draw:draw,_pool:()=>pool(),get questions(){return Q},get h3(){return H},MACROS,
+  _draw:draw,_pool:()=>pool(),get questions(){return Q},LEVELS,MACROS,
   _set(ids){set=ids.map(i=>byId.get(i)).filter(Boolean);tab='pick';open=null;render()}
 };
 })();

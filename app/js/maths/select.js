@@ -14,9 +14,16 @@ const topicKey=q=>q.course+'|'+q.topic,subKey=q=>q.course+'|'+q.topic+'|'+(q.sub
 const parentOf=sk=>sk.split('|').slice(0,2).join('|');
 
 // does q fit the pick? skip: groups to leave out ('c', 't' (topics and subtopics), 'l'), for a group's own counts
+/* courses on their own: H3 and Integration Bee are never mixed with the HSC courses; with one chosen, only its
+   questions count, and topics don't apply (levels do, where it has them) */
+const ALONE=['h3','ib'];
+const alone=pick=>pick.c.length===1&&ALONE.includes(pick.c[0])?pick.c[0]:null;
 function passes(q,pick,skip,done){
   skip=skip||'';
   if(done&&done(q.id))return false;
+  const a=alone(pick);
+  if(a)return q.course===a&&(skip.includes('l')||!pick.l.length||pick.l.includes(q.level));
+  if(ALONE.includes(q.course))return false;
   if(!skip.includes('c')&&pick.c.length&&!pick.c.includes(q.course))return false;
   if(!skip.includes('t')&&pick.t){
     const tk=topicKey(q);if(!pick.t.includes(tk))return false;
@@ -65,7 +72,7 @@ function mix(pool,pick,n,rnd){
 // every topic key (in the chosen courses) -> its subtopic keys
 function tree(Q,pick){
   const m=new Map();
-  for(const q of Q){if(pick.c.length&&!pick.c.includes(q.course))continue;const tk=topicKey(q);if(!m.has(tk))m.set(tk,new Set());if(q.subtopic)m.get(tk).add(subKey(q))}
+  for(const q of Q){if(pick.c.length&&!pick.c.includes(q.course))continue;if(!alone(pick)&&ALONE.includes(q.course))continue;const tk=topicKey(q);if(!m.has(tk))m.set(tk,new Set());if(q.subtopic)m.get(tk).add(subKey(q))}
   return m;
 }
 // 'all' | 'some' | 'none' for a topic; true/false for a subtopic
@@ -101,7 +108,10 @@ function toggleSub(pick,T,sk){
 }
 // a course chosen or dropped: topics outside the chosen courses go
 function setCourses(pick,c){
+  const was=alone(pick);
   pick.c=c;
+  // into or out of a course on its own: the other filters start again
+  if(alone(pick)||was){if(alone(pick)!==was){pick.t=null;pick.s=[];pick.l=[]}return pick}
   if(pick.t&&c.length){pick.t=pick.t.filter(k=>c.includes(k.split('|')[0]));pick.s=pick.s.filter(k=>pick.t.includes(parentOf(k)));if(!pick.t.length)pick.t=null}
   return pick;
 }
@@ -118,8 +128,9 @@ function load(p){
   const ok=p&&typeof p==='object';
   const arr=(v,f)=>Array.isArray(v)?v.filter(f):[];
   const t=ok&&Array.isArray(p.t)&&p.t.length?p.t.filter(x=>typeof x==='string'):null;
-  return{c:arr(ok&&p.c,x=>typeof x==='string'),t,s:t?arr(p.s,x=>typeof x==='string'):[],l:arr(ok&&p.l,x=>Number.isInteger(x)),n:ok&&Number.isInteger(p.n)&&p.n>0&&p.n<=50?p.n:5};
+  let c=arr(ok&&p.c,x=>typeof x==='string');const a=c.find(x=>ALONE.includes(x));if(a)c=[a];
+  return{c,t,s:t?arr(p.s,x=>typeof x==='string'):[],l:arr(ok&&p.l,x=>Number.isInteger(x)),n:ok&&Number.isInteger(p.n)&&p.n>0&&p.n<=50?p.n:5};
 }
-const api={topicKey,subKey,parentOf,passes,weight,draw,mix,slots,SHARES,tree,topicState,subOn,toggleTopic,toggleSub,setCourses,topicSummary,load};
+const api={ALONE,alone,topicKey,subKey,parentOf,passes,weight,draw,mix,slots,SHARES,tree,topicState,subOn,toggleTopic,toggleSub,setCourses,topicSummary,load};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MathsSelect=api;
 })(typeof self!=='undefined'?self:this);

@@ -137,16 +137,30 @@ function parse(tex,file,figDir,onDrawings){
 
 const needs=[]; // problems with drawings to cut out of the PDFs ("adv-3.12")
 // the per-course files (a combined file with the same questions adds nothing: questions are kept once, by id)
+// what each level means, from the book's preface ("\section*{Difficulty levels}", a table of "n & text\\")
+function levelsOf(tex){
+  const m=/\\section\*\{Difficulty levels\}[\s\S]*?\\begin\{tabular\}\{(?:[^{}]|\{[^{}]*\})*\}([\s\S]*?)\\end\{tabular\}/.exec(tex);if(!m)return null;
+  const o={};for(const r of m[1].split('\\\\')){const c=/^\s*(\d)\s*&\s*([\s\S]+?)\s*$/.exec(r);if(c)o[c[1]]=c[2].replace(/~/g,' ').replace(/\s+/g,' ').trim()}
+  return Object.keys(o).length?o:null;
+}
 function build(dir,out){
-  const banks=[],seen=new Set(),byCourse={},figDir=path.join(out,'fig');
+  const banks=[],seen=new Set(),byCourse={},figDir=path.join(out,'fig');let levels=null;
   for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
     const tex=fs.readFileSync(path.join(dir,f),'utf8');
     if((tex.match(/\\part\{/g)||[]).length>1)continue; // the combined book: its problems are numbered differently
     for(const q of parse(tex,f,figDir))if(!seen.has(q.id)){seen.add(q.id);(byCourse[q.course]=byCourse[q.course]||[]).push(q)}
+    if(!levels)levels=levelsOf(tex);
   }
   for(const[c,list]of Object.entries(byCourse)){
-    const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,questions:list}));
-    banks.push({file:name,course:c,count:list.length});
+    const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,levels,questions:list}));
+    banks.push({file:name,course:c,count:list.length,levels});
+  }
+  // other banks in the folder (H3, Integration Bee, made by their own tools) are listed too, with their level text:
+  // from the bank file, else from the list as it was
+  let was=[];try{was=JSON.parse(fs.readFileSync(path.join(out,'banks.json'),'utf8')).banks||[]}catch(_){}
+  for(const f of fs.readdirSync(out).filter(f=>/^bank-.+\.json$/.test(f)&&!banks.some(b=>b.file===f)).sort()){
+    try{const b=JSON.parse(fs.readFileSync(path.join(out,f),'utf8')),old=was.find(x=>x.file===f)||{};
+      banks.push(Object.assign({},old,{file:f,course:b.course||old.course,count:(b.questions||[]).length},b.levels||old.levels?{levels:b.levels||old.levels}:{},b.name||old.name?{name:b.name||old.name}:{}))}catch(e){console.warn(f+': '+e.message)}
   }
   fs.writeFileSync(path.join(out,'banks.json'),JSON.stringify({v:1,banks},null,1));
   return banks;

@@ -82,7 +82,7 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-flag[aria-pressed="true"] svg{fill:var(--accent-soft)}
 .mx-body{font-family:var(--sans);font-size:17px;line-height:1.65;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
 .mx-body .katex{font-size:1.05em;color:inherit;white-space:normal}.mx-body .katex .base{white-space:nowrap}.mx-body .katex .mord.text{white-space:normal}
-/* long display maths scrolls in its own box, with a fade at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch;background:linear-gradient(to right,var(--bg),var(--bg)) left/24px 100% no-repeat local,linear-gradient(to left,var(--bg),var(--bg)) right/24px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.18),transparent) left/10px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.18),transparent) right/10px 100% no-repeat scroll}.mx-body .katex-display>.katex{white-space:nowrap}
+/* long display maths scrolls in its own box; one that does fades at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch}.mx-body .mx-more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}.mx-body .katex-display>.katex{white-space:nowrap}
 .mx-body p{margin:0 0 .6em}
 .mx-body .mq-pb{display:block;content:"";margin-top:.6em}
 /* parts: labels hang in a narrow column on the left, like a printed paper */
@@ -120,3 +120,8 @@ body.dark .mx-body .mq-img img{filter:invert(1) hue-rotate(180deg) brightness(.9
 body.reduce .mx-q.mx-in,body.reduce .mx-ic.mx-pop1 svg{animation:none}.mx-body .katex.mx-wide{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .mx-oos{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;font:600 .6875rem/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:#b42318;background:rgba(217,45,32,.1);border:1px solid rgba(217,45,32,.22)}
 body.dark .mx-oos{color:#fda29b;background:rgba(240,68,56,.16);border-color:rgba(240,68,56,.32)}
+.mx-opt .mx-desc{display:block;margin:1px 0 0;font-size:.75rem;line-height:1.35;color:var(--muted)}
+.mx-opt:has(.mx-desc){align-items:flex-start;padding-top:8px;padding-bottom:8px}.mx-opt:has(.mx-desc) input{margin-top:2px}
+.mx-note{margin:2px 14px 8px;font:400 .75rem/1.4 var(--sans);color:var(--faint)}
+.mx-ddb:disabled{opacity:.45;cursor:default;color:var(--muted)}
+.mx-q{scroll-margin-top:76px}

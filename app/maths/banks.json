@@ -4,17 +4,46 @@
   {
    "file": "bank-adv.json",
    "course": "adv",
-   "count": 823
+   "count": 823,
+   "levels": {
+    "1": "Routine: a single direct application of a standard technique.",
+    "2": "Standard textbook or mid-paper HSC question.",
+    "3": "Harder HSC question.",
+    "4": "Comparable with the final parts of an HSC paper.",
+    "5": "Beyond the HSC; requires an unusual idea.",
+    "6": "Competition level."
+   }
   },
   {
    "file": "bank-mx1.json",
    "course": "mx1",
-   "count": 996
+   "count": 996,
+   "levels": {
+    "1": "Routine: a single direct application of a standard technique.",
+    "2": "Standard textbook or mid-paper HSC question.",
+    "3": "Harder HSC question.",
+    "4": "Comparable with the final parts of an HSC paper.",
+    "5": "Beyond the HSC; requires an unusual idea.",
+    "6": "Competition level."
+   }
   },
   {
    "file": "bank-mx2.json",
    "course": "mx2",
-   "count": 1581
+   "count": 1581,
+   "levels": {
+    "1": "Routine: a single direct application of a standard technique.",
+    "2": "Standard textbook or mid-paper HSC question.",
+    "3": "Harder HSC question.",
+    "4": "Comparable with the final parts of an HSC paper.",
+    "5": "Beyond the HSC; requires an unusual idea.",
+    "6": "Competition level."
+   }
+  },
+  {
+   "file": "bank-h3.json",
+   "course": "h3",
+   "count": 212
   }
  ]
 }

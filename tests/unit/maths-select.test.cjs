@@ -60,3 +60,15 @@ test('Generate: a balanced mix of shapes; a shape the pool lacks gives its slots
   // the order is shuffled, not in blocks of a shape
   const o=M.mix(big,P(),40,rnd).map(q=>q.shape).join(',');assert.ok(!/^(mc,){9}/.test(o));
 });
+
+test('H3 and Integration Bee are courses on their own: never mixed with the HSC ones, no topics, Bee keeps levels',()=>{
+  const X=Q.concat([q('h1','h3','H3',null,null),q('b1','ib','Integration Bee',null,2),q('b2','ib','Integration Bee',null,5)]);
+  const ids2=pick=>X.filter(x=>M.passes(x,pick)).map(x=>x.id).join('');
+  assert.strictEqual(ids2(P()),'abcdef'); // all courses: the HSC ones only
+  assert.strictEqual(ids2(P({c:['h3']})),'h1');
+  assert.strictEqual(ids2(P({c:['ib'],l:[5]})),'b2');
+  assert.strictEqual(ids2(P({c:['ib'],t:['mx2|Proof']})),'b1b2'); // topics don't apply
+  let p=M.setCourses(P({t:['mx2|Proof'],l:[3]}),['ib']);assert.deepStrictEqual([p.t,p.l],[null,[]]);
+  p.l=[2];p=M.setCourses(p,['mx2']);assert.deepStrictEqual(p.l,[]);
+  assert.deepStrictEqual(M.load({c:['adv','h3']}).c,['h3']);
+});
