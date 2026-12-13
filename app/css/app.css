@@ -427,7 +427,7 @@ body.choice.answering .foot>*{display:none}
 /* the keyboard is open (iPad, phones): the dock rides on top of it (js/viewport.js) */
 body.kb .dock{position:fixed;left:var(--sx);right:0;top:0;bottom:auto;margin:0;z-index:40;will-change:transform}
 body.kb .center{padding-bottom:var(--dockh,72px)}
-body.kb :is(.updbar,.hwoffer,.betainvite,.pet){display:none!important}
+body.kb :is(.updbar,.hwoffer,.betainvite,.addonsbar,.pet){display:none!important}
 /* toast, tooltip, shortcuts */
 .toast{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);top:calc(var(--top-h) + 12px + env(safe-area-inset-top));bottom:auto;z-index:45;box-shadow:var(--pop);max-width:min(520px,calc(100vw - 32px));padding:10px 16px;border-radius:var(--r2);background:var(--ink);color:var(--bg);font:500 var(--t3)/1.4 var(--sans);opacity:0;transform:translate(-50%,6px);transition:opacity var(--fast),transform var(--fast) var(--ease);pointer-events:none;zoom:1}
 .toast{transform:translate(-50%,-6px)}
@@ -597,10 +597,10 @@ label.set{cursor:pointer}
 }
 
 /* ---------- floating notices: update, handwriting offer, beta invite ---------- */
-.updbar,.hwoffer,.betainvite{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);bottom:calc(var(--dockh,72px) + 16px);z-index:80;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:min(560px,calc(100vw - 24px));padding:14px 14px 14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--pop);font-size:var(--t4);animation:noticeUp var(--med) var(--ease)}
+.updbar,.hwoffer,.betainvite,.addonsbar{position:fixed;left:calc(var(--sx) + (100vw - var(--sx)) / 2);bottom:calc(var(--dockh,72px) + 16px);z-index:80;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:min(560px,calc(100vw - 24px));padding:14px 14px 14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--pop);font-size:var(--t4);animation:noticeUp var(--med) var(--ease)}
 .updbar{width:auto;max-width:calc(100vw - 24px)}
 @keyframes noticeUp{from{opacity:0;transform:translate(-50%,12px)}}
-body:not(.view-mem) :is(.updbar,.hwoffer,.betainvite){bottom:max(16px,env(safe-area-inset-bottom))}
+body:not(.view-mem) :is(.updbar,.hwoffer,.betainvite,.addonsbar){bottom:max(16px,env(safe-area-inset-bottom))}
 body.upd-on :is(.hwoffer,.betainvite){bottom:calc(var(--dockh,72px) + 96px)}
 body.reduce :is(.hwoffer,.betainvite,.updbar){animation:none}
 .hwo-ic,.bi-ic{display:none}
@@ -1105,7 +1105,7 @@ body.fx-pc.gfx-high:not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 :root.dark body.fx-pc.gfx-high:not(.hc) :is(.toast,.updbar,.hwoffer,.betainvite,.lg-pill)::after{opacity:.55}
 body.fx-pc.gfx-high:not(.hc) .toast{border-radius:999px;padding:11px 22px;font-weight:550}
-body.fx-pc.gfx-high:not(.hc) :is(.updbar,.hwoffer,.betainvite){border-radius:24px}
+body.fx-pc.gfx-high:not(.hc) :is(.updbar,.hwoffer,.betainvite,.addonsbar){border-radius:24px}
 body.fx-pc.gfx-high:not(.hc) .tip{border-radius:10px}
 body.fx-pc.gfx-high:not(.hc) .tip::after{display:none}
 body.fx-pc.gfx-high:not(.hc) .tip kbd{border-color:var(--line-2);opacity:.8}

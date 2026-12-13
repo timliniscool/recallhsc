@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+/* Builds the Maths add-on's question bank from LaTeX question compendiums.
+   Usage: node tools/maths-bank.cjs [dir-with-.tex] [out-dir]   (defaults: ../training/math, app/maths)
+   Writes one bank per course (bank-adv.json, bank-mx1.json, bank-mx2.json) plus banks.json (the list of banks), each
+   question as {id, course, topic, subtopic, level, marks, source, ref, oos, body}:
+     id        a hash of the question's own text, so ticks and flags survive a question being re-filed under another
+               topic or level (the category is data, never part of the id)
+     body      HTML with the maths left as LaTeX between $…$ / \[…\] (KaTeX typesets it in the browser)
+   The structure read: \part{course} › \chapter{topic} › [\section{subtopic}] › \section or \subsection*{Level N} ›
+   \begin{problem}{source}{reference}{oos?} … \end{problem}. More banks (other compendiums, generated past-paper-style
+   questions) just add files with the same schema and a line in banks.json. */
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+
+const COURSES={'Mathematics Advanced':'adv','Mathematics Extension 1':'mx1','Mathematics Extension 2':'mx2'};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// the argument of a command starting at s[i]==='{' (balanced braces); returns [content, index after the closing brace]
+function arg(s,i){let d=0;for(let j=i;j<s.length;j++){const c=s[j];if(c==='\\'){j++;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return[s.slice(i+1,j),j+1]}return[s.slice(i+1),s.length]}
+
+/* split LaTeX into math and text pieces: [{m:true,t:'$x$'}, {m:false,t:'text'}] */
+const MATH_ENV=/^\\begin\{(align\*?|equation\*?|gather\*?|multline\*?|eqnarray\*?)\}/;
+function pieces(s){
+  const out=[];let t='',i=0;
+  const push=m=>{if(t)out.push({m:false,t});t='';out.push({m:true,t:m})};
+  while(i<s.length){
+    const c=s[i];
+    if(c==='\\'&&(s[i+1]==='$'||s[i+1]==='%'||s[i+1]==='&'||s[i+1]==='#'||s[i+1]==='_'||s[i+1]==='{'||s[i+1]==='}')){t+=s.slice(i,i+2);i+=2;continue}
+    if(c==='%'){const e=s.indexOf('\n',i);i=e<0?s.length:e+1;continue} // a comment
+    if(c==='$'){const dd=s[i+1]==='$',open=dd?'$$':'$';let j=i+open.length;
+      for(;j<s.length;j++){if(s[j]==='\\'){j++;continue}if(s.startsWith(open,j))break}
+      const body=s.slice(i+open.length,j);push(dd?'\\['+body+'\\]':'$'+body+'$');i=j+open.length;continue}
+    if(s.startsWith('\\[',i)||s.startsWith('\\(',i)){const close=s[i+1]==='['?'\\]':'\\)',j=s.indexOf(close,i+2);const body=s.slice(i+2,j<0?s.length:j);
+      push(close==='\\]'?'\\['+body+'\\]':'$'+body+'$');i=j<0?s.length:j+2;continue}
+    const me=MATH_ENV.exec(s.slice(i,i+40));
+    if(me){const end='\\end{'+me[1]+'}',j=s.indexOf(end,i);const body=s.slice(i+me[0].length,j<0?s.length:j);
+      push('\\[\\begin{aligned}'+body.replace(/\\(label|tag)\{[^}]*\}/g,'').replace(/\\nonumber|\\notag/g,'')+'\\end{aligned}\\]');i=j<0?s.length:j+end.length;continue}
+    t+=c;i++;
+  }
+  if(t)out.push({m:false,t});
+  return out;
+}
+
+const FIG='<p class="mq-fig">[Diagram not shown]</p>';
+const LISTS={parts:'mq-parts',subparts:'mq-sub',choices:'mq-choices',enumerate:'mq-parts',itemize:'mq-bullets'};
+/* text-mode LaTeX → HTML (math pieces pass through untouched) */
+function textHtml(t){
+  let h=esc(t);
+  h=h.replace(/``/g,'“').replace(/''/g,'”').replace(/---/g,'—').replace(/--/g,'–').replace(/~/g,' ');
+  h=h.replace(/\\(%|\$|&amp;|#|_|\{|\})/g,(_,c)=>c);
+  h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
+  h=h.replace(/\\\\(\[[^\]]*\])?/g,'<br>');
+  h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
+  return h;
+}
+function htmlOf(src){
+  // drawings LaTeX makes itself can't be shown here: a note in their place
+  src=src.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g,'\u0000FIG\u0000')
+    .replace(/\\begin\{(axis|pgfpicture|picture)\}[\s\S]*?\\end\{\1\}/g,'\u0000FIG\u0000')
+    .replace(/\\includegraphics(\[[^\]]*\])?\{[^}]*\}/g,'\u0000FIG\u0000')
+    .replace(/\\diagram\{/g,'\u0000DIA\u0000{');
+  let out='';
+  for(const p of pieces(src)){
+    if(p.m){out+=esc(p.t);continue}
+    out+=textHtml(p.t);
+  }
+  // structure, on the escaped text (the math is escaped too, but holds no markup)
+  out=out.replace(/\u0000FIG\u0000/g,FIG);
+  out=out.replace(/\u0000DIA\u0000\{([^}]*)\}/g,'<p class="mq-fig">[Figure: $1]</p>');
+  out=out.replace(/\\begin\{(parts|subparts|choices|enumerate|itemize)\}(\[[^\]]*\])?/g,(_,k)=>`<ol class="${LISTS[k]}">`)
+    .replace(/\\end\{(parts|subparts|choices|enumerate|itemize)\}/g,'</li></ol>')
+    .replace(/\\item\s*\[(\d+)\]\s*/g,'</li><li data-m="$1">') // a bare number is that part's marks (as the H3 papers print them)
+    .replace(/\\item\s*\[([^\]]*)\]\s*/g,'</li><li class="mq-l" data-l="$1">').replace(/\\item\b\s*/g,'</li><li>')
+    .replace(/(<ol class="[^"]*">)\s*<\/li>/g,'$1');
+  out=out.replace(/\\begin\{(center|flushleft|flushright|minipage|adjustbox)\}(\{[^}]*\})*(\[[^\]]*\])?/g,'<div class="mq-c">').replace(/\\end\{(center|flushleft|flushright|minipage|adjustbox)\}/g,'</div>');
+  out=out.replace(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g,(_,b)=>'<table class="mq-tab">'+b.replace(/\\(toprule|midrule|bottomrule|hline)/g,'').split('<br>').filter(r=>r.trim()).map(r=>'<tr>'+r.split(/(?<!\\)&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>');
+  // inline styles: \textbf{…} etc. (repeated, for nesting)
+  for(let k=0;k<4;k++)out=out.replace(/\\(textbf|textit|emph|textsc|underline|text|textrm|mbox)\{([^{}]*)\}/g,(_,c,b)=>c==='textbf'?`<b>${b}</b>`:c==='textit'||c==='emph'?`<i>${b}</i>`:c==='underline'?`<u>${b}</u>`:b);
+  out=out.replace(/\\(vspace|hspace)\*?\{[^}]*\}/g,'').replace(/\\(label|ref)\{[^}]*\}/g,'');
+  // paragraph breaks (a blank line), but none right next to a list or block, where the layout already spaces things
+  out=out.replace(/\n\s*\n/g,'\u0001').replace(/\s+/g,' ');
+  out=out.replace(/\s*\u0001[\s\u0001]*/g,'\u0001').replace(/\u0001(?=\s*<\/?(ol|li|div|table|p)\b)|(<\/?(ol|li|div|table|p)[^>]*>)\s*\u0001/g,(m,_,tag)=>tag||'');
+  return out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'').trim();
+}
+
+function parse(tex,file){
+  const qs=[];let course=null,topic=null,sub=null,level=null;
+  const start=tex.search(/\\part\{/);if(start>0)tex=tex.slice(start); // after the preamble (which mentions problem itself)
+  const re=/\\part\{([^}]*)\}|\\chapter\{([^}]*)\}|\\(?:sub)?section\*?\{([^}]*)\}|\\begin\{problem\}/g;let m;
+  while((m=re.exec(tex))){
+    if(m[1]!=null){course=COURSES[m[1].trim()]||m[1].trim();topic=sub=level=null;continue}
+    if(m[2]!=null){topic=m[2].trim();sub=level=null;continue}
+    if(m[3]!=null){const t=m[3].trim(),lv=/^Level\s+(\d)/.exec(t);if(lv)level=+lv[1];else if(topic){sub=t;level=null}continue}
+    // a problem: {source}{reference}{oos}
+    let i=re.lastIndex,a=[],ok=true;for(let k=0;k<3;k++){while(/\s/.test(tex[i]))i++;if(tex[i]!=='{'){ok=false;break}const r=arg(tex,i);a.push(r[0]);i=r[1]}
+    if(!ok)continue; // not a problem (e.g. the environment's definition)
+    const end=tex.indexOf('\\end{problem}',i);if(end<0)break;const raw=tex.slice(i,end).trim();re.lastIndex=end;
+    if(!course||!topic||!level){console.warn(`${file}: a problem outside a course/topic/level, skipped`);continue}
+    const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw);
+    const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
+    qs.push({id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
+      source:a[0].trim()||null,ref:a[1].trim()||null,oos:!!a[2].trim(),body});
+  }
+  return qs;
+}
+
+function build(dir,out){
+  const banks=[],seen=new Set();
+  for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
+    const qs=parse(fs.readFileSync(path.join(dir,f),'utf8'),f).filter(q=>!seen.has(q.id)&&seen.add(q.id));
+    const byCourse={};for(const q of qs)(byCourse[q.course]=byCourse[q.course]||[]).push(q);
+    for(const[c,list]of Object.entries(byCourse)){
+      const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,questions:list}));
+      banks.push({file:name,course:c,count:list.length});
+    }
+  }
+  fs.writeFileSync(path.join(out,'banks.json'),JSON.stringify({v:1,banks},null,1));
+  return banks;
+}
+module.exports={parse,htmlOf,pieces};
+if(require.main===module){
+  const dir=process.argv[2]||path.join(__dirname,'..','..','training','math'),out=process.argv[3]||path.join(__dirname,'..','app','maths');
+  fs.mkdirSync(out,{recursive:true});
+  for(const b of build(dir,out))console.log(b.file,b.count);
+}

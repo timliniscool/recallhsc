@@ -1,0 +1,67 @@
+'use strict';
+/* The Maths add-on, on a small made-up bank (the real banks are built from the question compendiums, tools/maths-bank.cjs). */
+const {test,expect}=require('@playwright/test');
+const {openApp}=require('../helpers/page.cjs');
+const Q=(id,course,topic,level,extra)=>Object.assign({id,course,topic,subtopic:null,level,marks:null,source:'HSC',ref:'2019 Q'+id.slice(-1),oos:false,body:'<p>Find $\\int_0^1 x^2\\,dx$ for '+id+'.</p>'},extra);
+const BANKS={
+  'banks.json':{v:1,banks:[{file:'bank-adv.json',course:'adv',count:3},{file:'bank-mx2.json',course:'mx2',count:3}]},
+  'bank-adv.json':{v:1,course:'adv',questions:[Q('aaaa01','adv','Calculus',1),Q('aaaa02','adv','Calculus',2,{marks:3}),Q('aaaa03','adv','Statistics',2)]},
+  'bank-mx2.json':{v:1,course:'mx2',questions:[Q('bbbb01','mx2','Proof',3,{subtopic:'Inequalities'}),Q('bbbb02','mx2','Proof',4,{subtopic:'Induction'}),Q('bbbb03','mx2','Proof',4,{oos:true})]}
+};
+async function open(page){
+  await page.addInitScript(b=>{window.__mathsBanks=b},[BANKS['bank-adv.json'],BANKS['bank-mx2.json']]);
+  const scripts=[];page.on('request',r=>{if(/\/(maths|katex)/.test(r.url()))scripts.push(r.url())});
+  await openApp(page,{raw:{maths:'1',addonsBanner:'no'}});
+  return scripts;
+}
+
+test('nothing of the add-on loads until its page is opened; then courses, topics, levels with counts, and a generated set',async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  const loaded=await open(page);
+  expect(loaded.filter(u=>!/js\/maths\/addon\.js/.test(u))).toEqual([]); // only the switch
+  await page.locator('.maths-nav').click();
+  await expect(page.locator('#viewMaths .mx-pick')).toBeVisible();
+  // counts: all courses; out-of-syllabus questions count while all topics are chosen
+  await expect(page.locator('.mx-chip[data-g="c"][data-v="adv"] .mx-n')).toHaveText('3');
+  await expect(page.locator('.mx-chip[data-g="c"][data-v="mx2"] .mx-n')).toHaveText('3');
+  await page.locator('.mx-chip[data-g="c"][data-v="mx2"]').click();
+  await page.locator('.mx-chip[data-g="t"][data-v="mx2|Proof"]').click();
+  // a chosen topic: subtopics appear; the out-of-syllabus question drops out
+  await expect(page.locator('.mx-chip[data-g="s"]')).toHaveCount(3);
+  await expect(page.locator('.mx-left')).toContainText('2 questions');
+  await page.locator('#mxN').fill('5');await page.locator('#mxGo').click();
+  await expect(page.locator('.mx-q')).toHaveCount(2);
+  await expect(page.locator('.mx-q h3').first()).toHaveText('Question 1');
+  await expect(page.locator('.mx-q .katex').first()).toBeVisible(); // typeset
+  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^\(HSC 2019 Q\d\)$/);
+  // tick one off: it's never drawn again; flag one: it's under Flagged; both are saved for sync
+  const first=page.locator('.mx-q').first(),id=await first.getAttribute('data-id');
+  await first.locator('.mx-done').click();
+  await page.locator('.mx-q').nth(1).locator('.mx-flag').click();
+  const mq=await page.evaluate(()=>SET.mq);
+  expect(mq[id][0]).toBe(1);expect(Object.values(mq).some(v=>v[0]===2)).toBe(true);
+  expect(await page.evaluate(i=>MathsApp._pool().some(q=>q.id===i),id)).toBe(false);
+  await page.locator('.mx-tab[data-tab="flag"]').click();
+  await expect(page.locator('.mx-q')).toHaveCount(1);
+  await page.locator('.mx-tab[data-tab="done"]').click();
+  await expect(page.locator('.mx-q')).toHaveCount(1);
+});
+
+test('all topics: out-of-syllabus questions can come up, at half the chance',async({page})=>{
+  await open(page);await page.evaluate(()=>setView('maths'));
+  await page.waitForFunction(()=>self.MathsApp&&MathsApp.questions);
+  const r=await page.evaluate(()=>{let oos=0,n=0;for(let i=0;i<4000;i++){const d=MathsApp._draw(1)[0];n++;if(d.oos)oos++}return oos/n});
+  expect(r).toBeGreaterThan(.05);expect(r).toBeLessThan(.13); // 1 of 6 at half weight: 0.5/5.5 ≈ 0.09
+});
+
+test('the add-ons banner: points to Settings, goes away for good when dismissed; off once both add-ons are on',async({page})=>{
+  await page.addInitScript(()=>{window.__addonsBanner=1});
+  await openApp(page);
+  await expect(page.locator('#addonsBanner')).toBeVisible();
+  await page.locator('#addonsGo').click();
+  await expect(page.locator('#setModal')).toBeVisible();
+  await expect(page.locator('#sMaths')).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('essayRecall2.addonsBanner'))).toBe('no');
+  await page.reload();await page.waitForFunction(()=>typeof task!=='undefined'&&task);
+  await expect(page.locator('#addonsBanner')).toHaveCount(0);
+});

@@ -38,7 +38,7 @@ const titleOf=t=>{const w=t.trim().split(/\s+/).slice(0,6).join(' ');return w.le
    null = follow the device), hc (high contrast), plainInput (standard text box instead of the styled one),
    fs (text size multiplier), keys (keyboard shortcuts on/off). Older saved settings simply lack them. */
 const DEFSET={delay:2,strict:88,phrase:4,essay:true,hide:true,scope:'start',motion:true,hidden:['deep'],focus:false,view:'mem',gsec:'common',
-  mode:'standard',reduce:null,lite:null,bare:null,hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,figHint:'a',study:'chunks',theme:null,v:3};
+  mode:'standard',reduce:null,lite:null,bare:null,mq:{},hc:false,plainInput:false,fs:1,keys:true,hintFirst:false,figHint:'a',study:'chunks',theme:null,v:3};
 const DEFSTATS=()=>({modes:{},att:0,pass:0,words:0,chars:0,time:0,accSum:0,keys:0,bs:0,wpmSum:0,wpmN:0,bestWpm:0,bestBurst:0,flawless:0,rhythmSum:0,rhythmN:0,hes:0,longestPause:0,
 missed:{},typos:{},fails:{},slipSum:0,slipN:0,recAtt:0,recPass:0,bldAtt:0,bldPass:0,hours:{},cps:0,hist:[],retries:0,tasks:0,figAtt:0,figPass:0,firstLetter:0,firstLetterN:0,taskMs:{build:[0,0],para:[0,0],essay:[0,0]}});
 const DEFSTATE=()=>({startG:0,g:0,ti:0,learned:[],started:false,stats:DEFSTATS()});
@@ -84,12 +84,14 @@ o.delay=Math.min(4,Math.max(.5,o.delay));o.strict=Math.min(100,Math.max(60,o.str
 o.mode=RecallEngine.modeOf(o.mode);
 if(typeof o.reduce!=='boolean')o.reduce=null;
 if(typeof o.lite!=='boolean')o.lite=null; // lighter visuals: null = auto (on when this device is measured to be slow)
-if(typeof o.bare!=='boolean')o.bare=null; // tablet mode: null = on for tablets and phones (bareOn)
+if(typeof o.bare!=='boolean')o.bare=null;
+// the Maths add-on's ticks and flags, {question id: [state (1 ticked, 2 flagged, 3 both, 0 cleared), time]}
+{const m={};if(o.mq&&typeof o.mq==='object'&&!Array.isArray(o.mq))for(const[k,v]of Object.entries(o.mq))if(/^[a-z0-9]{1,40}$/.test(k)&&Array.isArray(v)&&v.length===2&&Number.isInteger(v[0])&&v[0]>=0&&v[0]<=3&&Number.isFinite(v[1]))m[k]=v;o.mq=m} // tablet mode: null = on for tablets and phones (bareOn)
 for(const k of ['essay','hide','motion','focus','hc','plainInput','keys','hintFirst'])o[k]=typeof o[k]==='boolean'?o[k]:DEFSET[k];
 o.fs=Math.min(1.4,Math.max(.9,num(o.fs)||1));
 if(!['a','b','c'].includes(o.figHint))o.figHint='a';
 // the music add-on's views (Music HSC guide, Aural) only while it's on
-if(!['mem','guide','stats','mguide','aural'].includes(o.view)||(['mguide','aural'].includes(o.view)&&!(self.MusicAddon&&MusicAddon.on())))o.view='mem';
+if(!['mem','guide','stats','mguide','aural','maths'].includes(o.view)||(['mguide','aural'].includes(o.view)&&!(self.MusicAddon&&MusicAddon.on()))||(o.view==='maths'&&!(self.MathsAddon&&MathsAddon.on())))o.view='mem';
 if(!['chunks','para','essay'].includes(o.study))o.study='chunks'; // study mode: chunk by chunk, paragraph recall, full essay recall
 if(o.theme!=='light'&&o.theme!=='dark')o.theme=null;          // appearance: null = match the device
 if(typeof o.gsec!=='string'||!/^[A-Za-z]{1,20}$/.test(o.gsec))o.gsec='common';

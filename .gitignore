@@ -6,3 +6,6 @@ playwright-report/
 
 # NSBHS toolkit in plain text: only the encrypted js/toolkit.vault.json is committed
 private/
+
+# the Maths add-on's question banks are built locally from the compendiums (tools/maths-bank.cjs); not committed until cleared to publish
+app/maths/*.json

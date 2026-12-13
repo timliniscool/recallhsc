@@ -1,0 +1,51 @@
+/* RecallHSC · the Maths add-on's page (js/maths/maths.js); loaded only with it */
+body.view-maths #viewMaths{display:block}
+body.view-maths .mem-item{display:none}
+#viewMaths .page{max-width:860px;margin:0 auto;padding:24px 20px 96px}
+.mx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.mx-head h2{margin:0;font:600 1.5rem/1.2 var(--sans);color:var(--ink)}
+.mx-tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.mx-tab{border:0;background:none;font:500 .875rem var(--sans);color:var(--muted);padding:6px 14px;border-radius:999px;cursor:pointer}
+.mx-tab.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.mx-pick{background:var(--surface);border:1px solid var(--line);border-radius:var(--r3,14px);padding:16px;margin-bottom:20px}
+.mx-group{border:0;margin:0 0 12px;padding:0}
+.mx-group legend{font:600 .75rem var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;padding:0}
+.mx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.mx-chip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:5px 11px;font:500 .8125rem var(--sans);cursor:pointer;text-align:left}
+.mx-chip:hover:not(:disabled){border-color:var(--accent-line)}
+.mx-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.mx-chip:disabled{opacity:.45;cursor:default}
+.mx-n{font-variant-numeric:tabular-nums;color:var(--faint);margin-left:2px}
+.mx-chip.on .mx-n{color:inherit}
+.mx-gen{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font:500 .875rem var(--sans);color:var(--ink-2)}
+.mx-gen input{width:4.2em;padding:6px 8px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
+.mx-left{color:var(--muted);font-weight:400}
+.mx-list{display:flex;flex-direction:column;gap:14px}
+.mx-q{background:var(--surface);border:1px solid var(--line);border-radius:var(--r3,14px);padding:16px 18px}
+.mx-q.done{opacity:.6}
+.mx-q.flag{border-color:#f59e0b}
+.mx-q>header{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.mx-q h3{margin:0;font:600 1rem var(--sans);color:var(--ink)}
+.mx-marks{margin-left:auto;font:500 .8125rem var(--sans);color:var(--muted);white-space:nowrap}
+.mx-oos{font:600 .6875rem var(--sans);text-transform:uppercase;letter-spacing:.04em;color:#b45309}
+.mx-body{font:400 1rem/1.6 var(--serif);color:var(--ink);overflow-x:auto}
+.mx-body ol{margin:6px 0;padding-left:2em}
+.mx-body .mq-parts{list-style:lower-alpha}.mx-body .mq-parts>li::marker{content:"(" counter(list-item,lower-alpha) ") "}
+.mx-body .mq-sub{list-style:lower-roman}.mx-body .mq-sub>li::marker{content:"(" counter(list-item,lower-roman) ") "}
+.mx-body .mq-choices{list-style:upper-alpha}.mx-body .mq-choices>li::marker{content:"(" counter(list-item,upper-alpha) ") "}
+.mx-body .mq-bullets{list-style:disc}
+.mx-body li.mq-l::marker{content:attr(data-l) " "}
+.mx-body li{margin:3px 0}
+.mx-body li[data-m]::after{content:"[" attr(data-m) "]";float:right;font:500 .8125rem var(--sans);color:var(--muted);margin-left:12px}
+.mx-body .mq-pb{display:block;content:"";margin-top:.6em}
+.mx-body .mq-c{text-align:center;margin:8px 0}
+.mx-body .mq-fig{font:italic .875rem var(--sans);color:var(--muted);text-align:center;margin:8px 0}
+.mx-body .mq-tab{border-collapse:collapse;margin:8px auto}.mx-body .mq-tab td{border:1px solid var(--line-2);padding:4px 10px}
+.mx-body .katex-display{margin:.6em 0;overflow-x:auto;overflow-y:hidden}
+.mx-q>footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.mx-src{font:italic .8125rem var(--sans);color:var(--faint)}
+.mx-acts{margin-left:auto;display:flex;gap:6px}
+.mx-done[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+.mx-flag[aria-pressed="true"]{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+body.dark .mx-flag[aria-pressed="true"]{background:#3a2a06;color:#fcd34d}
+.mx-empty{color:var(--muted);font:400 .9375rem var(--sans);text-align:center;padding:24px 0}
