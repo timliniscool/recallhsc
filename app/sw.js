@@ -34,6 +34,7 @@ const MODEL='recallhsc-model-'+SITE+'@r8'; // per site, like the shell: one site
 const MUSICSYM='recallhsc-musicsym-s5';
 const VEROVIO='recallhsc-verovio-6.4.1';
 const AURAL='recallhsc-aural-1';
+const MATHS='recallhsc-maths-1'; // the Maths question banks and figures: served from here, refreshed in the background
 const PRECACHE=[
   './','index.html','manifest.webmanifest',
   'js/engine/text.js','js/engine/chunker.js','js/engine/parser.js','js/engine/marking.js','js/engine/policies.js','js/engine/recall.js',
@@ -98,6 +99,7 @@ self.addEventListener('fetch',e=>{
   if(rel.startsWith('js/music/model/')){e.respondWith(cacheFirst(req,MUSICSYM));return}
   if(rel.startsWith('js/vendor/verovio/')){e.respondWith(cacheFirst(req,VEROVIO));return}
   if(rel.startsWith('js/vendor/smplr/')||rel.startsWith('audio/piano/')||rel.startsWith('audio/ensemble/')){e.respondWith(cacheFirst(req,AURAL));return}
+  if(rel.startsWith('maths/')){e.respondWith(staleWhileRevalidate(req,MATHS));return} // a rebuilt bank shows up on the next visit
 
   if(req.mode==='navigate'){e.respondWith(navigate(req));return}
   e.respondWith(shell(req));
