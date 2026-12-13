@@ -4,7 +4,7 @@
 const test=require('node:test'),assert=require('node:assert');
 const fs=require('fs'),path=require('path');
 const APP=path.join(__dirname,'..','..','app');
-const LIMIT=47; // known: 22 formulas KaTeX rejects and 25 questions with LaTeX left in the text, all from the sources (lower it as they're fixed)
+const LIMIT=46; // known problems, all typos in the sources (formulas KaTeX rejects, and LaTeX left in the text); lower it as they're fixed
 
 test('Maths banks: formulas KaTeX can\'t typeset and LaTeX left in the text stay at or below '+LIMIT,()=>{
   const katex=require(path.join(APP,'js','vendor','katex-0.16.11','katex.min.js'));
