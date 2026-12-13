@@ -35,10 +35,20 @@ function bank(){
     lazyScript([KX+'katex.min.js',KX+'auto-render.min.js']),
     self.__mathsBanks?Promise.resolve(self.__mathsBanks): // tests: a small made-up bank
     fetch('maths/banks.json').then(r=>{if(!r.ok)throw new Error('The question bank isn’t available yet.');return r.json()})
-      .then(m=>Promise.all(m.banks.map(b=>fetch('maths/'+b.file).then(r=>r.json()))))
-  ]).then(([,,banks])=>{Q=[];for(const b of banks)for(const q of b.questions)if(!byId.has(q.id)){byId.set(q.id,q);Q.push(q)}return Q})
+      .then(m=>Promise.all(m.banks.filter(b=>!/h3/.test(b.file)).map(b=>fetch('maths/'+b.file).then(r=>r.json()))))
+  ]).then(([,,banks])=>{Q=[];for(const b of banks)for(const q of b.questions)if(q.course!=='h3'&&!byId.has(q.id)){byId.set(q.id,q);Q.push(q)}return Q})
     .catch(e=>{loading=null;throw e}));
 }
+
+/* ---------- H3: a bank of its own (never drawn, counted or in the dropdowns); loaded when its tab is first opened,
+   or when a flag or tick of one of its questions needs showing ---------- */
+let H=null,hLoading=null,hShown=null,hMore=20;
+function h3(){
+  return hLoading||(hLoading=(self.__mathsH3?Promise.resolve(self.__mathsH3):fetch('maths/bank-h3.json').then(r=>{if(!r.ok)throw new Error('The H3 questions aren’t available yet.');return r.json()}))
+    .then(b=>{H=[];for(const q of b.questions)if(!byId.has(q.id)){byId.set(q.id,q);H.push(q)}return H}).catch(e=>{hLoading=null;throw e}));
+}
+const marked=()=>Q.concat(H||[]);
+const needsH3=()=>!H&&SET.mq&&Object.keys(SET.mq).some(id=>SET.mq[id][0]&&!byId.has(id));
 
 /* ---------- ticks and flags ---------- */
 const mark=id=>{const v=SET.mq&&SET.mq[id];return v?v[0]:0};
@@ -109,11 +119,13 @@ function sourceLine(q){
   const s=q.source?(q.source==='HSC'?'HSC '+q.ref:q.source+(q.ref?', '+q.ref:'')):'';
   return [s.replace(/\\(?=[#&%_$])/g,''),q.oos?'out of syllabus':''].filter(Boolean).map(esc).join(' · ');
 }
+// where the question sits, from the bank's own labels (so moving a question updates it)
+const catLine=q=>[...new Set([COURSE[q.course]||q.course.toUpperCase(),q.topic,q.subtopic,q.level?'Level '+q.level:''].filter(Boolean))].map(esc).join(' · ');
 function qHtml(q,i){
   return `<article class="mx-q${done(q.id)?' done':''}${flagged(q.id)?' flag':''}" data-id="${q.id}"><header><h3>Question ${i+1}</h3><span class="mx-acts">`+
     `<button type="button" class="mx-ic mx-done" aria-pressed="${done(q.id)}" aria-label="Tick off" title="Tick off: never shown again">${ICON.tick}</button>`+
     `<button type="button" class="mx-ic mx-flag" aria-pressed="${flagged(q.id)}" aria-label="Flag" title="Flag: keep under Flagged">${ICON.flag}</button></span></header>`+
-    `<div class="mx-body">${q.body}</div>${sourceLine(q)?`<p class="mx-src">${sourceLine(q)}</p>`:''}</article>`;
+    `<div class="mx-body">${q.body}</div>${sourceLine(q)?`<p class="mx-src">${sourceLine(q)}</p>`:''}${catLine(q)?`<p class="mx-cat">${catLine(q)}</p>`:''}</article>`;
 }
 function listHtml(list,empty){return list.length?'<div class="mx-list">'+list.map(qHtml).join('')+'</div>':`<p class="mx-empty">${empty}</p>`}
 // figures at their printed size (relative to the text): cut-outs are 200 dpi, SVGs are in points
@@ -124,15 +136,40 @@ function sizeFigures(el){
     if(img.complete)fit();else img.addEventListener('load',fit,{once:true});
   });
 }
+function h3Html(){
+  if(!H)return'<p class="mx-empty">Loading…</p>';
+  const left=H.filter(q=>!done(q.id)),list=hShown||left.slice(0,hMore);
+  return `<div class="mx-gen mx-h3bar"><button type="button" class="btn primary" id="mxH5"${left.length?'':' disabled'}>Show 5 random</button>`+
+    (hShown?'<button type="button" class="btn" id="mxHAll">Show all</button>':'')+`<span class="mx-left">${left.length} questions, harder than the HSC</span></div>`+
+    listHtml(list,'Every H3 question is ticked off.')+(!hShown&&left.length>hMore?'<p class="mx-more"><button type="button" class="btn" id="mxHMore">Show 20 more</button></p>':'');
+}
+/* ---------- motion (transform and opacity only; none with reduced motion) ---------- */
+let enter=false;
+const still=()=>document.body.classList.contains('reduce')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+// a button's brief pressed moment before what it does
+function press(b,fn){if(still()){fn();return}b.classList.add('mx-press');setTimeout(()=>{b.classList.remove('mx-press');fn()},150)}
+// new questions rise into place one after another, once typeset (so nothing moves after)
+function fadeIn(){if(still())return;root.querySelectorAll('.mx-list .mx-q').forEach((q,i)=>{if(i>11)return;q.style.animationDelay=i*60+'ms';q.classList.add('mx-in');q.addEventListener('animationend',()=>{q.classList.remove('mx-in');q.style.animationDelay=''},{once:true})})}
+function pop(ic){if(still())return;ic.classList.remove('mx-pop1');void ic.offsetWidth;ic.classList.add('mx-pop1')}
+// a question leaving: it fades, then those below slide up into its place
+function leave(card){
+  const go=()=>{const below=[];let n=card.nextElementSibling;while(n){below.push([n,n.getBoundingClientRect().top]);n=n.nextElementSibling}
+    const list=card.parentNode;card.remove();if(!list.children.length){list.outerHTML='<p class="mx-empty">All done. Generate another set.</p>';return}
+    if(still())return;for(const[el,top]of below){const d=top-el.getBoundingClientRect().top;if(!d)continue;el.style.transform=`translateY(${d}px)`;el.style.transition='none';
+      requestAnimationFrame(()=>{el.style.transition='transform 280ms cubic-bezier(.2,.7,.2,1)';el.style.transform='';el.addEventListener('transitionend',()=>{el.style.transition=''},{once:true})})}};
+  if(still()){go();return}
+  card.classList.add('mx-out');setTimeout(go,240);
+}
 function render(){
   if(!root||!Q)return;
-  const fl=Q.filter(q=>flagged(q.id)),dn=Q.filter(q=>done(q.id));
-  const tabs=[['pick','Practice'],['flag','Flagged ('+fl.length+')'],['done','Ticked off ('+dn.length+')']];
+  const all=marked(),fl=all.filter(q=>flagged(q.id)),dn=all.filter(q=>done(q.id));
+  const tabs=[['pick','Practice'],['h3','H3: Really hard'],['flag','Flagged ('+fl.length+')'],['done','Ticked off ('+dn.length+')']];
   root.innerHTML='<header class="mx-head"><h2>Maths questions</h2><div class="mx-tabs" role="tablist">'+tabs.map(([k,l])=>`<button type="button" role="tab" class="mx-tab${tab===k?' on':''}" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')+'</div></header>'+
-    (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
+    (tab==='pick'?pickHtml()+listHtml(set,'Choose what you want above, then Generate.'):tab==='h3'?h3Html():tab==='flag'?listHtml(fl,'Nothing flagged yet. Flag a question to keep it here.'):listHtml(dn,'Nothing ticked off yet.'));
   root.querySelectorAll('input[data-mixed]').forEach(i=>{i.indeterminate=true});
   document.body.classList.toggle('mx-sheet',!!open);
-  typeset(root);sizeFigures(root);
+  typeset(root);sizeFigures(root);wideMaths(root);
+  if(enter){enter=false;fadeIn()}
 }
 // draw again, keeping focus and the list's scroll where they were
 function redraw(){
@@ -143,6 +180,10 @@ function redraw(){
   const b2=root.querySelector('.mx-pop-body');if(b2)b2.scrollTop=st;scrollTo(0,y);
   const f=sel&&root.querySelector(sel);if(f)f.focus();
 }
+// inline maths that can't break and is wider than the column gets a scrolling box of its own (like display maths)
+function wideMaths(el){
+  el.querySelectorAll('.mx-body .katex').forEach(k=>{if(k.closest('.katex-display'))return;const box=k.closest('li,p,.mx-body');if(box&&k.getBoundingClientRect().width>box.clientWidth+1)k.classList.add('mx-wide')});
+}
 function typeset(el){
   if(!self.renderMathInElement)return;
   try{renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],macros:Object.assign({},MACROS),throwOnError:false,strict:'ignore',ignoredClasses:['mx-pick','mx-gen']})}catch(_){}
@@ -151,7 +192,12 @@ function close(back){if(!open)return;const k=open;open=null;query='';redraw();if
 
 function onClick(e){
   const t=e.target.closest('button');if(!t||!root.contains(t))return;
-  if(t.dataset.tab){tab=t.dataset.tab;open=null;render();return}
+  if(t.dataset.tab){tab=t.dataset.tab;open=null;
+    if((tab==='h3'&&!H)||((tab==='flag'||tab==='done')&&needsH3())){render();h3().then(()=>{enter=tab==='h3';render()}).catch(e=>{if(tab==='h3'){const l=root.querySelector('.mx-list,.mx-empty');if(l)l.outerHTML='<p class="mx-empty">'+esc(e.message)+'</p>'}});return}
+    render();return}
+  if(t.id==='mxH5'){press(t,()=>{hShown=M.draw(H.filter(q=>!done(q.id)),{t:[]},5);enter=true;render()});return}
+  if(t.id==='mxHAll'){hShown=null;hMore=20;enter=true;render();return}
+  if(t.id==='mxHMore'){hMore+=20;render();return}
   if(/^mxB[ctl]$/.test(t.id)){const k=t.id.slice(3);if(open===k){close();return}open=k;query='';redraw();
     const f=root.querySelector('#mxSearch')||root.querySelector('.mx-pop input');if(f)f.focus();return}
   if(t.id==='mxDone'){close();return}
@@ -159,11 +205,14 @@ function onClick(e){
   if(t.id==='mxClr'){pick.t=[];pick.s=[];redraw();return}
   if(t.dataset.x){const k=t.dataset.x;if(expanded.has(k))expanded.delete(k);else expanded.add(k);redraw();return}
   if(t.id==='mxMinus'||t.id==='mxPlus'){pick.n=Math.max(1,Math.min(50,pick.n+(t.id==='mxPlus'?1:-1)));savePick();$('mxN').textContent=pick.n;$('mxMinus').disabled=pick.n<=1;$('mxPlus').disabled=pick.n>=50;return}
-  if(t.id==='mxGo'){open=null;set=draw(pick.n);render();
+  if(t.id==='mxGo'){press(t,()=>{open=null;set=draw(pick.n);enter=true;render();
     const f=root.querySelector('.mx-q');if(f)f.scrollIntoView({block:'start',behavior:'smooth'});
-    if(self.announce)announce(set.length+' questions generated.');return}
+    if(self.announce)announce(set.length+' questions generated.')});return}
   const card=t.closest('.mx-q');if(!card)return;const id=card.dataset.id;
-  if(t.classList.contains('mx-done')){setMark(id,1,!done(id));card.classList.toggle('done',done(id));t.setAttribute('aria-pressed',String(done(id)));refreshTabs()}
+  if(t.classList.contains('mx-done')||t.classList.contains('mx-flag'))pop(t);
+  if(t.classList.contains('mx-done')){setMark(id,1,!done(id));card.classList.toggle('done',done(id));t.setAttribute('aria-pressed',String(done(id)));refreshTabs();
+    // ticked off while practising: it leaves the list
+    if(done(id)&&(tab==='pick'||tab==='h3')){set=set.filter(q=>q.id!==id);if(hShown)hShown=hShown.filter(q=>q.id!==id);leave(card)}}
   if(t.classList.contains('mx-flag')){setMark(id,2,!flagged(id));card.classList.toggle('flag',flagged(id));t.setAttribute('aria-pressed',String(flagged(id)));refreshTabs()}
 }
 // checkboxes in the dropdowns ([] = all for courses and levels; never none)
@@ -187,7 +236,7 @@ function onInput(e){
   if(body)body.scrollTop=0;const s=$('mxSearch');if(s&&document.activeElement!==s){s.focus();s.setSelectionRange(pos,pos)}
 }
 function refreshTabs(){
-  const n={flag:Q.filter(q=>flagged(q.id)).length,done:Q.filter(q=>done(q.id)).length};
+  const all=marked(),n={flag:all.filter(q=>flagged(q.id)).length,done:all.filter(q=>done(q.id)).length};
   root.querySelectorAll('.mx-tab').forEach(b=>{if(b.dataset.tab==='flag')b.textContent='Flagged ('+n.flag+')';if(b.dataset.tab==='done')b.textContent='Ticked off ('+n.done+')'});
 }
 
@@ -204,7 +253,7 @@ self.MathsApp={
     bank().then(render).catch(e=>{root.innerHTML='<p class="mx-empty">'+esc(e.message||'Couldn’t load the questions.')+'</p>'});
   },
   // tests
-  _draw:draw,_pool:()=>pool(),get questions(){return Q},MACROS,
+  _draw:draw,_pool:()=>pool(),get questions(){return Q},get h3(){return H},MACROS,
   _set(ids){set=ids.map(i=>byId.get(i)).filter(Boolean);tab='pick';open=null;render()}
 };
 })();

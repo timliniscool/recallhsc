@@ -4,8 +4,8 @@ body.view-maths .mem-item{display:none}
 #viewMaths .page{max-width:860px;margin:0 auto;padding:24px 20px 96px}
 .mx-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 .mx-head h2{margin:0;font:600 1.5rem/1.2 var(--sans);color:var(--ink)}
-.mx-tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
-.mx-tab{border:0;background:none;font:500 .875rem var(--sans);color:var(--muted);padding:6px 14px;border-radius:999px;cursor:pointer}
+.mx-tabs{display:flex;gap:4px;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.mx-tab{white-space:nowrap;flex:none;border:0;background:none;font:500 .875rem var(--sans);color:var(--muted);padding:6px 14px;border-radius:999px;cursor:pointer}
 .mx-tab.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
 /* ---------- the picker: three dropdowns ---------- */
@@ -65,8 +65,8 @@ button.mx-exp:hover{background:var(--surface-3)}
 }
 
 /* ---------- the questions, set like an exam paper ---------- */
-.mx-list{max-width:68ch;margin:0 auto}
-.mx-q{position:relative;padding:26px 0 24px;border-top:1px solid var(--line)}
+.mx-list{max-width:64ch;margin:0 auto;min-width:0}
+.mx-q{position:relative;padding:2.2em 0 2em;border-top:1px solid var(--line);min-width:0}
 .mx-q:first-child{border-top:0;padding-top:8px}
 .mx-q.done{opacity:.5}
 .mx-q.flag::before{content:"";position:absolute;left:-14px;top:30px;bottom:28px;width:2px;border-radius:2px;background:var(--accent)}
@@ -80,14 +80,14 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-ic:hover{background:var(--surface-2);color:var(--ink)}
 .mx-ic[aria-pressed="true"]{color:var(--accent-ink)}
 .mx-flag[aria-pressed="true"] svg{fill:var(--accent-soft)}
-.mx-body{font-family:KaTeX_Main,'Latin Modern Roman','Times New Roman',serif;font-size:1.0625rem;line-height:1.6;color:var(--ink);overflow-wrap:break-word}
-.mx-body .katex{font-size:1.06em;color:inherit}
-.mx-body .katex-display{margin:.75em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
-.mx-body p{margin:0 0 .5em}
-.mx-body .mq-pb{display:block;content:"";margin-top:.55em}
+.mx-body{font-family:var(--sans);font-size:17px;line-height:1.65;color:var(--ink-2);overflow-wrap:anywhere;min-width:0;max-width:100%}
+.mx-body .katex{font-size:1.05em;color:inherit;white-space:normal}.mx-body .katex .base{white-space:nowrap}.mx-body .katex .mord.text{white-space:normal}
+/* long display maths scrolls in its own box, with a fade at the edge it continues past */.mx-body .katex-display{margin:.8em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;-webkit-overflow-scrolling:touch;background:linear-gradient(to right,var(--bg),var(--bg)) left/24px 100% no-repeat local,linear-gradient(to left,var(--bg),var(--bg)) right/24px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.18),transparent) left/10px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.18),transparent) right/10px 100% no-repeat scroll}.mx-body .katex-display>.katex{white-space:nowrap}
+.mx-body p{margin:0 0 .6em}
+.mx-body .mq-pb{display:block;content:"";margin-top:.6em}
 /* parts: labels hang in a narrow column on the left, like a printed paper */
-.mx-body ol{list-style:none;margin:.45em 0;padding:0}
-.mx-body ol>li{position:relative;padding-left:2.4em;margin:.35em 0}
+.mx-body ol{list-style:none;padding:0}
+.mx-body ol{margin:.6em 0}.mx-body ol>li{position:relative;padding-left:2.4em;margin:.9em 0;min-width:0}
 .mx-body ol>li::before{position:absolute;left:0;width:2.1em}
 .mx-body .mq-parts{counter-reset:pa}.mx-body .mq-parts>li{counter-increment:pa}.mx-body .mq-parts>li::before{content:"(" counter(pa,lower-alpha) ")"}
 .mx-body .mq-sub{counter-reset:pr}.mx-body .mq-sub>li{counter-increment:pr}.mx-body .mq-sub>li::before{content:"(" counter(pr,lower-roman) ")"}
@@ -100,6 +100,21 @@ button.mx-exp:hover{background:var(--surface-3)}
 .mx-body .mq-img img{max-width:100%;height:auto;mix-blend-mode:multiply}
 body.dark .mx-body .mq-img img{filter:invert(1) hue-rotate(180deg) brightness(.9);mix-blend-mode:screen}
 .mx-body .mq-fig{font-style:italic;color:var(--muted);text-align:center}
-.mx-body .mq-tab{border-collapse:collapse;margin:.6em auto}.mx-body .mq-tab td{border:1px solid var(--line-2);padding:3px 10px}
+.mx-body .mq-tab{border-collapse:collapse;margin:.6em auto;display:block;max-width:100%;overflow-x:auto;width:max-content}.mx-body .mq-tab td{border:1px solid var(--line-2);padding:3px 10px}
 .mx-src{margin:12px 0 0;font:italic .8125rem/1.4 var(--sans);color:var(--faint)}
+.mx-cat{margin:3px 0 0;font:400 .75rem/1.4 var(--sans);color:var(--faint)}
 .mx-empty{color:var(--muted);font:400 .9375rem var(--sans);text-align:center;padding:24px 0}
+
+.mx-h3bar{margin-bottom:20px}
+.mx-more{text-align:center;margin:8px 0 24px}
+
+/* ---------- motion: transform and opacity only ---------- */
+.btn.mx-press{transform:scale(.96);opacity:.85;transition:transform 120ms ease-out,opacity 120ms ease-out}
+@keyframes mx-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mx-q.mx-in{animation:mx-in 280ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes mx-pop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+.mx-ic.mx-pop1 svg{animation:mx-pop 220ms ease-out}
+.mx-q{transition:opacity 200ms ease-out}
+.mx-q.mx-out{opacity:0;transform:translateY(-6px) scale(.98);transition:opacity 220ms ease-out,transform 220ms ease-out}
+@media (prefers-reduced-motion:reduce){.mx-q.mx-in,.mx-ic.mx-pop1 svg{animation:none}.mx-q,.mx-q.mx-out,.btn.mx-press{transition:none}}
+body.reduce .mx-q.mx-in,body.reduce .mx-ic.mx-pop1 svg{animation:none}.mx-body .katex.mx-wide{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}

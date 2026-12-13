@@ -46,10 +46,12 @@ const LISTS={parts:'mq-parts',subparts:'mq-sub',choices:'mq-choices',enumerate:'
 /* text-mode LaTeX → HTML (math pieces pass through untouched) */
 function textHtml(t){
   let h=esc(t);
-  h=h.replace(/``/g,'“').replace(/''/g,'”').replace(/---/g,'—').replace(/--/g,'–').replace(/~/g,' ');
+  h=h.replace(/``/g,'“').replace(/`/g,'‘').replace(/''/g,'”').replace(/---/g,'—').replace(/--/g,'–').replace(/~/g,' ');
+  // line breaks first (a "\\ " row end isn't a "\ " space)
+  h=h.replace(/\\\\(\[[^\]]*\])?/g,'<br>');
+  h=h.replace(/\\(re)?newcommand\{?\\[a-zA-Z]+\}?\{[^}]*\}|\\setlength\{?\\[a-zA-Z]+\}?\{[^}]*\}/g,'');
   h=h.replace(/\\(%|\$|&amp;|#|_|\{|\})/g,(_,c)=>c);
   h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
-  h=h.replace(/\\\\(\[[^\]]*\])?/g,'<br>');
   h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
   return h;
 }
@@ -94,7 +96,8 @@ function htmlOf(src,fig){
 }
 
 // figDir: the converted pictures (tools/maths-figs.py), served at maths/fig/
-function parse(tex,file,figDir){
+// onDrawings(name, raw): each problem with drawings, by the name its pictures are saved under (tools/maths-tikz.cjs)
+function parse(tex,file,figDir,onDrawings){
   const qs=[];let course=null,topic=null,sub=null,level=null,chap=0,pno=0;
   const has=f=>figDir&&fs.existsSync(path.join(figDir,f));
   const start=tex.search(/\\part\{/);if(start>0)tex=tex.slice(start); // after the preamble (which mentions problem itself)
@@ -109,8 +112,9 @@ function parse(tex,file,figDir){
     const end=tex.indexOf('\\end{problem}',i);if(end<0)break;const raw=tex.slice(i,end).trim();re.lastIndex=end;
     pno++;const label=chap+'.'+pno; // as the PDF numbers it ("Problem 3.12")
     if(!course||!topic){console.warn(`${file}: problem ${label} is outside a course/topic, skipped`);continue} // (a level can be missing: level null)
-    const cut=k=>`${course}-${label}${k?'-'+(k+1):''}.webp`;
-    if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw))needs.push(`${course}-${label}`);
+    // a drawing's picture: the SVG compiled from its TikZ (tools/maths-tikz.cjs), else the cut-out from the PDF
+    const cut=k=>{const n=`${course}-${label}${k?'-'+(k+1):''}`;return has(n+'.svg')?n+'.svg':n+'.webp'};
+    if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw)){needs.push(`${course}-${label}`);if(onDrawings)onDrawings(`${course}-${label}`,raw)}
     const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
     const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
     qs.push({id:crypto.createHash('sha1').update(norm).digest('hex').slice(0,12),course,topic,subtopic:sub,level,marks,
@@ -135,7 +139,7 @@ function build(dir,out){
   fs.writeFileSync(path.join(out,'banks.json'),JSON.stringify({v:1,banks},null,1));
   return banks;
 }
-module.exports={parse,htmlOf,pieces};
+module.exports={parse,htmlOf,pieces,COURSES};
 /* node tools/maths-bank.cjs [source folder] [out]          builds the banks
    node tools/maths-bank.cjs --needs [source folder] [out]  lists the problems whose drawings tools/maths-figs.py cuts out
    Default source: ../training/math/Problems in HSC Mathematics. Order: --needs, then maths-figs.py, then the build. */

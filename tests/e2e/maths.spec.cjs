@@ -72,6 +72,23 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   await expect(page.locator('.mx-q')).toHaveCount(1);
 });
 
+test('H3: its own tab, loaded only when opened, never in the dropdowns or Generate; ticks leave the list',async({page})=>{
+  await page.addInitScript(()=>{self.__mathsH3={v:1,course:'h3',questions:Array.from({length:7},(_,i)=>({id:'h3q'+i,course:'h3',topic:'H3',subtopic:null,level:null,marks:null,source:'H3',ref:'Q'+(i+1),oos:false,body:'<p>Prove $x^'+i+'\\ge 0$.</p>'}))}});
+  await open(page);await page.evaluate(()=>setView('maths'));
+  await page.waitForFunction(()=>self.MathsApp&&MathsApp.questions);
+  expect(await page.evaluate(()=>MathsApp.h3)).toBeNull();
+  await page.locator('.mx-tab[data-tab="h3"]').click();
+  await expect(page.locator('.mx-q')).toHaveCount(7);
+  await expect(page.locator('.mx-q .mx-cat').first()).toHaveText('H3');
+  expect(await page.evaluate(()=>MathsApp._pool().some(q=>q.course==='h3'))).toBe(false);
+  await page.locator('#mxH5').click();
+  await expect(page.locator('.mx-q')).toHaveCount(5);
+  await page.locator('.mx-q').first().locator('.mx-done').click();
+  await expect(page.locator('.mx-q')).toHaveCount(4);
+  await page.locator('.mx-tab[data-tab="done"]').click();
+  await expect(page.locator('.mx-q')).toHaveCount(1);
+});
+
 test('all topics: out-of-syllabus questions can come up, at half the chance',async({page})=>{
   await open(page);await page.evaluate(()=>setView('maths'));
   await page.waitForFunction(()=>self.MathsApp&&MathsApp.questions);
