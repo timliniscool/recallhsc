@@ -12,7 +12,7 @@ const $=id=>document.getElementById(id);
 const on=()=>get(KEY)==='1';
 const fail=e=>{if(self.toast)toast(e&&e.message||'Couldn’t load the Maths add-on (offline?)')};
 let appP=null;
-const load=()=>appP||(appP=Promise.all([lazyStyle('css/maths.css'),lazyScript('js/maths/maths.js')]).catch(e=>{appP=null;throw e}));
+const load=()=>appP||(appP=Promise.all([lazyStyle('css/maths.css'),lazyScript(['js/maths/select.js','js/maths/maths.js'])]).catch(e=>{appP=null;throw e}));
 
 /* ---------- the sidebar entry and the view ---------- */
 function show(){

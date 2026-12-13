@@ -1,0 +1,46 @@
+'use strict';
+/* The Maths add-on's selection rules (app/js/maths/select.js). */
+const test=require('node:test'),assert=require('node:assert');
+const M=require('../../app/js/maths/select.js');
+const q=(id,course,topic,sub,level,oos)=>({id,course,topic,subtopic:sub||null,level,oos:!!oos});
+const Q=[q('a','mx2','Complex','Roots',3),q('b','mx2','Complex','Arith',4),q('c','mx2','Former syllabus topics',null,4,true),q('d','mx2','Proof',null,2),q('e','mx2','Proof',null,5,true),q('f','adv','Calculus',null,1)];
+const P=o=>Object.assign({c:[],t:null,s:[],l:[],n:5},o);
+const ids=pick=>Q.filter(x=>M.passes(x,pick)).map(x=>x.id).join('');
+
+test('a chosen topic counts all its own questions, out of syllabus ones too (the Former syllabus topics bug)',()=>{
+  assert.strictEqual(ids(P({t:['mx2|Former syllabus topics']})),'c');
+  assert.strictEqual(ids(P({t:['mx2|Proof']})),'de');
+  // other topics chosen: out-of-syllabus questions elsewhere stay out
+  assert.strictEqual(ids(P({t:['mx2|Complex']})),'ab');
+});
+
+test('all topics: everything can come up, out of syllabus at half the chance; chosen topics: full chance',()=>{
+  assert.strictEqual(ids(P()),'abcdef');
+  assert.strictEqual(M.weight(Q[2],P()),.5);assert.strictEqual(M.weight(Q[2],P({t:['mx2|Former syllabus topics']})),1);
+  let n=0,oos=0,r=0;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};
+  for(let i=0;i<3000;i++){const d=M.draw(Q.filter(x=>M.passes(x,P())),P(),1,rnd)[0];n++;if(d.oos)oos++}
+  assert.ok(oos/n>.1&&oos/n<.28,oos/n); // 2 of 6 at half weight: 1/5 = 0.2
+});
+
+test('the topic tree: tri-state topics, subtopics narrow only their own topic, all-of-them is All again',()=>{
+  const T=M.tree(Q,P({c:['mx2']}));
+  let p=P({c:['mx2']});
+  assert.strictEqual(M.topicState(p,'mx2|Complex',T.get('mx2|Complex')),'all');
+  p=M.toggleSub(p,T,'mx2|Complex|Roots'); // untick one subtopic of an all-topics pick
+  assert.deepStrictEqual([M.topicState(p,'mx2|Complex',T.get('mx2|Complex')),M.subOn(p,'mx2|Complex|Arith'),M.subOn(p,'mx2|Complex|Roots')],['some',true,false]);
+  assert.strictEqual(ids(p),'bcde');
+  assert.strictEqual(M.topicSummary(p,T),'3 topics, 1 partly');
+  p=M.toggleTopic(p,T,'mx2|Complex');assert.strictEqual(p.t,null); // some -> all, and with every topic whole that's All
+  p=M.toggleTopic(p,T,'mx2|Proof');p=M.toggleTopic(p,T,'mx2|Complex');
+  assert.strictEqual(M.topicSummary(p,T),'Former syllabus topics');assert.strictEqual(ids(p),'c');
+});
+
+test('counts leave out their own group; a dropped course takes its topics; old saved picks load',()=>{
+  const p=P({t:['mx2|Proof'],l:[2]});
+  assert.strictEqual(Q.filter(x=>M.passes(x,p,'l')).length,2); // Level's counts: within the chosen topics
+  assert.strictEqual(Q.filter(x=>M.passes(x,p,'t')).length,1); // Topics' counts: within the chosen levels
+  assert.deepStrictEqual(M.setCourses(P({t:['adv|Calculus','mx2|Proof']}),['mx2']).t,['mx2|Proof']);
+  assert.strictEqual(M.setCourses(P({t:['adv|Calculus']}),['mx2']).t,null);
+  assert.deepStrictEqual(M.load({c:['mx1'],t:[],s:['x'],l:[3],n:7}),{c:['mx1'],t:null,s:[],l:[3],n:7});
+  assert.strictEqual(M.passes(Q[0],P(),'',id=>id==='a'),false); // ticked off: never again
+});

@@ -88,7 +88,9 @@ function htmlOf(src,fig){
   // paragraph breaks (a blank line), but none right next to a list or block, where the layout already spaces things
   out=out.replace(/\n\s*\n/g,'\u0001').replace(/\s+/g,' ');
   out=out.replace(/\s*\u0001[\s\u0001]*/g,'\u0001').replace(/\u0001(?=\s*<\/?(ol|li|div|table|p)\b)|(<\/?(ol|li|div|table|p)[^>]*>)\s*\u0001/g,(m,_,tag)=>tag||'');
-  return out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'').trim();
+  out=out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'');
+  // tidy: one break at most between paragraphs; none at the start of a part, the end of one, or the whole
+  return out.replace(/(<br[^>]*>\s*){2,}/g,'<br class="mq-pb">').replace(/(<li[^>]*>)\s*(<br[^>]*>\s*)+/g,'$1').replace(/(\s*<br[^>]*>)+\s*(?=<\/li>)/g,'').replace(/^(\s*<br[^>]*>)+|(<br[^>]*>\s*)+$/g,'').trim();
 }
 
 // figDir: the converted pictures (tools/maths-figs.py), served at maths/fig/

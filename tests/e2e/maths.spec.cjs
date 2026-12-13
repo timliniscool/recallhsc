@@ -21,26 +21,43 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   expect(loaded.filter(u=>!/js\/maths\/addon\.js/.test(u))).toEqual([]); // only the switch
   await page.locator('.maths-nav').click();
   await expect(page.locator('#viewMaths .mx-pick')).toBeVisible();
-  // counts: all courses; out-of-syllabus questions count while all topics are chosen
-  await expect(page.locator('.mx-seg[data-c="adv"] .mx-n')).toHaveText('3');
-  await expect(page.locator('.mx-seg[data-c="mx2"] .mx-n')).toHaveText('3');
-  await page.locator('.mx-seg[data-c="mx2"]').click();
-  // topics: one row until opened; then the course's topics, each with its subtopics behind a chevron
-  await expect(page.locator('#mxTopics')).toContainText('All');
-  await page.locator('#mxTopics').click();
-  await page.locator('input[data-t="mx2|Proof"]').check();
-  await expect(page.locator('#mxTopics')).toContainText('1 selected');
-  await page.locator('[data-x="mx2|Proof"]').click();
-  await expect(page.locator('input[data-s]')).toHaveCount(2);
-  // a chosen topic: the out-of-syllabus question drops out
-  await expect(page.locator('.mx-left')).toContainText('2 available');
+  // Course: a dropdown of checkboxes with counts
+  await expect(page.locator('#mxBc')).toHaveText('All courses');
+  await page.locator('#mxBc').click();
+  await expect(page.locator('.mx-opt:has(input[data-cc="adv"]) .mx-n')).toHaveText('3');
+  await page.locator('input[data-cc="adv"]').uncheck(); // all but Advanced
+  await expect(page.locator('#mxBc')).toHaveText('Extension 2');
   await page.locator('#mxDone').click();
+  await expect(page.locator('#mxPop')).toHaveCount(0);
+  // Topics: a tree; a topic's checkbox is all/some/none of its subtopics
+  await page.locator('#mxBt').click();
+  await page.locator('[data-x="mx2|Proof"]').click();
+  await expect(page.locator('input[data-ss]')).toHaveCount(2);
+  await page.locator('input[data-ss="mx2|Proof|Induction"]').uncheck();
+  expect(await page.locator('input[data-tt="mx2|Proof"]').evaluate(i=>i.indeterminate)).toBe(true);
+  await expect(page.locator('#mxBt')).toHaveText('Proof (part)');
+  // search filters the tree; Clear and Select all
+  await page.locator('#mxSearch').fill('induc');
+  await expect(page.locator('.mx-opt input[data-ss]')).toHaveCount(1);
+  await page.locator('#mxSearch').fill('');
+  await page.locator('input[data-tt="mx2|Proof"]').check(); // some -> the whole topic (here the course's only one: all topics)
+  await expect(page.locator('#mxBt')).toHaveText('All topics');
+  await expect(page.locator('.mx-left')).toContainText('3 available');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mxPop')).toHaveCount(0);
+  await expect(page.locator('#mxBt')).toBeFocused();
+  // Level: checkboxes 1-6
+  await page.locator('#mxBl').click();await page.locator('input[data-ll="4"]').uncheck();await page.locator('#mxDone').click();
+  await expect(page.locator('#mxBl')).toHaveText('Levels 1, 2, 3, 5, 6');
+  await page.locator('#mxBl').click();await page.locator('input[data-ll="4"]').check();await page.locator('#mxDone').click();
   await page.locator('#mxPlus').click();await expect(page.locator('#mxN')).toHaveText('6');
+  // the choice is remembered
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('essayRecall2.mathsPick')))).toMatchObject({c:['mx2'],t:null,l:[],n:6});
   await page.locator('#mxGo').click();
-  await expect(page.locator('.mx-q')).toHaveCount(2);
+  await expect(page.locator('.mx-q')).toHaveCount(3);
   await expect(page.locator('.mx-q h3').first()).toHaveText('Question 1');
   await expect(page.locator('.mx-q .katex').first()).toBeVisible(); // typeset
-  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^\(HSC 2019 Q\d\)$/);
+  await expect(page.locator('.mx-q .mx-src').first()).toHaveText(/^HSC 2019 Q\d( · out of syllabus)?$/);
   // tick one off: it's never drawn again; flag one: it's under Flagged; both are saved for sync
   const first=page.locator('.mx-q').first(),id=await first.getAttribute('data-id');
   await first.locator('.mx-done').click();
@@ -50,6 +67,7 @@ test('nothing of the add-on loads until its page is opened; then courses, topics
   expect(await page.evaluate(i=>MathsApp._pool().some(q=>q.id===i),id)).toBe(false);
   await page.locator('.mx-tab[data-tab="flag"]').click();
   await expect(page.locator('.mx-q')).toHaveCount(1);
+  await expect(page.locator('.mx-q.flag')).toHaveCount(1);
   await page.locator('.mx-tab[data-tab="done"]').click();
   await expect(page.locator('.mx-q')).toHaveCount(1);
 });
