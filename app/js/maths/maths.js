@@ -91,7 +91,7 @@ function pickHtml(){
 function qHtml(q,i){
   const src=q.source?`<span class="mx-src">(${esc(q.source)}${q.ref?' '+esc(q.ref):''})</span>`:'';
   return `<article class="mx-q${done(q.id)?' done':''}${flagged(q.id)?' flag':''}" data-id="${q.id}"><header><h3>Question ${i+1}</h3>${q.oos?'<span class="mx-oos" title="Outside the current syllabus">Out of syllabus</span>':''}`+
-    `<span class="mx-marks">${q.marks?q.marks+' mark'+(q.marks===1?'':'s'):''}</span></header>`+
+    '</header>'+ // (marks aren't shown: most questions don't have them; the bank keeps them)
     `<div class="mx-body">${q.body}</div><footer>${src}<span class="mx-acts">`+
     `<button type="button" class="btn small mx-done" aria-pressed="${done(q.id)}">${done(q.id)?'Ticked off':'Tick off'}</button>`+
     `<button type="button" class="btn small mx-flag" aria-pressed="${flagged(q.id)}">${flagged(q.id)?'Flagged':'Flag'}</button></span></footer></article>`;
