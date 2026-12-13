@@ -27,3 +27,11 @@ test('Maths banks: formulas KaTeX can\'t typeset and LaTeX left in the text stay
   assert.ok(n>1000,'formulas found: '+n);
   assert.ok(bad.length<=LIMIT,bad.length+' formulas fail (limit '+LIMIT+'):\n'+bad.slice(0,60).join('\n'));
 });
+
+test('Maths banks: part labels and other attributes hold no LaTeX (they are shown as plain text)',()=>{
+  const bad=[];
+  for(const f of fs.readdirSync(path.join(APP,'maths')).filter(f=>/^bank-.*\.json$/.test(f)))
+    for(const q of JSON.parse(fs.readFileSync(path.join(APP,'maths',f),'utf8')).questions)
+      for(const m of q.body.matchAll(/\s(data-[a-z]+|alt|title)="([^"]*)"/g))if(/[\\$]/.test(m[2]))bad.push(f+' '+q.id+' '+m[1]+'="'+m[2]+'"');
+  assert.deepStrictEqual(bad,[]);
+});

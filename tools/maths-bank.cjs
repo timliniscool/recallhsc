@@ -105,8 +105,12 @@ function htmlOf(src,fig){
   out=out.replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001/g,'<br class="mq-pb">').replace(/(<br>\s*)+(?=<\/?(ol|li|div|table)\b)/g,'');
   // tidy: one break at most between paragraphs; none at the start of a part, the end of one, or the whole
   return out.replace(/(<br[^>]*>\s*){2,}/g,'<br class="mq-pb">').replace(/(<li[^>]*>)\s*(<br[^>]*>\s*)+/g,'$1').replace(/(\s*<br[^>]*>)+\s*(?=<\/li>)/g,'').replace(/^(\s*<br[^>]*>)+|(<br[^>]*>\s*)+$/g,'').trim()
-    .replace(/\u0000M(\d+)\u0000/g,(_,k)=>maths[+k]);
+    .replace(/\u0000M(\d+)\u0000/g,(_,k)=>maths[+k])
+    .replace(/data-l="([^"]*)"/g,(_,l)=>'data-l="'+plainLabel(l)+'"'); // a label is drawn from the attribute: no LaTeX in it
 }
+// a part label written with maths ("($\alpha$)") as plain characters ("(α)")
+const GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',sigma:'σ',phi:'φ',omega:'ω',Gamma:'Γ',Delta:'Δ'};
+const plainLabel=l=>l.replace(/\$/g,'').replace(/\\([A-Za-z]+)\s*/g,(m,c)=>GREEK[c]||c==='prime'&&"′"||'').replace(/[{}]/g,'').replace(/\s+/g,'');
 
 // LaTeX KaTeX can't read, inside formulas: blank lines; \!^ ; \multicolumn{n}{spec}{x} (→ x and n-1 empty cells);
 // a TikZ node drawn round a number (→ \boxed{number})
