@@ -37,7 +37,7 @@ function parse(tex,figDir){
     const tail=raw.match(/(\n%[^\n]*\s*)+$/);meta=tail?tail[0]:'';if(tail)raw=raw.slice(0,tail.index);
     raw=wrap(wrap(raw,'fbox','\\begin{center}','\\end{center}'),'textbf','\u0002','\u0003')
       .replace(/^%.*$/gm,'')
-      .replace(/\\renewcommand\{\\(label[a-z]+|arraystretch)\}\{[^\n]*?\}(?=\s|$)/g,'').replace(/\\setcounter\{[^}]*\}\{[^}]*\}/g,'')
+      .replace(/\\renewcommand\{\\(label[a-z]+|arraystretch)\}\{(?:[^{}]|\{[^{}]*\})*\}/g,'').replace(/\\setcounter\{[^}]*\}\{[^}]*\}/g,'')
       .replace(/\\(begin|end)\{subsubparts\}/g,'\\$1{subparts}')
       .replace(/\\hfill\s*\$?\[\d+\]\$?/g,'').replace(/\\droppoints|\\(add)?points/g,'')
       .replace(/\\(sub){0,2}part\b(\[\d+\])?/g,'\\item ')

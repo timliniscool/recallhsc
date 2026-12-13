@@ -26,10 +26,14 @@ function pieces(s){
   while(i<s.length){
     const c=s[i];
     if(c==='\\'&&(s[i+1]==='$'||s[i+1]==='%'||s[i+1]==='&'||s[i+1]==='#'||s[i+1]==='_'||s[i+1]==='{'||s[i+1]==='}')){t+=s.slice(i,i+2);i+=2;continue}
+    if(c==='\\'&&s[i+1]==='\\'){t+='\\\\';i+=2;continue} // a line break (\\ or \\[1mm]), never the start of \[ maths
     if(c==='%'){const e=s.indexOf('\n',i);i=e<0?s.length:e+1;continue} // a comment
     if(c==='$'){const dd=s[i+1]==='$',open=dd?'$$':'$';let j=i+open.length;
       for(;j<s.length;j++){if(s[j]==='\\'){j++;continue}if(s.startsWith(open,j))break}
-      const body=s.slice(i+open.length,j);push(dd?'\\['+body+'\\]':'$'+body+'$');i=j+open.length;continue}
+      const body=s.slice(i+open.length,j);
+      // a money amount written with a bare $ ("a payment of $500 000, having …"): what follows is prose, not maths
+      if(!dd&&/^\d/.test(body)&&(/[a-z]{3,}\s+[a-z]{2,}/i.test(body.replace(/\\[a-zA-Z]+/g,''))||/\\\[|\n\s*\n/.test(body))){t+='\\$';i++;continue}
+      push(dd?'\\['+body+'\\]':'$'+body+'$');i=j+open.length;continue}
     if(s.startsWith('\\[',i)||s.startsWith('\\(',i)){const close=s[i+1]==='['?'\\]':'\\)',j=s.indexOf(close,i+2);const body=s.slice(i+2,j<0?s.length:j);
       push(close==='\\]'?'\\['+body+'\\]':'$'+body+'$');i=j<0?s.length:j+2;continue}
     const me=MATH_ENV.exec(s.slice(i,i+40));
@@ -50,10 +54,10 @@ function textHtml(t){
   // line breaks first (a "\\ " row end isn't a "\ " space)
   h=h.replace(/\\\\(\[[^\]]*\])?/g,'<br>');
   h=h.replace(/\\(re)?newcommand\{?\\[a-zA-Z]+\}?\{[^}]*\}|\\setlength\{?\\[a-zA-Z]+\}?\{[^}]*\}/g,'');
-  h=h.replace(/\\(%|\$|&amp;|#|_|\{|\})/g,(_,c)=>c);
+  h=h.replace(/\\\$/g,'<span class="mq-usd">$</span>').replace(/\\(%|&amp;|#|_|\{|\})/g,(_,c)=>c); // a lone $ in its own element: the maths renderer pairs $…$ only within one text node
   h=h.replace(/\\(ldots|dots)\b/g,'…').replace(/\\(quad|qquad|,|;| )/g,' ');
   // text-mode symbols written outside maths
-  h=h.replace(/\\texttt\{([^{}]*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
+  h=h.replace(/\\textless(\{\})?/g,'&lt;').replace(/\\textgreater(\{\})?/g,'&gt;').replace(/\\(Big|big|Bigg|bigg)[lr]?\b/g,'').replace(/\\si\{((?:[^{}]|\{[^{}]*\})*)\}/g,'$\\mathrm{$1}$').replace(/\\setcounter\{[^{}]*\}\{[^{}]*\}/g,'').replace(/\\texttt\{((?:[^{}]|\{[^{}]*\})*)\}/g,'<code>$1</code>').replace(/\\textasciitilde\b(\{\})?/g,'~').replace(/\\textasciicircum\b(\{\})?/g,'^')
     .replace(/\\blacksquare\b/g,'■').replace(/\\square\b/g,'□').replace(/\\times\b/g,'×').replace(/\\geq?\b/g,'≥').replace(/\\leq?\b/g,'≤')
     .replace(/\\(left|right)\b\s*/g,'').replace(/\\SI\{([^{}]*)\}\{([^{}]*)\}/g,'$1 $2');
   h=h.replace(/\\(noindent|medskip|smallskip|bigskip|par|hfill|centering|small|footnotesize|normalsize|large|newline|nopagebreak|phantomsection|indent|vfill)\b\s*/g,'');
@@ -78,7 +82,7 @@ function htmlOf(src,fig){
   // \quad, \\ and blank lines inside maths stay as LaTeX for KaTeX; it goes back in at the very end
   const maths=[];
   for(const p of pieces(src)){
-    if(p.m){maths.push(esc(p.t.replace(/\n\s*\n/g,'\n')));out+='\u0000M'+(maths.length-1)+'\u0000';continue}
+    if(p.m){maths.push(esc(mathFix(p.t)));out+='\u0000M'+(maths.length-1)+'\u0000';continue}
     out+=textHtml(p.t);
   }
   // structure, on the escaped text (the math is escaped too, but holds no markup)
@@ -89,8 +93,9 @@ function htmlOf(src,fig){
     .replace(/\\item\s*\[(\d+)\]\s*/g,'</li><li data-m="$1">') // a bare number is that part's marks (as the H3 papers print them)
     .replace(/\\item\s*\[([^\]]*)\]\s*/g,'</li><li class="mq-l" data-l="$1">').replace(/\\item\b\s*/g,'</li><li>')
     .replace(/(<ol class="[^"]*">)\s*<\/li>/g,'$1');
+  out=out.replace(/\\begin\{quote\}/g,'<blockquote class="mq-q">').replace(/\\end\{quote\}/g,'</blockquote>');
   out=out.replace(/\\begin\{(center|flushleft|flushright|minipage|adjustbox)\}(\{[^}]*\})*(\[[^\]]*\])?/g,'<div class="mq-c">').replace(/\\end\{(center|flushleft|flushright|minipage|adjustbox)\}/g,'</div>');
-  out=out.replace(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g,(_,b)=>'<table class="mq-tab">'+b.replace(/\\(toprule|midrule|bottomrule|hline)/g,'').split('<br>').filter(r=>r.trim()).map(r=>'<tr>'+r.split(/(?<!\\)&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>');
+  out=out.replace(/\\begin\{tabular\}(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g,(_,b)=>'<table class="mq-tab">'+b.replace(/\\(toprule|midrule|bottomrule|hline)/g,'').split('<br>').filter(r=>r.trim()).map(r=>'<tr>'+r.split(/(?<!\\)&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>');
   // inline styles: \textbf{…} etc. (repeated, for nesting)
   for(let k=0;k<4;k++)out=out.replace(/\\(textbf|textit|emph|textsc|underline|text|textrm|mbox)\{([^{}]*)\}/g,(_,c,b)=>c==='textbf'?`<b>${b}</b>`:c==='textit'||c==='emph'?`<i>${b}</i>`:c==='underline'?`<u>${b}</u>`:b);
   out=out.replace(/\\(vspace|hspace)\*?\{[^}]*\}/g,'').replace(/\\(label|ref)\{[^}]*\}/g,'');
@@ -103,6 +108,13 @@ function htmlOf(src,fig){
     .replace(/\u0000M(\d+)\u0000/g,(_,k)=>maths[+k]);
 }
 
+// LaTeX KaTeX can't read, inside formulas: blank lines; \!^ ; \multicolumn{n}{spec}{x} (→ x and n-1 empty cells);
+// a TikZ node drawn round a number (→ \boxed{number})
+function mathFix(t){
+  return t.replace(/\n\s*\n/g,'\n').replace(/\\!\^/g,'^')
+    .replace(/\\multicolumn\{(\d+)\}\{[^{}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g,(_,n,x)=>x+'&'.repeat(Math.max(0,+n-1)))
+    .replace(/\\tikz(\[[^\]]*\])?\{\\node[^;]*?\{((?:[^{}]|\{[^{}]*\})*)\}\s*;([^{}]*)\}/g,(_,o,x,rest)=>(/\\draw/.test(rest)?'\\cancel{':'\\boxed{')+x.replace(/\$/g,'')+'}');
+}
 // a source or reference as plain text: "NSW ADV\#263" → "NSW ADV #263", ~ → space, braces and font commands dropped
 const plainRef=s=>s==null?s:s.replace(/\\([#&%$_])/g,'$1').replace(/~/g,' ').replace(/\\(textbf|textit|emph|text)\{([^{}]*)\}/g,'$2')
   .replace(/[{}]/g,'').replace(/\s+/g,' ').replace(/(\S)#/g,'$1 #').trim()||null;

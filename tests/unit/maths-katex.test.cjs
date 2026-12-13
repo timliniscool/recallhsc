@@ -4,7 +4,7 @@
 const test=require('node:test'),assert=require('node:assert');
 const fs=require('fs'),path=require('path');
 const APP=path.join(__dirname,'..','..','app');
-const LIMIT=46; // known problems, all typos in the sources (formulas KaTeX rejects, and LaTeX left in the text); lower it as they're fixed
+const LIMIT=0; // every formula in every bank renders, and no LaTeX is left in the text: any new problem fails this test
 
 test('Maths banks: formulas KaTeX can\'t typeset and LaTeX left in the text stay at or below '+LIMIT,()=>{
   const katex=require(path.join(APP,'js','vendor','katex-0.16.11','katex.min.js'));
@@ -13,10 +13,12 @@ test('Maths banks: formulas KaTeX can\'t typeset and LaTeX left in the text stay
   const un=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   let n=0;const bad=[];
   for(const f of fs.readdirSync(path.join(APP,'maths')).filter(f=>/^bank-.*\.json$/.test(f))){
-    for(const q of JSON.parse(fs.readFileSync(path.join(APP,'maths',f),'utf8')).questions){
+    for(const q0 of JSON.parse(fs.readFileSync(path.join(APP,'maths',f),'utf8')).questions){
+      // as the page's renderer sees it: a money $ sits in its own element; \$ inside a formula is escaped
+      const q={...q0,body:q0.body.replace(/<span class="mq-usd">\$<\/span>/g,'USD')};
       // LaTeX left in the text (outside any formula) shows as raw commands
-      const left=q.body.replace(/\\\[[\s\S]*?\\\]|\$[^$]+\$/g,'').match(/\\[a-zA-Z]+/g);if(left)bad.push(f+' '+q.id+': LaTeX left in text '+[...new Set(left)].slice(0,4).join(' '));
-      for(const m of q.body.match(/\\\[[\s\S]*?\\\]|(?<!\\)\$(?:\\\$|[^$])+?\$/g)||[]){
+      const left=q.body.replace(/\\\[[\s\S]*?\\\]|(?<!\\)\$(?:\\.|[^$\\])+\$/g,'').match(/\\[a-zA-Z]+/g);if(left)bad.push(f+' '+q.id+': LaTeX left in text '+[...new Set(left)].slice(0,4).join(' '));
+      for(const m of q.body.match(/\\\[[\s\S]*?\\\]|(?<!\\)\$(?:\\.|[^$\\])+\$/g)||[]){
         n++;const d=m[0]==='\\';
         try{katex.renderToString(un(d?m.slice(2,-2):m.slice(1,-1)),{throwOnError:true,displayMode:d,strict:'ignore',macros:Object.assign({},MACROS)})}
         catch(e){bad.push(f+' '+q.id+': '+e.message.slice(0,80))}
