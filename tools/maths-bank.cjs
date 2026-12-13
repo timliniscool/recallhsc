@@ -157,7 +157,12 @@ function parse(tex,file,figDir,onDrawings,opt){
     // a drawing's picture: the SVG compiled from its TikZ (tools/maths-tikz.cjs), else the cut-out from the PDF
     const fig=`${course}-${opt.tag||''}${label}`,cut=k=>{const n=`${fig}${k?'-'+(k+1):''}`;return has(n+'.svg')?n+'.svg':n+'.webp'};
     if(/\\begin\{(tikzpicture|axis|pgfpicture|picture)\}/.test(raw)){needs.push(fig);if(onDrawings)onDrawings(fig,raw)}
-    const norm=raw.replace(/\s+/g,' '),body=htmlOf(raw,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
+    // trial-paper scrapes: a mark at the end of a line ("Find a, b and c. 2", "= \\frac{3\\pi}{4} 2\\)") is dropped
+    const norm=raw.replace(/\s+/g,' '); // the id comes from the text as written, before any clean-up
+    const src=!(opt&&opt.set==='trial')?raw:raw.replace(/([.?)\]}]|\\\))[ \t]+\d{1,2}[ \t]*(\\\)|\$)?[ \t]*$/gm,'$1$2');
+    let body=htmlOf(src,{drawing:k=>has(cut(k))?'maths/fig/'+cut(k):null,included:n=>has(n+'.svg')?'maths/fig/'+n+'.svg':null});
+    // one lone part kept from a longer question ("(ii)" with no "(i)"): shown without the list and its label
+    if(opt&&opt.set==='trial'){const one=body.match(/^([\s\S]*?)<ol class="mq-parts"><li[^>]*>([\s\S]*?)<\/li><\/ol>([\s\S]*)$/);if(one&&!/<li/.test(one[2])&&!/mq-parts/.test(one[3]))body=one[1]+(one[1].trim()?'<br class="mq-pb">':'')+one[2]+one[3]}
     const pm=[...body.matchAll(/data-m="(\d+)"/g)].map(x=>+x[1]),marks=pm.length?pm.reduce((s,x)=>s+x,0):null;
     // the reference may link to the paper: \href{url}{2023 Trial Q3}
     let ref=a[1].trim()||null,url=null;const h=ref&&/^\\href\{([^}]*)\}\{([\s\S]*)\}$/.exec(ref);if(h){url=h[1];ref=h[2].trim()}
