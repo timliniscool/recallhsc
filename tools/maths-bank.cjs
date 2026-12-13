@@ -239,7 +239,7 @@ if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
   const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
   fs.mkdirSync(out,{recursive:true});
-  // the trial-paper questions (training/math/btier2, the corrected set; the first set in btier was formatted wrong)
-  const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier2'));
+  // the trial-paper questions (training/math/btier2) are left out for now: pass their folder to include them
+  const r=build(dir,out,a[2]||null);
   if(listOnly)process.stdout.write([...new Set(needs)].join(','));else for(const b of r)console.log(b.file,b.count);
 }
