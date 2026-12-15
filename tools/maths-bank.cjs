@@ -207,6 +207,37 @@ function trials(dir,figDir,onDrawings){
   }
   return out;
 }
+/* splitting a question whose parts are unrelated. tools/maths-split.json: {id: {g: [[0],[1,2]], s: [false,true]}} — the
+   groups of top-level parts (by index) that become questions of their own, and whether each needs the text before the
+   parts. A group of one part is shown without its label; a larger one is relabelled (a), (b)… The new ids come from the
+   old one and the parts, so they are stable; the question's other fields are kept. */
+function splitter(){
+  const f=path.join(__dirname,'maths-split.json'),map=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};let n=0,m=0;
+  const ROM=['i','ii','iii','iv','v','vi','vii','viii','ix','x','xi','xii'];
+  function parts(body){
+    const mm=/^([\s\S]*?)<ol class="mq-parts">([\s\S]*)<\/ol>\s*$/.exec(body);if(!mm)return null;
+    const s=mm[2],out=[];let depth=0,start=-1;const re=/<(\/?)(ol|li)\b[^>]*>/g;let t;
+    while((t=re.exec(s))){if(t[2]==='ol')depth+=t[1]?-1:1;else if(depth===0){if(!t[1])start=t.index;else if(start>=0){out.push(s.slice(start,re.lastIndex));start=-1}}}
+    return {stem:mm[1],parts:out};
+  }
+  function apply(list){
+    let changed=false;
+    for(let i=list.length-1;i>=0;i--){const q=list[i],sp=map[q.id];if(!sp)continue;const p=parts(q.body);if(!p)continue;
+      if(sp.g.flat().some(k=>k>=p.parts.length))continue;
+      const labels=p.parts.map(li=>(/data-l="([^"]*)"/.exec(li)||[])[1]||''),style=labels.every(l=>/^\([a-z]\)$/.test(l))?'a':labels.every(l=>/^\((?:[ivx]+)\)$/.test(l))?'i':null;
+      const made=sp.g.map((g,gi)=>{
+        const stem=sp.s&&sp.s[gi]?p.stem:'';let body;
+        if(g.length===1)body=(stem.trim()?stem+'<br class="mq-pb">':'')+p.parts[g[0]].replace(/^<li\b[^>]*>/,'').replace(/<\/li>$/,'');
+        else body=stem+'<ol class="mq-parts">'+g.map((k,j)=>style?p.parts[k].replace(/data-l="[^"]*"/,'data-l="('+(style==='a'?String.fromCharCode(97+j):ROM[j])+')"'):p.parts[k]).join('')+'</ol>';
+        const id=crypto.createHash('sha1').update(q.id+':'+g.join(',')).digest('hex').slice(0,12);
+        const ref=q.ref?q.ref+' '+g.map(k=>labels[k]).join(''):q.ref;
+        return Object.assign({},q,{id,body,ref,shape:shapeOf(body)});
+      });
+      list.splice(i,1,...made);n++;m+=made.length;changed=true}
+    return changed;
+  }
+  return {apply,count:()=>n,made:()=>m};
+}
 function build(dir,out,trialDir){
   const banks=[],seen=new Set(),byCourse={},figDir=path.join(out,'fig');let levels=null;
   for(const f of fs.readdirSync(dir).filter(f=>/\.tex$/.test(f)).sort()){
@@ -240,6 +271,11 @@ function build(dir,out,trialDir){
     const{note,drop,...set}=o;applied++;if(drop){list.splice(i,1);continue}Object.assign(list[i],set);
     if(set.course&&set.course!==c){(byCourse[set.course]=byCourse[set.course]||[]).push(list[i]);list.splice(i,1)}}
   if(Object.keys(ov).length)console.log('overrides: '+applied+' of '+Object.keys(ov).filter(k=>k[0]!=='_').length+' applied');
+  // questions whose parts are unrelated are split (tools/maths-split.json); the H3 bank, made by its own tool, too
+  const sp=splitter();
+  for(const list of Object.values(byCourse))sp.apply(list);
+  const h3f=path.join(out,'bank-h3.json');if(fs.existsSync(h3f)){const h=JSON.parse(fs.readFileSync(h3f,'utf8'));if(sp.apply(h.questions))fs.writeFileSync(h3f,JSON.stringify(h))}
+  console.log('split: '+sp.count()+' questions into '+sp.made()+' (from tools/maths-split.json)');
   for(const[c,list]of Object.entries(byCourse)){
     const name='bank-'+c+'.json';fs.writeFileSync(path.join(out,name),JSON.stringify({v:1,course:c,levels,questions:list}));
     banks.push({file:name,course:c,count:list.length,levels});
