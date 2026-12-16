@@ -2,7 +2,7 @@
    how far it's got. Always loaded and small; it fetches nothing until an add-on asks. The files land in the browser's
    caches (the service worker keeps them), so the add-on's own lazy loading finds them there when its page opens.
      AddonLoad.start(key, {label, files}) -> job     files: a list of URLs, or async (signal) => list (for a list read
-                                                     from the server first, like the Maths banks)
+                                                     from the server first)
      AddonLoad.attach(key, el, where)                draw the job's bar into el (where: 'row' in Settings, 'page' on
                                                      the add-on's page); nothing if there's no job running
      AddonLoad.cancel(key)                           stop it (switching the add-on off); removes the bars

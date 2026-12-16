@@ -3,7 +3,7 @@
    Each drawing becomes a standalone document with the source's preamble (its macros and libraries), so it looks as it
    does in the book; glyphs become paths (--no-fonts), so the SVG needs no fonts.
      node tools/maths-tikz.cjs [source folder] [out] [--jobs 3] [--only adv-3.12,mx2-6.53]
-   writes app/maths/fig/{course}-{label}[-k].svg (k counts the problem's drawings from 2, as tools/maths-bank.cjs
+   writes ../hsc/maths/fig/{course}-{label}[-k].svg (k counts the problem's drawings from 2, as tools/maths-bank.cjs
    names them), then lists what failed and why. Run node tools/maths-bank.cjs afterwards: it uses an SVG where there
    is one, else the old cut-out.
    For another bank: require('./maths-tikz.cjs').toSvg(drawingTex, outFile, {preamble}) -> Promise<{ok, error}>,
@@ -74,7 +74,7 @@ module.exports={toSvg,drawings,standalonePreamble,bin};
 if(require.main===module)(async()=>{
   const a=process.argv.slice(2),opt=k=>{const i=a.indexOf(k);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
   const jobs=+(opt('--jobs')||3),only=(opt('--only')||'').split(',').filter(Boolean),trialDir=opt('--trials'); // --trials <folder>: the trial-paper files, named as the bank names them
-  const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
+  const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','..','hsc','maths');
   if(!bin())console.warn('TinyTeX not found (looked in ~/TinyTeX, %APPDATA%/TinyTeX and TINYTEX_BIN); trying latex on PATH');
   const {parse}=require('./maths-bank.cjs'),figDir=path.join(out,'fig');fs.mkdirSync(figDir,{recursive:true});
   const work=[];

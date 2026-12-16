@@ -430,17 +430,6 @@ function mergePrefs(local,remote,localDirty){
     if(own(out,k)&&out[k]!==null&&win[k]!==null&&typeTag(out[k])!==typeTag(win[k]))continue;
     out[k]=clone(win[k]);
   }
-  // the Maths add-on's ticks and flags ({question id: [state, time]}): merged question by question, the later change
-  // winning, so two devices' ticks add up instead of one replacing the other
-  if(isObj(l.mq)||isObj(r.mq))out.mq=mergeMarks(l.mq,r.mq);
-  return out;
-}
-function mergeMarks(a,b){
-  const out={},ok=v=>Array.isArray(v)&&v.length===2&&Number.isInteger(v[0])&&v[0]>=0&&v[0]<=3&&Number.isFinite(v[1]);
-  for(const src of [isObj(a)?a:{},isObj(b)?b:{}])for(const id of Object.keys(src)){
-    if(BAD_KEYS.has(id)||!/^[a-z0-9]{1,40}$/.test(id)||!ok(src[id]))continue;
-    if(!out[id]||src[id][1]>out[id][1])out[id]=[src[id][0],src[id][1]];
-  }
   return out;
 }
 
@@ -448,7 +437,7 @@ Object.assign(S,{
   SYNC_SCHEMA_VERSION:1,
   hashEssay,encodeLearned,decodeLearned,
   mergeProgress,progressToRow,rowToProgress,
-  mergeStats,reconcileLibrary,mergePrefs,mergeMarks
+  mergeStats,reconcileLibrary,mergePrefs
 });
 })(typeof globalThis!=='undefined'?(globalThis.RecallSync=globalThis.RecallSync||{}):this.RecallSync=this.RecallSync||{});
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.RecallSync;

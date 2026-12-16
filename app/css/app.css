@@ -930,7 +930,7 @@ body.reduce .lockin{display:none}
 @keyframes chip{0%{opacity:0;transform:translateY(6px) scale(.96)}12%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
 
 /* pages and modes: a short crossfade-and-rise when the view changes */
-body.view-mem #viewMem .center,body.view-stats #viewStats .page,body.view-guide #viewGuide .gwrap,body.view-maths #viewMaths .page{animation:viewIn var(--dur-3) var(--ease-out)}
+body.view-mem #viewMem .center,body.view-stats #viewStats .page,body.view-guide #viewGuide .gwrap{animation:viewIn var(--dur-3) var(--ease-out)}
 @keyframes viewIn{from{opacity:0;transform:translateY(8px)}}
 /* the page being left (js/boot.js setView): pinned where it was, fading and lifting away over 120 ms */
 main.view.view-leaving{display:block!important;position:fixed;z-index:1;overflow:hidden;pointer-events:none;margin:0;animation:viewOut .12s ease-in forwards}

@@ -3,14 +3,15 @@
    Each view is a history entry (#stats, #guide), so the browser's Back button and the iPad's back swipe go back to
    the essay instead of leaving the app. Opening a view that's already showing adds nothing. */
 // mguide (Music HSC guide) and aural (sight-singing and dictation): the music add-on's views, only while it's on
-// maths: the Maths add-on's question page, only while it's on
-const VIEWS=['mem','guide','stats','mguide','aural','maths'];
-const viewOk=v=>VIEWS.includes(v)&&(!['mguide','aural'].includes(v)||!!(self.MusicAddon&&MusicAddon.on()))&&(v!=='maths'||!!(self.MathsAddon&&MathsAddon.on()));
+const VIEWS=['mem','guide','stats','mguide','aural'];
+// the Maths questions moved to their own site, HSC Question Bank: an old #maths link goes there
+if(/^#maths(\/|$)/.test(location.hash))location.replace('https://timliniscool.github.io/hsc/'+location.hash);
+const viewOk=v=>VIEWS.includes(v)&&(!['mguide','aural'].includes(v)||!!(self.MusicAddon&&MusicAddon.on()));
 const viewOfHash=h=>{const v=String(h||'').replace(/^#/,'').split('/')[0];return viewOk(v)&&v!=='mem'?v:null};
-/* a link straight to a page: #guide, #stats, #maths, #mguide, #aural, and a page's own part after a slash
-   (#maths/flagged, #maths/h3, read by that page). An add-on page whose add-on is off turns the add-on on for this
+/* a link straight to a page: #guide, #stats, #mguide, #aural, and a page's own part after a slash
+   (read by that page). An add-on page whose add-on is off turns the add-on on for this
    visit only (Settings stay as they are). Returns the view, null with no hash, 'mem' for a hash that isn't a page. */
-const ADDON_OF={maths:'MathsAddon',mguide:'MusicAddon',aural:'MusicAddon'};
+const ADDON_OF={mguide:'MusicAddon',aural:'MusicAddon'};
 function route(h){
   const v=String(h||'').replace(/^#/,'').split('/')[0];if(!v)return null;
   const a=self[ADDON_OF[v]];if(a&&a.visit&&!a.on())a.visit();
@@ -37,7 +38,6 @@ if(!(opt&&opt.history===false)){
   try{if(location.hash!==want&&!(want===''&&!location.hash)){if(opt&&opt.replace)history.replaceState({view:v},'',want||location.pathname+location.search);else history.pushState({view:v},'',want||location.pathname+location.search)}}catch(_){}
 }
 if(self.MusicAddon)MusicAddon.view(v,was); // builds a music view on first show; stops its audio when leaving
-if(self.MathsAddon)MathsAddon.view(v,was);
 if(v==='guide')renderGuide();
 else if(v==='mguide'||v==='aural'){}
 

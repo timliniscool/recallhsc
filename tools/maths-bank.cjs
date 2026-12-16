@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Builds the Maths add-on's question bank from LaTeX question compendiums.
-   Usage: node tools/maths-bank.cjs [dir-with-.tex] [out-dir]   (defaults: ../training/math, app/maths)
+   Usage: node tools/maths-bank.cjs [dir-with-.tex] [out-dir]   (defaults: ../training/math, ../hsc/maths)
    Writes one bank per course (bank-adv.json, bank-mx1.json, bank-mx2.json) plus banks.json (the list of banks), each
    question as {id, course, topic, subtopic, level, marks, source, ref, oos, body}:
      id        a hash of the question's own text, so ticks and flags survive a question being re-filed under another
@@ -297,7 +297,7 @@ module.exports={parse,htmlOf,pieces,COURSES,trials,csv};
    tools/maths-tikz.cjs (drawings to SVG), then the build. */
 if(require.main===module){
   const a=process.argv.slice(2),listOnly=a[0]==='--needs';if(listOnly)a.shift();
-  const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','app','maths');
+  const dir=a[0]||path.join(__dirname,'..','..','training','math','Problems in HSC Mathematics'),out=a[1]||path.join(__dirname,'..','..','hsc','maths');
   fs.mkdirSync(out,{recursive:true});
   // the B-tier questions: the complete book (training/math/btier-c). The earlier trial sets (btier2, btier3) stay out
   const r=build(dir,out,a[2]||path.join(__dirname,'..','..','training','math','btier-c'));

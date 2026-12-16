@@ -87,7 +87,7 @@ function build(ocr,fixes,out){
 }
 if(require.main===module){
   const root=path.join(__dirname,'..'),d=path.join(root,'..','training','math','intbee');
-  const qs=build(process.argv[2]||path.join(d,'all.jsonl'),process.argv[3]||path.join(d,'fixes.jsonl'),process.argv[4]||path.join(root,'app','maths'));
+  const qs=build(process.argv[2]||path.join(d,'all.jsonl'),process.argv[3]||path.join(d,'fixes.jsonl'),process.argv[4]||path.join(root,'..','hsc','maths'));
   const by={};qs.forEach(q=>by[q.level]=(by[q.level]||0)+1);console.log('Integration Bee:',qs.length,'integrals; by level',by);
 }
 module.exports={build,where,LEVELS};

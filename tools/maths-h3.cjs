@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Builds the H3 bank (bank-h3.json) from the H3 question bank (LaTeX, the exam document class).
-   Usage: node tools/maths-h3.cjs [h3.tex] [out-dir]   (defaults: ../training/math/h3_question_bank.tex, app/maths)
+   Usage: node tools/maths-h3.cjs [h3.tex] [out-dir]   (defaults: ../training/math/h3_question_bank.tex, ../hsc/maths)
    Same schema as the course banks; course "h3", topic "H3", no subtopic or level. Only the Questions section is read
    (the source's worked solutions are left out), and marks are not kept. Drawings (tikzpicture) are linked to
    maths/fig/h3-<id>[-k].svg when that file exists (made by the figure step). Never part of Generate. */
@@ -75,7 +75,7 @@ function figures(tex,figDir){
 if(require.main===module){
   const root=path.join(__dirname,'..'),args=process.argv.slice(2).filter(a=>a!=='--figs');
   const file=args[0]||path.join(root,'..','training','math','h3_question_bank.tex');
-  const out=args[1]||path.join(root,'app','maths');
+  const out=args[1]||path.join(root,'..','hsc','maths');
   const tex=fs.readFileSync(file,'utf8');
   if(process.argv.includes('--figs')){parse(tex,null);fs.mkdirSync(path.join(out,'fig'),{recursive:true});figures(tex,path.join(out,'fig'));drawings.length=0}
   const qs=parse(tex,path.join(out,'fig'));

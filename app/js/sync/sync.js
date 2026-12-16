@@ -14,7 +14,7 @@
 'use strict';
 const C=root.RecallSync;
 // display settings (theme, graphics, reduce motion, text size, high contrast, text box) are not synced: each device keeps its own
-const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','keys','choice','hintFirst','mq']; // mq: the Maths add-on's ticks and flags
+const SYNC_PREFS=['mode','strict','delay','phrase','essay','hide','keys','choice','hintFirst'];
 
 /* ======================= Part 1: engine ======================= */
 function createSyncEngine(d){

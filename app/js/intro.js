@@ -7,7 +7,7 @@
    moving around inside the same session doesn't replay it (sessionStorage). Skipped only by an explicit choice:
    reduced motion (the device setting, or Settings), or lighter visuals switched on in Settings. Lighter visuals that a
    tablet gets by default, or that were switched on automatically, do NOT skip it. Also skipped for a deep link (any
-   page in the address: #guide, #stats, #maths…; a home-screen launch opens on home, so it still plays there),
+   page in the address: #guide, #stats…; a home-screen launch opens on home, so it still plays there),
    ?nointro and automated browsers; ?intro forces it. A tap, click or key skips it. decide() and deepLink() are pure
    and tested. The old music site's redirect (?music=1) alone isn't a deep link. */
 (function(){
@@ -18,7 +18,7 @@ function decide(o){
   if(o.reduce||o.liteChosen||o.deep||o.webdriver)return false;
   return !o.shownThisSession;
 }
-// a link straight to somewhere: any query, or any hash but home (#guide, #maths/flagged…): it lands on that page at
+// a link straight to somewhere: any query, or any hash but home (#guide, #stats…): it lands on that page at
 // once, with no opening
 function deepLink(search,hash){
   const q=String(search||'').replace(/^\?/,'').split('&').filter(p=>p&&!/^(intro|music)(=|$)/.test(p));
