@@ -1167,3 +1167,4 @@ body.fx-pc.gfx-high:not(.hc) #cmdkList.lg-host .lg-pill{background:linear-gradie
 .addon-load .al-retry{border:0;background:none;padding:0 2px;color:var(--accent-ink);font:600 .75rem var(--sans);text-decoration:underline;cursor:pointer}
 .addon-load-page{max-width:860px;margin:12px auto 0;padding:0 20px}
 @media (prefers-reduced-motion:reduce){.addon-load,.addon-load .al-fill{transition:none}}
+a.nav{text-decoration:none}
