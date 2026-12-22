@@ -263,7 +263,7 @@ function build(dir,out,trialDir){
   // never changes its id, so ticks and flags stay with it
   const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};
   // difficulty grades (tools/maths-levels.json, {id: level}): the questions outside the NSW set, graded from their full text against
-  // NSW's own levels (the NSW questions keep the levels their writers gave them),
+  // the NSW questions' levels as already corrected (the Advanced and Ext 2 books rate their own questions too high),
   // because the books' own levels are uneven. Hand overrides below still win.
   const lvFile=path.join(__dirname,'maths-levels.json'),lv=fs.existsSync(lvFile)?JSON.parse(fs.readFileSync(lvFile,'utf8')):{};
   for(const list of Object.values(byCourse))for(const q of list)if(lv[q.id])q.level=lv[q.id];
