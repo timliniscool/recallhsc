@@ -262,7 +262,8 @@ function build(dir,out,trialDir){
   // hand corrections (tools/maths-overrides.json): {id: {level, topic, subtopic, oos, course?}} — re-filing a question
   // never changes its id, so ticks and flags stay with it
   const ovFile=path.join(__dirname,'maths-overrides.json'),ov=fs.existsSync(ovFile)?JSON.parse(fs.readFileSync(ovFile,'utf8')):{};
-  // difficulty grades (tools/maths-levels.json, {id: level}): every question graded against its course's level scale,
+  // difficulty grades (tools/maths-levels.json, {id: level}): the questions outside the NSW set, graded from their full text against
+  // NSW's own levels (the NSW questions keep the levels their writers gave them),
   // because the books' own levels are uneven. Hand overrides below still win.
   const lvFile=path.join(__dirname,'maths-levels.json'),lv=fs.existsSync(lvFile)?JSON.parse(fs.readFileSync(lvFile,'utf8')):{};
   for(const list of Object.values(byCourse))for(const q of list)if(lv[q.id])q.level=lv[q.id];
@@ -274,6 +275,8 @@ function build(dir,out,trialDir){
   // questions whose parts are unrelated are split (tools/maths-split.json); the H3 bank, made by its own tool, too
   const sp=splitter();
   for(const list of Object.values(byCourse))sp.apply(list);
+  // a question made by a split has its own id: its own grade and corrections
+  for(const list of Object.values(byCourse))for(let i=list.length-1;i>=0;i--){const q=list[i],o=ov[q.id];if(lv[q.id])q.level=lv[q.id];if(!o)continue;if(o.drop){list.splice(i,1);continue}const{note,drop,course,...set}=o;Object.assign(q,set)}
   const h3f=path.join(out,'bank-h3.json');if(fs.existsSync(h3f)){const h=JSON.parse(fs.readFileSync(h3f,'utf8'));if(sp.apply(h.questions))fs.writeFileSync(h3f,JSON.stringify(h))}
   console.log('split: '+sp.count()+' questions into '+sp.made()+' (from tools/maths-split.json)');
   for(const[c,list]of Object.entries(byCourse)){

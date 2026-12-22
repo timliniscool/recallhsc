@@ -154,8 +154,8 @@
   "subtopic": null
  },
  "4ceb6cc33daa": {
-  "topic": "Trigonometry and measure of angles",
-  "subtopic": null
+  "drop": true,
+  "note": "cannot be answered: functions garbled"
  },
  "777a20c3e5af": {
   "topic": "Working with functions",
@@ -256,7 +256,9 @@
  },
  "b7c7061e7fef": {
   "topic": "Sequences and series",
-  "subtopic": "Arithmetic sequences and series"
+  "subtopic": "Arithmetic sequences and series",
+  "body": "Each year Izzie puts 3.5 % of her salary into a retirement fund. She started work at the start of 2001 with an initial salary of <span class=\"mq-usd\">$</span>80 000 and receives an increase in salary of <span class=\"mq-usd\">$</span>2 000 each year. <br class=\"mq-pb\">Find the year in which her yearly retirement fund contribution first exceeds <span class=\"mq-usd\">$</span>5 000.",
+  "note": "misprint corrected"
  },
  "e1da1869ff85": {
   "topic": "Further work with functions",
@@ -501,7 +503,9 @@
  "fbc32fbea72a": {
   "topic": "The nature of proof",
   "subtopic": "The language of proof",
-  "course": "mx2"
+  "course": "mx2",
+  "body": "Prove that $\\frac{1}{\\sqrt{5}+1} + \\frac{1}{\\sqrt{5}+3}$ is rational.",
+  "note": "misprint corrected"
  },
  "8fbb407e3b7d": {
   "topic": "Further applications of calculus",
@@ -520,16 +524,18 @@
   "subtopic": null
  },
  "e16015f79fc0": {
-  "topic": "Further applications of calculus",
-  "subtopic": null
+  "drop": true,
+  "note": "cannot be answered: velocity missing"
  },
  "73a5937eee61": {
-  "topic": "Further calculus skills",
-  "subtopic": null
+  "drop": true,
+  "note": "cannot be answered: a limit is missing"
  },
  "0b545fd8884b": {
   "topic": "Further calculus skills",
-  "subtopic": null
+  "subtopic": null,
+  "body": "Find $\\displaystyle \\int \\sin ^{2} 2x \\,\\mathrm{d}x$.",
+  "note": "misprint corrected"
  },
  "2020704fb1d6": {
   "topic": "Further trigonometry",
@@ -541,7 +547,9 @@
  },
  "b840c931ea89": {
   "topic": "Further calculus skills",
-  "subtopic": "Integration by substitution"
+  "subtopic": "Integration by substitution",
+  "body": "Using the substitution $u = x - 1,$ <ol class=\"mq-parts\"><li>show that $\\displaystyle \\int \\frac{x}{x^{2}-2x+2}\\,\\mathrm{d}x = \\int \\frac{u}{u^{2}+1}\\,\\mathrm{d}u + \\int \\frac{1}{u^{2}+1}\\,\\mathrm{d}u$ </li><li>Hence or otherwise find $\\displaystyle \\int \\frac{x}{x^{2}-2x+2}\\,\\mathrm{d}x$. </li></ol>",
+  "note": "misprint corrected"
  },
  "a5b7853bea92": {
   "topic": "Further applications of calculus",
@@ -621,11 +629,15 @@
  },
  "b44132e29ac9": {
   "topic": "Polynomials",
-  "subtopic": "Sums and products of roots"
+  "subtopic": "Sums and products of roots",
+  "body": "Two of the roots of the equation $x^{3} + ax^{2} + b = 0$ are reciprocals of each other where $a$ and $b$ are real numbers. Show that <ol class=\"mq-parts\"><li>the third root is equal to $- b$; </li><li>$a = b - \\frac{1}{b}$; and </li><li>the two roots, which are reciprocals, will be real if $-\\frac{1}{2} \\le b \\le \\frac{1}{2}$. </li></ol>",
+  "note": "misprint corrected"
  },
  "c68d0a5e3643": {
   "topic": "Permutations and combinations",
-  "subtopic": "Combinations"
+  "subtopic": "Combinations",
+  "body": "There are 10 points in a plane, of which 6 are collinear. If $N$ is the number of triangles formed by joining these points, then <ol class=\"mq-choices\"><li>$N \\le  100$ </li><li>$100 &lt; N \\le  140$ </li><li>$140 &lt; N \\le  190$ </li><li>$N &gt; 190$ </li></ol>",
+  "note": "misprint corrected"
  },
  "d83f80f66e0a": {
   "topic": "Permutations and combinations",
@@ -656,8 +668,8 @@
   "subtopic": "The pigeonhole principle"
  },
  "1c718cecf0c2": {
-  "topic": "Introduction to vectors",
-  "subtopic": "Projectile motion"
+  "drop": true,
+  "note": "cannot be answered: equations missing"
  },
  "e6b9343bc533": {
   "topic": "Introduction to vectors",
@@ -821,7 +833,9 @@
  "35e07b0cfe7d": {
   "topic": "Further trigonometry",
   "subtopic": "Trigonometric identities",
-  "course": "mx1"
+  "course": "mx1",
+  "body": "Prove that $\\tan ^{2} \\frac{\\pi }{12} + \\tan ^{2} \\frac{5\\pi }{12} = 14.$",
+  "note": "misprint corrected"
  },
  "e5401ad4dfd8": {
   "topic": "Further trigonometry",
@@ -917,7 +931,9 @@
  "82b7dd04e29b": {
   "topic": "Introduction to vectors",
   "subtopic": "Vectors in two dimensions",
-  "course": "mx1"
+  "course": "mx1",
+  "body": "Given $A(1,1), B(2,8)$ and $C(-1,5)$ are the vertices of a triangle: <br class=\"mq-pb\">Find the vector equation of the line passing through $A$ perpendicular to $BC.$",
+  "note": "misprint corrected"
  },
  "6f52bfa462c4": {
   "topic": "Introduction to complex numbers",
@@ -925,7 +941,9 @@
  },
  "558b0afda91b": {
   "topic": "Introduction to complex numbers",
-  "subtopic": "Modulus-argument and exponential forms"
+  "subtopic": "Modulus-argument and exponential forms",
+  "body": "Let $z_{1} = \\frac{\\sqrt{6}-i\\sqrt{2}}{2}$ and $z_{2} = 1 - i$ <br class=\"mq-pb\">Write $z_{1}$ and $z_{2}$ in mod-arg form.",
+  "note": "misprint corrected"
  },
  "9d34ad2155b2": {
   "topic": "Using complex numbers",
@@ -1013,7 +1031,9 @@
  },
  "4613199efb72": {
   "topic": "Introduction to complex numbers",
-  "subtopic": "Arithmetic of complex numbers"
+  "subtopic": "Arithmetic of complex numbers",
+  "body": "Let $z = 3 - 4i$. Find $\\frac{1}{z}$ in the form $x + yi$.",
+  "note": "misprint corrected"
  },
  "8c0fb58b27cd": {
   "topic": "Using complex numbers",
@@ -1022,7 +1042,9 @@
  "1340e670120d": {
   "topic": "Further work with functions",
   "subtopic": "Graphs and transformations",
-  "course": "mx1"
+  "course": "mx1",
+  "body": "Draw a neat sketch of the graph of $y = \\frac{4}{x} - x$.",
+  "note": "misprint corrected"
  },
  "2122ba33a8ef": {
   "topic": "Working with functions",
@@ -1033,5 +1055,221 @@
   "topic": "Differential calculus",
   "subtopic": "Stationary points and curve sketching",
   "course": "adv"
+ },
+ "4dc2154373f5": {
+  "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(a)\">Consider the curve $y = x - e^{x}$. <ol class=\"mq-parts\"><li>Find $y'$ and $y''$. </li><li>Find the coordinates of the stationary point. </li><li>Explain why the curve is concave down for all $x$. </li><li>Sketch the curve and write down its range. </li></ol> </li><li class=\"mq-l\" data-l=\"(c)\"><ol class=\"mq-parts\"><li>Sketch the curve $y = e^{x} - 1$ and shade the region bounded by $y = e^{x} - 1, y = 2$ and the y - axis. </li><li>Show that the volume of the solid generated by revolving the region in part i), about the x - axis is $3 \\pi  \\ln  3.$ </li></ol> </li></ol>",
+  "note": "misprint corrected"
+ },
+ "0afc98e13d68": {
+  "body": "At the start of the year John puts <span class=\"mq-usd\">$</span>10 into his personal safe which earns no interest. At the start of each month, John puts <span class=\"mq-usd\">$</span>5 more then the previous month (ie. <span class=\"mq-usd\">$</span>15 in the second month, <span class=\"mq-usd\">$</span>20 in the third month...) At the same time, Henry invests $M$ dollars into a new saving account and deposits $M$ dollars at the start of each following month. The money in the account earns interest at the rate of 0.4% per month compounding monthly. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(ii)\">Write an expression involving $M$ showing how much Henry saved after 2 months. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "359497f5a76c": {
+  "body": "Alice decides to start saving for a deposit for a new apartment by investing <span class=\"mq-usd\">$</span>1000 into a bank account at the start of every month. Interest is paid at a rate of 3% per annum compounded monthly. <ol class=\"mq-parts\"><li>Show that the amount $A_{n}$ in the account after $n$ months is: $A_{n} = 401000(1.0025^{n} -1)$ </li><li>Calculate the amount in the account at the end of 12 months to the nearest dollar. </li><li>Determine how many deposits in total Alice will have made when her account first exceeds <span class=\"mq-usd\">$</span>60 000. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "8ca31c82a764": {
+  "body": "A tsunami is an ocean wave caused by an earthquake. The water first goes down from its normal level and then rises to an equal distance above the sea level. A tsunami hits Morada harbour, where the water level normally has a depth of 10 meters. The meteorology station recorded that from the moment the sea started to go down, the tsunami wave hit a minimum depth (trough) after 5 minutes and rose to a maximum (crest) height of 22 metres after 15 minutes. We may assume that the depth of water can be modelled as a sinusoidal function over time. After how many minutes will the wave hit the base of the observation tower if it is on the edge of a 20 metre cliff at the mouth of the harbour?",
+  "note": "misprint corrected"
+ },
+ "59723f4ac1a1": {
+  "body": "The probability that there will be rain in Sydney this weekend is $\\frac{1}{3}$. The probability that there will be rain in Newcastle this weekend is $\\frac{2}{5}$. What is the probability that there will be no rain in Sydney and no rain in Newcastle this weekend? <ol class=\"mq-choices\"><li>$\\frac{2}{3}$ </li><li>$\\frac{3}{5}$ </li><li>$\\frac{2}{5}$ </li><li>$\\frac{2}{15}$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "9939931d865b": {
+  "body": "A raffle consists of thirty tickets in which there are two prizes. First prize is two book vouchers and second prize is one book voucher. Emma buys five tickets. The probability that Emma wins at least one book voucher is <ol class=\"mq-choices\"><li>$\\frac{9}{29}$ </li><li>$\\frac{11}{36}$ </li><li>$\\frac{3}{10}$ </li><li>$\\frac{49}{74}$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "3b2e03b7dc2b": {
+  "body": "An integer $n$ is chosen at random from the set $\\{5, 7, 9, 11\\}$. An integer $p$ is also chosen at random from the set $\\{2, 6, 10, 14, 18\\}$. What is the probability that $n + p = 23$? <ol class=\"mq-choices\"><li>$0.1$ </li><li>$0.2$ </li><li>$0.25$ </li><li>$0.3$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "5e3970021ae2": {
+  "body": "A school sports team has a probability of $0.2$ of winning any match. <ol class=\"mq-parts\"><li>Find the probability the team wins exactly one of its first two matches. </li><li>Find the least number of consecutive matches the team must play to be 90% certain that it will win at least one match. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "d87bc8275991": {
+  "body": "Sketch the graph of the function $f (x) = e^{x} - 2$.",
+  "note": "misprint corrected"
+ },
+ "c6930838390a": {
+  "body": "Prove that $\\dfrac{1-\\sin ^{2} \\theta \\cos ^{2} \\theta}{\\cos ^{2} \\theta} = \\tan ^{2} \\theta + \\cos ^{2} \\theta$.",
+  "note": "misprint corrected"
+ },
+ "454884d3223f": {
+  "body": "What is the solution of $\\frac{5}{1-x} &lt; 3$? <ol class=\"mq-choices\"><li>$x &lt; - \\frac{2}{3},x &gt;1$ </li><li>$x &lt; - \\frac{2}{3}$ </li><li>$x &gt;1$ </li><li>$- \\frac{2}{3} &lt; x &lt;1$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "f8aa56c9430d": {
+  "body": "A spherical balloon is being inflated at the rate of $85$ cm$^{3}$ per second. Find the rate at which its radius is increasing after one minute (3 decimal places).",
+  "note": "misprint corrected"
+ },
+ "706bcf5462f1": {
+  "body": "<div class=\"mq-c\"> <p class=\"mq-img\"><img src=\"maths/fig/mx1-7.104.svg\" alt=\"Diagram\" loading=\"lazy\"></p> </div> In $\\triangle OAB$, $BC$ is the altitude from $B$ to $OA$ and $AD$ is the altitude from $A$ to $OB$. $M$ and $N$ are the midpoints of $OA$ and $OB$ respectively. $\\overrightarrow{OA}=\\ut{a}$ and $\\overrightarrow{OB}=\\ut{b}$. <ol class=\"mq-sub\"><li>Use vector methods to show that $\\left|\\overrightarrow{OM}\\right|\\left|\\overrightarrow{OC}\\right|=\\left|\\overrightarrow{ON}\\right|\\left|\\overrightarrow{OD}\\right|$. </li><li>A line drawn from $O$ passes through $E$ to meet the side $BA$ at point $F$. By letting $\\overrightarrow{OE}=\\ut{e}$, prove that $\\overrightarrow{OF}\\perp\\overrightarrow{BA}$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "96a24bb16587": {
+  "body": "<ol class=\"mq-sub\"><li>Show that $\\tan^{-1}(n+1) - \\tan^{-1}(n-1) = \\tan^{-1}\\left(\\dfrac{2}{n^2}\\right)$ for $n \\ge 1$. </li><li>Hence, or otherwise, show that: \\[ \\sum_{r=1}^{n} \\tan^{-1}\\left(\\frac{2}{r^2}\\right) = \\tan^{-1}\\left(\\frac{2n+1}{1-n-n^2}\\right) + \\frac{3\\pi}{4}. \\] </li></ol>",
+  "note": "misprint corrected"
+ },
+ "6d8848bee78e": {
+  "body": "A class consists of 12 girls and 10 boys. <ol class=\"mq-parts\"><li>A committee of 5 is to be chosen from the class. How many ways can this be done? </li><li>How many ways could the committee be chosen if it is to be made up of 3 girls and 2 boys? </li></ol>",
+  "note": "misprint corrected"
+ },
+ "49391b36f802": {
+  "body": "Five players are selected at random from three sporting teams $A, B$ and $C$. Each team consists of seven players numbered 1 to 7. <br class=\"mq-pb\">Two brothers play for different teams. What is the probability that of the five selected players, both brothers are selected?",
+  "note": "misprint corrected"
+ },
+ "5bbbf87da6e0": {
+  "body": "A 6-character password is to be chosen from the following characters. <div class=\"mq-c\"> <table class=\"mq-tab\"><tr><td>Digits</td><td>Letters</td><td>Symbols</td></tr><tr><td>4, 5, 7</td><td>T, G, S</td><td>#, <span>$</span>, %</td></tr></table> </div> No character may be used more than once in any password. Find the number of different passwords that may be chosen if the password starts with two letters and ends with two digits.",
+  "note": "misprint corrected"
+ },
+ "ba408b5f99cc": {
+  "body": "In the expansion of $(2 + 3x)^{n}$, the coefficients of $x^{5}$ and $x^{6}$ are in the ratio 4:9 Find the value of $n$.",
+  "note": "misprint corrected"
+ },
+ "c908685570d6": {
+  "body": "The cubic equation $x^{3} + 3Ax^{2} - 4A = 0$, where $A &gt; 0$, has roots $\\alpha$, $\\beta$ and $\\alpha + \\beta$. <ol class=\"mq-parts\"><li>Use the sum of roots to show that $\\alpha  + \\beta  = - \\frac{3}{2} A.$ </li><li>Use the sum of the products of pairs of roots to show that $\\alpha \\beta  = - \\frac{9}{4} A^{2}.$ </li><li>Show that $A = \\dfrac{4\\sqrt{2}}{3\\sqrt{3}}$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "30573eacd8a7": {
+  "body": "<ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(b)\">By using integration by parts or otherwise find $\\displaystyle \\int (3x^{2} + 1) \\arctan x \\,\\mathrm{d}x$. </li><li class=\"mq-l\" data-l=\"(c)\">Prove that $9x^{2} y^{2} + 4y^{2} (x + 1) \\ge 16xy^{2}$ for all $x, y \\in \\mathbb{R}$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "1c3f8598cd0a": {
+  "body": "Find $\\displaystyle \\int \\frac{(2\\tan \\theta +3)\\sec ^{2} \\theta}{\\sec ^{2} \\theta +\\tan \\theta} \\,\\mathrm{d}\\theta$.",
+  "note": "misprint corrected"
+ },
+ "d3202eeb116b": {
+  "body": "Use the substitution $u = e^{x} + 1$ to find $\\displaystyle \\int \\frac{e^{2x}}{(e^{x} + 1)^{2}} \\,\\mathrm{d}x$.",
+  "note": "misprint corrected"
+ },
+ "8e8f7f7140ec": {
+  "body": "[The Cartesian equation of the trajectory] A particle of unit mass is projected from the origin with initial speed $V$ with an angle of inclination of $\\theta$. The particle is subject to gravity and an air resistance proportional to the velocity such that the accelerations in the horizontal and vertical directions are given by \\[\\begin{aligned}\r\n\\ddot{x} &amp;= -k\\dot{x}\\\\\r\n\\ddot{y} &amp;= -g - k\\dot{y}\r\n\\end{aligned}\\] where $k$ is a constant and $g\\,\\mathrm{m\\,s^{-2}}$ is the acceleration due to gravity. <ol class=\"mq-parts\"><li>Prove that the Cartesian equation of motion is \\[ y = \\left(\\frac{g+kV\\sin\\theta}{kV\\cos\\theta}\\right)x + \\frac{g}{k^2}\\ln\\left(1 - \\frac{kx}{V\\cos\\theta}\\right). \\] </li><li>Show that the particle's limiting horizontal displacement is $R = \\dfrac{V\\cos\\theta}{k}$. </li><li>Show that the particle's terminal speed is $w = \\dfrac{g}{k}$. </li><li>Let $X$ be the proportion of the particle's horizontal displacement with respect to $R$. Show that the Cartesian equation of the trajectory can be expressed as \\[ y = \\frac{w}{k}\\left(X + \\ln(1 - X)\\right). \\] </li></ol>",
+  "note": "misprint corrected"
+ },
+ "ad1583d47e0b": {
+  "body": "[Total mechanical energy] The force equation for simple harmonic motion is \\[ F_{\\text{net}} = -kx(t), \\] where $k \\in \\mathbb{R}$ and $x(t)$ is the distance of the particle from the centre of motion at time $t$.<br class=\"mq-pb\">The <i>kinetic energy</i> of a particle is given by \\[ K(t) = \\frac{1}{2}mv^2(t), \\] where $m$ is the mass of the object and $v(t)$ is the velocity of the object at time $t$.<br class=\"mq-pb\">The <i>potential energy</i> of a particle is given by \\[ P(t) = \\frac{1}{2}kx^2(t). \\] <ol class=\"mq-parts\"><li>Show that $x(t) = A\\cos\\left(\\sqrt{\\dfrac{k}{m}}\\,t\\right)$ satisfies the force equation for simple harmonic motion. </li><li>Hence, show that the total mechanical energy \\[ M(t) = K(t) + P(t) \\] depends only on the amplitude of the motion. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "f112261be68f": {
+  "body": "A particle $A$ is dropped from a weather balloon. Its equation of motion is \\[ \\ddot{x} = g - kv_A, \\] where $g\\,\\mathrm{m\\,s^{-2}}$ is the acceleration due to gravity, $k$ is a positive constant and $v_A$ is the speed of particle $A$. After $T$ seconds, an identical particle $B$ is projected downwards from the same balloon with initial velocity $u\\,\\mathrm{m\\,s^{-1}}$. Its equation of motion is similarly \\[ \\ddot{x} = g - kv_B, \\] where $v_B$ is the speed of particle $B$. Let $w$ be the terminal velocity of both particles. <ol class=\"mq-parts\"><li>Show that $T = \\dfrac{1}{k}\\ln\\left(\\dfrac{w}{w - u} \\times \\dfrac{w - v_B}{w - v_A}\\right)$. </li><li>Show that particle $B$'s displacement is given by $x_B = \\dfrac{1}{k}\\left[u - v_B + w\\ln\\left(\\dfrac{w - u}{w - v_B}\\right)\\right]$. </li><li>Deduce that if particle $B$ catches up with particle $A$, then particle $B$ must have been projected no more than $\\dfrac{u}{g}$ seconds after particle $A$ was dropped. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "0d2c3105806a": {
+  "body": "The recurrence formula is defined by \\[T_0(x)=2,\\quad T_1(x)=2\\sec x,\\quad T_2(x)=4\\sec^2x-2\\] and \\[T_k(x)=2\\sec x\\,T_{k-1}(x)-T_{k-2}(x)\\quad\\text{for}\\quad k\\ge 2\\quad\\text{and}\\quad 0\\le x&lt;\\frac{\\pi}{2}.\\] <ol class=\"mq-sub\"><li>Show that $T_3(x)$ and $T_4(x)$ are \\[\\begin{aligned}\r\nT_3(x)&amp;=8\\sec^3x-6\\sec x\\\\\r\nT_4(x)&amp;=16\\sec^4x-16\\sec^2x+2\r\n\\end{aligned}\\] To find a formula for $T_k(x)$, let $F(Z)$ be the power series in $Z$ with the coefficient of $Z^k$ being $T_k(x)$. That is, let \\[F(Z)=2+2\\sec x\\,Z+(4\\sec^2x-2)Z^2+\\cdots+T_k(x)Z^k+\\ldots\\] </li><li>Find $(1-2\\sec x\\,Z+Z^2)F(Z)$, hence show that \\[F(Z)=\\frac{2-2\\sec x\\,Z}{1-2\\sec x\\,Z+Z^2}\\] </li><li>Given that $\\alpha$ and $\\beta$ are the zeros of $1-2\\sec x\\,Z+Z^2=0$. Show that \\[1-2\\sec x\\,Z+Z^2=\\left(1-\\frac{Z}{\\alpha}\\right)\\left(1-\\frac{Z}{\\beta}\\right)\\] </li><li>Using partial fraction, show that $F(Z)$ can be written in the form \\[F(Z)=\\frac{2-2\\sec x\\,Z}{1-2\\sec x\\,Z+Z^2}=\\frac{A}{1-\\dfrac{Z}{\\alpha}}+\\frac{B}{1-\\dfrac{Z}{\\beta}}\\] where $A$ and $B$ are constants. </li><li>For $|Z|$ sufficiently small, explain why $\\dfrac{1}{1-\\dfrac{Z}{\\alpha}}$ is equal to \\[1+\\frac{Z}{\\alpha}+\\left(\\frac{Z}{\\alpha}\\right)^2+\\cdots+\\left(\\frac{Z}{\\alpha}\\right)^k+\\ldots,\\] hence show that the coefficient of $T_k(x)$ is $A\\left(\\dfrac{1}{\\alpha}\\right)^k+B\\left(\\dfrac{1}{\\beta}\\right)^k$ </li><li>Hence deduce that the formula for $T_k(x)$ is \\[T_k(x)=\\left(\\frac{1}{\\sec x+\\tan x}\\right)^k+\\left(\\frac{1}{\\sec x-\\tan x}\\right)^k\\] </li><li>Find $\\displaystyle\\lim_{n\\to\\infty}\\dfrac{T_{n+1}(x)}{T_n(x)}$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "dc69bd11d479": {
+  "body": "Let $z$ be a complex number with unit modulus and argument $\\theta$.<br class=\"mq-pb\">What is the value of $\\Re\\left[\\dfrac{z(1-\\overline{z})}{\\overline{z}(1-z)}\\right]$? <ol class=\"mq-choices\"><li>$2\\cos\\dfrac{\\theta}{2}$ </li><li>$-2\\sin\\dfrac{\\theta}{2}$ </li><li>$-\\cos\\theta$ </li><li>$\\sin\\theta+1$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "bcda63a9c6ac": {
+  "body": "[Orthogonality relation for Fourier Analysis]<br class=\"mq-pb\">Let $m$ and $n$ be positive integers. Prove that \\[ \\int_{-L}^{L} \\cos\\left(\\frac{n\\pi}{L}t\\right)\\cos\\left(\\frac{m\\pi}{L}t\\right)dt = \\begin{cases} L &amp; \\text{if } n = m\\\\ 0 &amp; \\text{if } n \\neq m \\end{cases} \\]",
+  "note": "misprint corrected"
+ },
+ "bf6f900f8693": {
+  "body": "The faces of a tetrahedron $ODEF$ are equilateral triangles of side length $1$ unit. Its base $ODE$ lies flat on the $xy$ plane with two vertices at $O$ and $D(1,0,0)$ with $F$ above the $xy$ plane. <ol class=\"mq-parts\"><li>Show that the coordinates of $E$ are $\\left(\\dfrac12,\\dfrac{\\sqrt3}{2},0\\right)$. </li><li>Using vectors, prove the coordinates of the vertex $F$ are $\\left(\\dfrac12,\\dfrac{\\sqrt3}{6},\\dfrac{\\sqrt6}{3}\\right)$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "d097a45cbb63": {
+  "body": "Define the integral for $n\\ge 2$ \\[ I_n=\\int_0^1\\frac{1}{1+x^n}\\,dx. \\] <ol class=\"mq-parts\"><li>Show that if $m&gt;n$, then $I_m&gt;I_n$. </li><li>Show that \\[ \\frac{\\pi}{4}\\le I_n&lt;1 \\] for all $n\\ge 2$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "8f13f80f816e": {
+  "body": "Suppose that $a, b, c$ and $d$ are integers such that $a+b$ divides $ac-bd$. Which of the following must be divisible by $a + b$? <ol class=\"mq-choices\"><li>$ab + cd$ </li><li>$ab - cd$ </li><li>$bc - ad$ </li><li>$bc + ad$ </li></ol>",
+  "note": "misprint corrected"
+ },
+ "8d452da47199": {
+  "body": "Use an algebraic inequality to find a minimum. <ol class=\"mq-parts\"><li>Prove that $x+y\\ge2\\sqrt{xy}$ for nonnegative $x,y$. </li><li>Hence, or otherwise, find the minimum of $\\dfrac{9x^2\\sin^2x+4}{x\\sin x}$ for $0&lt;x&lt;\\pi$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "d6ddca09395d": {
+  "body": "Prove by mathematical induction for all positive integers $n\\geq 1$, \\[\\frac{d^n}{dx^n}\\Big[e^{ax}\\cos bx\\Big]=r^ne^{ax}\\cos(bx+n\\theta)\\] where $a,b$ are real constants, $r=\\sqrt{a^2+b^2}$, and $\\tan\\theta=\\dfrac{b}{a}$.",
+  "note": "misprint corrected"
+ },
+ "ce98e4b5f74f": {
+  "body": "Given that $-\\frac{1}{2} + \\frac{\\sqrt{3}}{2}i$ is a zero of the polynomial $P(x) = x^{3} + 2x^{2} + 2x +1,$ factorise $P(x)$ over the field of real numbers",
+  "note": "misprint corrected"
+ },
+ "ebc665709796": {
+  "body": "<ol class=\"mq-sub\"><li>Let $S_k$ denote the sum of $k$ uniformly random $n$-th roots of unity. Prove that \\[\\mathbb{E}[S_k]=0.\\] </li><li>Fix a positive integer $n\\geq 2$.<br class=\"mq-pb\">A bunny starts at the origin in the Argand Diagram and starts to make uniformly random hops of unit distance in the directions of the $n$-th roots of unity. Prove that after $N$ hops, the root mean square distance of the bunny from the origin is $\\sqrt{N}$ units. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "e43cad0f953b": {
+  "body": "Let $z=\\cos\\theta+i\\sin\\theta$. <ol class=\"mq-parts\"><li>Show that $z^k+z^{-k}=2\\cos k\\theta$, where $k\\in\\mathbb{Z}^+$. </li><li>Let $n\\in\\mathbb{Z}^+$. Prove the following identity. \\[ (2\\cos\\theta)^{2n}=\\binom{2n}{n}+2\\sum_{k=0}^{n-1}\\binom{2n}{k}\\cos(2n-2k)\\theta. \\] </li><li>Hence, prove that \\[ \\int_0^{\\frac{\\pi}{2}}\\cos^{2n}\\theta\\,d\\theta=\\frac{\\pi}{2^{2n+1}}\\binom{2n}{n}. \\] </li></ol>",
+  "note": "misprint corrected"
+ },
+ "c5dc4b784afd": {
+  "body": "[Dirichlet kernel]<br class=\"mq-pb\">Let $z=\\cos\\theta+i\\sin\\theta$. Define the series \\[ S_n=1+z+z^2+\\cdots+z^n. \\] <ol class=\"mq-parts\"><li>Show that $S_n=\\dfrac{\\cis(n+1)\\theta-1}{\\cis\\theta-1}$. </li><li>Show that \\[ S_n=\\cis\\left(\\frac{n\\theta}{2}\\right)\\times\\frac{\\sin\\left(\\frac{n+1}{2}\\theta\\right)}{\\sin\\left(\\frac{\\theta}{2}\\right)}. \\] </li><li>Deduce that \\[ \\sin\\theta+\\sin2\\theta+\\sin3\\theta+\\cdots+\\sin n\\theta=\\frac{\\sin\\left(\\frac{n\\theta}{2}\\right)\\sin\\left(\\frac{n+1}{2}\\theta\\right)}{\\sin\\left(\\frac{\\theta}{2}\\right)}. \\] </li></ol>",
+  "note": "misprint corrected"
+ },
+ "619332b0202b": {
+  "body": "Given $|z - 2 - 2i| = 1$. <ol class=\"mq-parts\"><li class=\"mq-l\" data-l=\"(i)\">On an argand diagram, sketch the graph of the set of points represented by $z$. </li><li class=\"mq-l\" data-l=\"(ii)\">Find the maximum value of $\\Arg  z$. </li><li class=\"mq-l\" data-l=\"(iii)\">Find the maximum value of $|z|$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "badf4994dded": {
+  "body": "From DeMoivre's Theorem, we know $\\cos 4\\theta = 8\\cos ^{4} \\theta - 8\\cos ^{2} \\theta +1.$ Use this to solve the equation $16x^{4} -16x^{2} +1 = 0$, and deduce the exact values of $\\cos  \\frac{\\pi }{12}$ and $\\cos  \\frac{5\\pi }{12}$.",
+  "note": "misprint corrected"
+ },
+ "3a288b5bba9b": {
+  "body": "Prove by contrapositive that for all positive integers $n$, if the sum of all positive factors is $1 + n$, then $n$ is a prime number.",
+  "note": "misprint corrected"
+ },
+ "8e257fa5fcc1": {
+  "body": "On the Argand diagram, the points $A$, $B$, $C$ and $D$ represent the complex numbers $a$, $b$, $c$ and $d$ respectively such that $ABCD$ is a quadrilateral. <ol class=\"mq-parts\"><li>Show algebraically that for any complex numbers $z$ and $w$, \\[\r\n|z+w|\\le |z|+|w|\r\n\\] and state the necessary condition for equality to hold in terms of $\\arg(z)$ and $\\arg(w)$.</li><li>Prove that \\[\r\n|a-b||c-d|+|b-c||a-d|\\ge |a-c||b-d|.\r\n\\]</li><li>When \\[\r\n|a-b||c-d|+|b-c||a-d|=|a-c||b-d|,\r\n\\] prove that the sum of the angles $BAD$ and $BCD$ is $\\pi$. </li></ol>",
+  "note": "misprint corrected"
+ },
+ "306d8e58f3b5": {
+  "drop": true,
+  "note": "cannot be answered: curve and point missing"
+ },
+ "0a675368b5c1": {
+  "drop": true,
+  "note": "cannot be answered: diagram missing"
+ },
+ "bd8a494ebf64": {
+  "drop": true,
+  "note": "cannot be answered: functions missing"
+ },
+ "37575bb6d01f": {
+  "drop": true,
+  "note": "cannot be answered: x = e^x has no solution; the original value is lost"
+ },
+ "2e57713fbc25": {
+  "drop": true,
+  "note": "cannot be answered: the stationary times cannot be found"
+ },
+ "85936a87cb64": {
+  "drop": true,
+  "note": "cannot be answered: the stationary times cannot be found"
+ },
+ "5a42ef550a22": {
+  "drop": true,
+  "note": "cannot be answered: function missing"
+ },
+ "4a98dd3b8b87": {
+  "drop": true,
+  "note": "cannot be answered: function missing"
+ },
+ "9ded0d41725d": {
+  "drop": true,
+  "note": "cannot be answered: number of paintings missing"
+ },
+ "2f5144d459dc": {
+  "drop": true,
+  "note": "cannot be answered: table missing"
+ },
+ "d83b59d2867d": {
+  "drop": true,
+  "note": "cannot be answered: expression missing"
+ },
+ "a6ec561db365": {
+  "drop": true,
+  "note": "cannot be answered: digits missing"
+ },
+ "eb197165672c": {
+  "drop": true,
+  "note": "cannot be answered: part (ii) missing"
  }
 }
