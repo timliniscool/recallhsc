@@ -1841,7 +1841,7 @@ return `<section class="gsec ghero"><div class="kick">Practice paper</div><h1>Wr
 }
 /* the booklet PDF comes from the unlocked toolkit */
 async function bookletBlob(){const b64=self.TOOLKIT&&self.TOOLKIT.booklet;if(!b64)throw new Error('locked');const b=atob(b64),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Blob([u],{type:'application/pdf'})}
-const GNAV=[['common','Common Module','Texts & Human Experiences'],['modA','Module A','Textual Conversations'],['modB','Module B','Critical Study of Literature'],['modC','Module C','The Craft of Writing'],['tips','Exam tips','PEPSS/PECIL, SAQ, themes, Mod C'],['adapt','Adaptation guide','SAQ, phrases, every module'],['exemplars','Mod C exemplars','Read them, or memorise one'],['booklet','Writing booklet','Download the PDF']];
+const GNAV=[['common','Common Module','Texts & Human Experiences'],['modA','Module A','Textual Conversations'],['modB','Module B','Critical Study of Literature'],['modC','Module C','The Craft of Writing'],['tips','Exam tips','PEPSS/PECIL, SAQ, themes, Mod C'],['adapt','Adaptation guide','SAQ, phrases, every module'],['exemplars','Mod C exemplars','Read them, or memorise one'],['cm','An Imaginary Life','Common Module notes and samples'],['mb','T. S. Eliot','Module B essays and metalanguage'],['mc','Discursive and reflection','Module C tips and samples'],['booklet','Writing booklet','Download the PDF']];
 const DOCS=()=>(self.TOOLKIT&&self.TOOLKIT.docs)||{ex:[]};
 const chipList=a=>`<div class="chips">${a.map(x=>`<span>${x}</span>`).join('')}</div>`;
 const qList=(title,qs,hard)=>`<details class="qset"><summary><b>${title}</b><small>${qs.length+(hard?hard.length:0)} questions</small></summary><ol>${qs.map(q=>`<li>${q}</li>`).join('')}</ol>${hard?`<div class="rlab">Extra challenging</div><ol start="${qs.length+1}">${hard.map(q=>`<li>${q}</li>`).join('')}</ol>`:''}</details>`;
@@ -1852,12 +1852,20 @@ function exemplarsHtml(){
 return `<section class="gsec ghero"><div class="kick">Module C</div><h1>Mod C exemplars</h1><p>Imaginative and discursive pieces, with reflections. Read one, or hit <b>Memorise</b> to add it to your essays.</p></section>
 ${DOCS().ex.map((d,i)=>`<details class="gsec doc ex"><summary><span class="exn">${i+1}</span><span class="ext"><b>${esc(d.title)}</b><small>${esc(d.form)} · ${d.words} words</small></span><button class="btn primary small" data-mem="${i}">Memorise</button></summary>${d.html}</details>`).join('')}`;
 }
+/* the English notes in the toolkit (TOOLKIT.notes): cm, mb and mc, each a list of parts; sample essays can be memorised */
+function notesHtml(id){
+const n=self.TOOLKIT.notes&&self.TOOLKIT.notes[id];
+if(!n)return '<section class="gsec"><p>These notes aren’t here yet. Check back soon.</p></section>';
+return `<section class="gsec ghero"><div class="kick">${esc(n.kick)}</div><h1>${esc(n.title)}</h1><p>${esc(n.lead)}</p></section>
+${n.parts.map((d,i)=>`<details class="gsec doc ex"><summary><span class="exn">${i+1}</span><span class="ext"><b>${esc(d.t)}</b><small>${esc(d.s)}</small></span>${d.text?`<button class="btn primary small" data-mem="${i}">Memorise</button>`:''}</summary>${d.html}</details>`).join('')}`;
+}
+const noteDoc=(id,i)=>{const n=self.TOOLKIT.notes[id],d=n.parts[i];return {title:(id==='mb'?'Eliot':'Imaginary Life')+' · '+d.t,text:d.text,kind:'essay'}};
 function bindExemplars(){
 document.querySelectorAll('[data-mem]').forEach(b=>b.onclick=e=>{
 e.preventDefault();e.stopPropagation();
-const d=DOCS().ex[+b.dataset.mem];
+const d=SET.gsec==='exemplars'?DOCS().ex[+b.dataset.mem]:noteDoc(SET.gsec,+b.dataset.mem);
 let e2=LIB.find(x=>x.src===d.title);
-if(!e2){e2={id:'e'+Date.now().toString(36),title:d.title,text:d.text,kind:'creative',src:d.title,updated:Date.now()};LIB.unshift(e2);lsTry('lib',LIB)}
+if(!e2){e2={id:'e'+Date.now().toString(36),title:d.title,text:d.text,kind:d.kind||'creative',src:d.title,updated:Date.now()};LIB.unshift(e2);lsTry('lib',LIB)}
 renderSwitcher();setView('mem');switchEssay(e2.id);
 });
 }
@@ -1865,11 +1873,11 @@ function renderGuide(){
 const nb=([id,a,b])=>`<button data-g="${id}" class="${SET.gsec===id?'on':''}"${SET.gsec===id?' aria-current="true"':''}>${a}<small>${b}</small></button>`;
 $('gnav').innerHTML=`<div class="gnh">Modules</div>`+GNAV.slice(0,4).map(nb).join('')+`<div class="gnh">Toolkit</div>`+GNAV.slice(4).map(nb).join('');
 const g=SET.gsec;
-const toolkit=['tips','booklet','adapt','exemplars'].includes(g);
+const toolkit=['tips','booklet','adapt','exemplars','cm','mb','mc'].includes(g);
 if(toolkit&&!self.TOOLKIT&&self.Toolkit){$('gmain').innerHTML=self.Toolkit.lockedHtml();self.Toolkit.bindLock(()=>renderGuide());return}
-$('gmain').innerHTML=g==='tips'?self.TOOLKIT.tips:g==='booklet'?bookletHtml():g==='adapt'?adaptHtml():g==='exemplars'?exemplarsHtml():renderModule(GUIDE[g]||GUIDE.common);
+$('gmain').innerHTML=g==='tips'?self.TOOLKIT.tips:g==='booklet'?bookletHtml():g==='adapt'?adaptHtml():g==='exemplars'?exemplarsHtml():toolkit?notesHtml(g):renderModule(GUIDE[g]||GUIDE.common);
 requestAnimationFrame(()=>document.querySelectorAll('.bf').forEach(el=>el.style.transform=`scaleX(${el.dataset.w/100})`));
-if(g==='exemplars')bindExemplars();
+if(toolkit)bindExemplars();
 if(g==='booklet'){
 $('bDl').onclick=async()=>{let blob;try{blob=await bookletBlob()}catch(e){toast('Couldn’t load the booklet. Check your connection.');return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='English-Advanced-Writing-Booklet.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
 $('bOpen').onclick=async()=>{const w=window.open('','_blank');if(w)w.opener=null;try{const blob=await bookletBlob();if(w)w.location=URL.createObjectURL(blob)}catch(e){if(w)w.close();toast('Couldn’t load the booklet. Check your connection.')}};

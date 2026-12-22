@@ -1,4 +1,4 @@
-/* RecallHSC · the NSBHS toolkit (Exam tips, Adaptation guide, Mod C exemplars, writing booklet).
+/* RecallHSC · the NSBHS toolkit (Exam tips, Adaptation guide, Mod C exemplars, English notes, writing booklet).
    The content is stored encrypted in js/toolkit.vault.json (made by tools/toolkit-vault.cjs), so it can't be read on
    GitHub or in the page source. Opening a toolkit section shows it blurred behind a password wall; the right password
    decrypts it here in the browser (PBKDF2-SHA256 -> AES-256-GCM, Web Crypto). The device then stays unlocked for 24 hours

@@ -14,7 +14,7 @@ async function openToolkit(page,id){
 }
 
 test('every toolkit section is blurred behind the NSBHS password wall',async({page})=>{
-  for(const id of ['tips','adapt','exemplars','booklet']){
+  for(const id of ['tips','adapt','exemplars','cm','mb','mc','booklet']){
     await openToolkit(page,id);
     await expect(page.locator('#tkForm')).toBeVisible();
     await expect(page.locator('#tkTitle')).toHaveText('Warning: this is for NSBHS only!');
@@ -37,6 +37,17 @@ test('a wrong password is refused; the right one unlocks, and the device stays u
   await page.reload();
   await page.locator('#gnav [data-g="tips"]').click();
   await expect(page.locator('#gmain')).toContainText('TIPS-SENTINEL');
+});
+
+test('the English notes open once unlocked, and a sample essay can be memorised',async({page})=>{
+  await openToolkit(page,'mb');
+  await page.locator('#tkPw').fill('test-pass-123');await page.locator('#tkGo').click();
+  await expect(page.locator('#gmain h1')).toHaveText('Test notes');
+  await expect(page.locator('#gmain [data-mem]')).toHaveCount(1); // only the part with an essay in it
+  await page.locator('#gmain [data-mem]').click();
+  await expect.poll(()=>page.evaluate(()=>SET.view)).toBe('mem');
+  const e=await page.evaluate(()=>LIB[0]);
+  expect(e.kind).toBe('essay');expect(e.title).toBe('Eliot · Test essay');
 });
 
 test('the real toolkit text is not in the page or the repo files the site serves',async({page,request})=>{
