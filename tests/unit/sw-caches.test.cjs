@@ -72,3 +72,8 @@ test('the handwriting model and its runtime (wasm, loaders) come from the model 
   // the beta (this branch, served at /recallhsc/beta/) uses its own model cache, still on r8
   assert.equal(await routedTo('js/vendor/transformers/ort-wasm-simd-threaded.wasm','https://timliniscool.github.io/recallhsc/beta/'),'recallhsc-model-recallhsc-beta@r8');
 });
+
+test("the old Music add-on's caches are removed",async()=>{
+  const d=await activate('https://timliniscool.github.io/recallhsc/',['recallhsc-musicsym-s5','recallhsc-verovio-6.4.1','recallhsc-aural-1','recallhsc-fonts-v1']);
+  assert.deepEqual(d,['recallhsc-musicsym-s5','recallhsc-verovio-6.4.1','recallhsc-aural-1']);
+});

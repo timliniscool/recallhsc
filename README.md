@@ -4,7 +4,7 @@ Memorise HSC essays by recalling them from memory, a few words at a time, until 
 
 - **RecallHSC:** <https://timliniscool.github.io/recallhsc/>
 - **Beta** (new features first): <https://timliniscool.github.io/recallhsc/beta/>
-- **Music** (music essays with notated quotes): <https://timliniscool.github.io/recallhsc/music/>
+- **HSC Question Bank** (maths questions, its own site): <https://timliniscool.github.io/hsc/>
 
 ## What it does
 

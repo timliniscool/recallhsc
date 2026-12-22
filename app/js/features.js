@@ -4,7 +4,7 @@
      cloud sync    when this device has signed in or synced before, or is coming back from a sign-in link
      arcade mode   when it's on
    Otherwise each waits: handwriting and the effects load once the page is idle; cloud sync when Settings opens; arcade
-   mode when it's switched on; the music add-on's parts (js/music/addon.js loads them) when one of its views or a figure is used.
+   mode when it's switched on.
    Fonts: the stylesheet loads without holding up the first paint (system fonts until they arrive). */
 (function(){
 'use strict';

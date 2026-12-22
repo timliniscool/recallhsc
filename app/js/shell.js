@@ -155,8 +155,6 @@ function sources(){
   add('Essays','top','Choose where to start',()=>{if(SET.view!=='mem')setView('mem');openModal()},'','start sentence beginning','start');
   if(scope==='essays')return out;
   for(const[k,m]of Object.entries(MODES)){const cur=SET.view==='mem'&&SET.study===k;add('Modes',m.icon,m.name,()=>setStudy(k),cur?'Current':'','study mode memorise recall','mode:'+k,!cur)}
-  // the music add-on (only while it's on): the figures-only drill, training the symbol reader, its pages
-  if(self.MusicAddon&&MusicAddon.on())MusicAddon.palette(add);
   if(self.HW)add('Modes','pen',
 HW.on()?'Switch to typing':'Write answers by hand',()=>{if(SET.view!=='mem')setView('mem');HW.setOn(!HW.on())},'','handwriting pen pencil write hand stylus type keyboard','hw',true);
   add('Pages','list','Outline',()=>{if(SET.view!=='mem')setView('mem');openRail()},'','sentence map outline jump','outline',true);

@@ -1,8 +1,8 @@
 # Publishes the site to GitHub Pages:
 #   main -> https://timliniscool.github.io/recallhsc/
 #   beta -> https://timliniscool.github.io/recallhsc/beta/   (when the branch exists; not indexed by search engines)
-#   /recallhsc/music/ and /recallhsc/beta/music/ -> redirects to the main site with the HSC Music add-on on (?music=1);
-#     the music branch is no longer published: its features are the main site's Music add-on (js/music/addon.js)
+#   /recallhsc/music/ and /recallhsc/beta/music/ -> redirects to the main site (the Music add-on was removed; its last
+#     version is the tag music-addon-archive)
 #   legacy -> https://timliniscool.github.io/recallhsc/legacy/   (the classic design, chosen in Settings; not indexed)
 # Only the files the browser needs are published (no tests, tools, docs or package files).
 # Kept small on purpose: the beta and the classic design load the main site's handwriting model and
@@ -95,29 +95,28 @@ jobs:
             grep -q 'content="noindex"' _site/beta/index.html || sed -i 's|<head>|<head>\n<meta name="robots" content="noindex">|' _site/beta/index.html
             rm -f _site/beta/robots.txt _site/beta/sitemap.xml _site/beta/google*.html
           fi
-          # the music site (/recallhsc/music/, and its older address /recallhsc/beta/music/) is now the main site's Music
-          # add-on: both addresses send people to the main site with the add-on on (?music=1 turns it on and brings their
-          # saved work over), and retire the music site's installed copy (its service worker and offline files)
+          # the music site (/recallhsc/music/, and its older address /recallhsc/beta/music/) is gone: both
+          # addresses send people to the main site, and retire the music site's installed copy (its service worker and offline files)
           mkdir -p _site/music _site/beta/music
           cat > _site/music/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music is now part of RecallHSC</title>
-          <meta http-equiv="refresh" content="0;url=../?music=1">
-          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../?music=1'+(location.hash==='#guide'?'#mguide':location.hash))</script>
-          <p>RecallHSC Music is now the Music add-on of <a href="../?music=1">RecallHSC</a>.</p>
+          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music has moved to RecallHSC</title>
+          <meta http-equiv="refresh" content="0;url=../">
+          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../')</script>
+          <p>RecallHSC Music has closed. Go to <a href="../">RecallHSC</a>.</p>
           HTML
           cat > _site/music/sw.js <<'JS'
           self.addEventListener('install',function(){self.skipWaiting()});
-          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/?music=1')})())});
+          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/')})())});
           JS
           cat > _site/beta/music/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music is now part of RecallHSC</title>
-          <meta http-equiv="refresh" content="0;url=../../?music=1">
-          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/beta\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../../?music=1'+(location.hash==='#guide'?'#mguide':location.hash))</script>
-          <p>RecallHSC Music is now the Music add-on of <a href="../../?music=1">RecallHSC</a>.</p>
+          <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>RecallHSC Music has moved to RecallHSC</title>
+          <meta http-equiv="refresh" content="0;url=../../">
+          <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){if(/\/beta\/music\/$/.test(new URL(r.scope).pathname))r.unregister()})})}catch(e){}location.replace('../../')</script>
+          <p>RecallHSC Music has closed. Go to <a href="../../">RecallHSC</a>.</p>
           HTML
           cat > _site/beta/music/sw.js <<'JS'
           self.addEventListener('install',function(){self.skipWaiting()});
-          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/?music=1')})())});
+          self.addEventListener('activate',function(e){e.waitUntil((async function(){await self.registration.unregister();for(const k of await caches.keys())if(k.startsWith('recallhsc-shell-recallhsc-beta-music@'))await caches.delete(k);for(const c of await self.clients.matchAll({type:'window'}))c.navigate('/recallhsc/')})())});
           JS
           sed -i 's/^          //' _site/music/index.html _site/music/sw.js _site/beta/music/index.html _site/beta/music/sw.js
           if [ -d legacy ]; then

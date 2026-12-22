@@ -3,9 +3,9 @@
    Low or reduced motion stops them at once.
      singularity  turning Focus on: the whole page collapses into a single bright point, then jumps to hyperspeed
                   (js/fx3.js) as it comes back. No bend on the way in.
-     genie        opening a page (Memorise, Stats, the guides, Aural): it pours out of the point that was tapped; the
+     genie        opening a page (Memorise, Stats, the guide): it pours out of the point that was tapped; the
                   page being left pours back into the point it was opened from.
-     fly          moving to another document in the Rubric guide or the Music HSC guide: the page tilts back into a 3D
+     fly          moving to another document in the Rubric guide: the page tilts back into a 3D
                   plane, the camera glides along to the next document, which settles flat (CSS 3D transforms only).
    Everything runs on the Web Animations API (transform, opacity, clip-path), so it stays off the main thread where the
    browser can. Test hooks: body.fx4-sing, .fx4-genie, .fx4-fly, FX4.on(). */

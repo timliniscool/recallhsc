@@ -13,13 +13,13 @@ test('the opening: every launch, never on a reload in the same session, only an 
     liteChosen:D({liteChosen:true}),reduce:D({reduce:true}),deep:D({deep:true}),bot:D({webdriver:true}),
     force:D({shownThisSession:true,reduce:true,force:true})}});
   expect(d).toEqual({launch:true,reload:false,tabletDefaultLite:true,liteChosen:false,reduce:false,deep:false,bot:false,force:true});
-  // reopening the app on a page it keeps in the address (#guide, #stats, the add-on's #mguide/#aural) is a launch, not a
+  // reopening the app on a page it keeps in the address (#guide, #stats) is a launch, not a
   // deep link; real deep links and query strings still skip it, and a reload still doesn't replay it
   const dl=await page.evaluate(()=>{const L=RecallIntro.deepLink,D=RecallIntro.decide;return{
-    guide:L('','#guide'),stats:L('','#stats'),mguide:L('','#mguide'),aural:L('','#aural'),musicRedirect:L('?music=1','#aural'),
+    guide:L('','#guide'),stats:L('','#stats'),
     other:L('','#x7'),query:L('?nointro',''),signin:L('?code=abc',''),
     launchGuide:D({deep:L('','#guide')}),reloadGuide:D({deep:L('','#guide'),shownThisSession:true})}});
-  expect(dl).toEqual({guide:true,stats:true,mguide:true,aural:true,musicRedirect:true,other:true,query:true,signin:true,launchGuide:false,reloadGuide:false});
+  expect(dl).toEqual({guide:true,stats:true,other:true,query:true,signin:true,launchGuide:false,reloadGuide:false});
   // home is not a deep link: the opening still plays there
   expect(await page.evaluate(()=>[RecallIntro.deepLink('',''),RecallIntro.deepLink('','#mem'),RecallIntro.deepLink('?music=1','')])).toEqual([false,false,false]);
   // the session flag is set on launch, so a reload in this tab doesn't replay it
